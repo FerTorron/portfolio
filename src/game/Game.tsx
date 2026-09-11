@@ -13,6 +13,8 @@ import type { PlayerTracker } from './hud/Minimap';
 import MobileGate, { prefiereLectura } from './hud/MobileGate';
 import { createGameStore, type Personaje } from './state/store';
 import { City } from './world/city/city';
+import { DayClock } from './world/day-clock';
+import { skyGradient } from './world/daylight';
 import type { MinimapData } from './world/minimap';
 import type { GameScene } from './world/scene';
 import { StyleTest } from './world/style-test';
@@ -37,6 +39,9 @@ export default function Game({ data }: Props) {
   const [store] = useState(() => createGameStore());
   const [tracker] = useState<PlayerTracker>(() => ({ x: 0, z: 0, yaw: CAMERA_YAW }));
   const [touchAxis] = useState<Axis>(() => ({ x: 0, y: 0 }));
+  const [clock] = useState(() => new DayClock());
+  const [hasDaylight, setHasDaylight] = useState(false);
+  const skyRef = useRef<HTMLDivElement>(null);
   const [minimap, setMinimap] = useState<MinimapData | null>(null);
   const [modo, setModo] = useState<'eligiendo' | 'jugando'>(() => (prefiereLectura() ? 'eligiendo' : 'jugando'));
   const [listo, setListo] = useState(false);
@@ -77,6 +82,21 @@ export default function Game({ data }: Props) {
       tracker.z = scene.player.position.z;
       setMinimap(scene.minimap ?? null);
 
+      // Ciclo de día: la luz sigue al reloj del juego (hora local, movible desde el HUD).
+      setHasDaylight(scene.setTimeOfDay !== undefined);
+      let lastHours = Number.NaN;
+      const applyTime = () => {
+        if (!scene.setTimeOfDay) return;
+        const hours = clock.hours();
+        // Cada 30 segundos del reloj del juego: la luz cambia de a poco y no se recalcula en cada frame.
+        if (!Number.isNaN(lastHours) && Math.abs(hours - lastHours) < 1 / 120) return;
+        lastHours = hours;
+        const day = scene.setTimeOfDay(hours);
+        if (skyRef.current) skyRef.current.style.background = skyGradient(day.sky);
+      };
+      applyTime();
+      if (debugEnabled()) Object.assign(window, { __viceAiresClock: clock });
+
       let audio: GameAudio | null = null;
       try {
         audio = new GameAudio(!store.getState().sonido);
@@ -91,6 +111,7 @@ export default function Game({ data }: Props) {
         // El joystick táctil manda mientras se usa; con un overlay abierto nadie camina.
         const touching = touchAxis.x !== 0 || touchAxis.y !== 0;
         const axis = !input.enabled ? STILL : touching ? touchAxis : input.axis();
+        applyTime();
         scene.update(dt, axis);
         const { x, z } = scene.player.position;
         tracker.x = x;
@@ -189,6 +210,8 @@ export default function Game({ data }: Props) {
         scene.dispose?.();
         running.dispose();
         setMinimap(null);
+        setHasDaylight(false);
+        if (skyRef.current) skyRef.current.style.background = '';
         setListo(false);
         store.getState().cerrarZona();
         store.getState().cerrarSelector();
@@ -211,7 +234,7 @@ export default function Game({ data }: Props) {
       cancelAnimationFrame(raf);
       teardown?.();
     };
-  }, [data, modo, store, touchAxis, tracker]);
+  }, [clock, data, modo, store, touchAxis, tracker]);
 
   if (failed) {
     return (
@@ -230,7 +253,7 @@ export default function Game({ data }: Props) {
   return (
     <div className="fixed inset-0 overflow-hidden">
       {/* El cielo no es geometría: el canvas es transparente y deja ver este degradé. */}
-      <div className="sky-sunset absolute inset-0" aria-hidden="true" />
+      <div ref={skyRef} className="sky-sunset absolute inset-0" aria-hidden="true" />
       <div ref={hostRef} className="absolute inset-0 touch-none" />
       <HUD
         store={store}
@@ -238,6 +261,7 @@ export default function Game({ data }: Props) {
         minimap={minimap}
         tracker={tracker}
         touchAxis={touchAxis}
+        clock={hasDaylight ? clock : null}
         onInteract={() => interactRef.current()}
         onRotate={(direction) => rotateRef.current(direction)}
       />

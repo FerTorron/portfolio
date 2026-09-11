@@ -5,7 +5,8 @@ import type { Rect } from '../collision';
 import type { MinimapData } from '../minimap';
 import { OcclusionCutout } from '../occlusion';
 import { BaseScene, type SceneWorld } from '../scene';
-import { createBuildingsMesh, createFacadeAtlas } from './facades';
+import { daylightAt } from '../daylight';
+import { addWindowGlow, createBuildingsMesh, createFacadeAtlas } from './facades';
 import { CityGround } from './ground';
 import { createLandmarks, type Landmarks } from './landmarks';
 import { CITY_SPAWN, CITY_ZONES, MAP } from './layout';
@@ -56,6 +57,7 @@ export class City extends BaseScene<CityWorld> {
   private readonly landmarks: Landmarks;
   private readonly trafficView: TrafficView;
   private readonly crowdView: PedestriansView;
+  private readonly windowGlow: { setNight(amount: number): void };
   private readonly playerRect = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
   private lastViewYaw: number;
   private readonly blockers: readonly Rect[] = [this.playerRect];
@@ -90,6 +92,7 @@ export class City extends BaseScene<CityWorld> {
 
     // Del lado este el jugador queda tapado: se recortan los edificios y lo que hay en sus techos.
     // El Obelisco no: es angosto y el círculo le mordía el borde con el jugador al lado.
+    this.windowGlow = addWindowGlow(buildingsMesh, this.palette);
     this.cutout = new OcclusionCutout(this.player.sprite.object.position);
     this.cutout.attach(buildingsMesh);
     const furniture = scene.getObjectByName('mobiliario');
@@ -122,6 +125,24 @@ export class City extends BaseScene<CityWorld> {
 
   protected override obstacles() {
     return this.obstacleList;
+  }
+
+  setTimeOfDay(hours: number) {
+    const day = daylightAt(hours, this.palette);
+    const light = this.settings.light;
+    light.elevation = day.elevation;
+    light.azimuth = day.azimuth;
+    light.color = day.sunColor;
+    light.intensity = day.intensity;
+    light.fillIntensity = day.fillIntensity;
+    light.fillSky = day.fillSky;
+    light.fillGround = day.fillGround;
+    this.settings.fog.color = day.fog;
+    this.applyLight();
+    this.applyFog();
+    this.windowGlow.setNight(day.night);
+    this.landmarks.setNight(day.night);
+    return day;
   }
 
   dispose() {

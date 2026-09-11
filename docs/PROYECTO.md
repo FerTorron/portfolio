@@ -504,6 +504,28 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
 - Mientras el mapa está abierto el jugador no camina, no gira la cámara y no se
   abren la ficha ni el selector.
 
+### Ciclo de día
+
+- **Reloj** (`world/day-clock.ts`, puro con tests; `hud/Clock.tsx`): arranca en la
+  hora local de quien entra. Se despliega con una barra de 0 a 24 h, ±1 h, atajos
+  (amanecer, mediodía, golden, noche), velocidades real, x60 y x720, y "volver a la
+  hora real". Guarda un ancla (hora real, minuto del juego): no depende de los frames.
+- **Luz por hora** (`world/daylight.ts`, puro con tests): keyframes con elevación y
+  azimut del sol, color e intensidad, relleno hemisférico, niebla y las cuatro paradas
+  del degradé del cielo, siempre con tokens o mezclas de dos tokens. Las 18 h
+  reproducen exacto el look ajustado de la ciudad. De noche la direccional hace de
+  luna; el cambio sol/luna pasa con la luz casi apagada para que no se vean girar las
+  sombras. Los ángulos se interpolan por el camino corto.
+- **Se recalcula cada 30 s del reloj del juego** (`City.setTimeOfDay`): ajusta los
+  settings de luz y niebla y llama a `applyLight`/`applyFog`, que no recompilan
+  materiales. Sigue habiendo un solo sol y una hemisférica.
+- **Luces de noche sin luces de three:** en las fachadas, los píxeles de vidrio
+  (`--panel`) de algunos módulos suman emisión ámbar; se decide por módulo con un
+  atributo al azar, así nunca queda media ventana. Las lámparas de los faroles tienen
+  emisión y dejan en el piso un círculo tramado con suma aditiva. Los carteles de neón
+  y los semáforos ya eran sin luz y brillan solos.
+- La escena de prueba no tiene ciclo de día: sus verificaciones siguen con luz fija.
+
 ### Verificación
 
 - Panel de debug: siempre en dev, en producción con `?debug`. "Verificar píxeles"

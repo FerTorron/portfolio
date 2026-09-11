@@ -15,7 +15,8 @@ const INTERACT = 'KeyE';
 export type Shortcut = 'KeyC' | 'KeyM' | 'KeyR';
 const SHORTCUTS: readonly Shortcut[] = ['KeyC', 'KeyM', 'KeyR'];
 const asShortcut = (code: string) => SHORTCUTS.find((shortcut) => shortcut === code);
-const TEXT_INPUT_TYPES = new Set(['text', 'number', 'search', 'email', 'password', 'url', 'tel']);
+// El slider del reloj también: con él enfocado, las flechas lo mueven a él y no al personaje.
+const TEXT_INPUT_TYPES = new Set(['text', 'number', 'search', 'email', 'password', 'url', 'tel', 'range']);
 
 /**
  * Teclas que le pertenecen al elemento enfocado: cualquier tecla en un campo de

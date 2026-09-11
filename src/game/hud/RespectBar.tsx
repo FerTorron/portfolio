@@ -35,7 +35,7 @@ export default function RespectBar({ store }: Props) {
   else if (sumo) mensaje = '+1 de respeto';
 
   return (
-    <div className="pointer-events-auto absolute right-4 top-4 w-40 border-2 border-night bg-cream p-2 text-night shadow-[4px_4px_0_var(--night)] sm:w-64 sm:p-3">
+    <div className="pointer-events-auto w-40 border-2 border-night bg-cream p-2 text-night shadow-[4px_4px_0_var(--night)] sm:w-64 sm:p-3">
       <div className="flex items-baseline justify-between gap-2">
         <span className="font-display text-xl uppercase leading-none">Respeto</span>
         <span className="font-mono text-xs">

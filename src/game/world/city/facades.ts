@@ -239,6 +239,9 @@ class FacadeBuilder {
   readonly positions: number[] = [];
   readonly normals: number[] = [];
   readonly uvs: number[] = [];
+  /** Un valor al azar (determinista) por módulo: decide qué ventanas se prenden de noche. */
+  readonly glows: number[] = [];
+  private glowSeed = 1;
 
   /** Un módulo: `frac` recorta el ancho (el último módulo de una fachada que no es múltiplo de 4). */
   quad(
@@ -263,10 +266,13 @@ class FacadeBuilder {
     const br = bl.clone().addScaledVector(right, width);
     const tl = bl.clone().addScaledVector(up, height);
     const tr = br.clone().addScaledVector(up, height);
+    this.glowSeed = (this.glowSeed * 1664525 + 1013904223) >>> 0;
+    const glow = this.glowSeed / 0x100000000;
     const push = (v: THREE.Vector3, u: number, vv: number) => {
       this.positions.push(v.x, v.y, v.z);
       this.normals.push(normal.x, normal.y, normal.z);
       this.uvs.push(u, vv);
+      this.glows.push(glow);
     };
     push(bl, u0, vBottom);
     push(br, u1, vBottom);
@@ -281,8 +287,51 @@ class FacadeBuilder {
     geometry.setAttribute('position', new THREE.Float32BufferAttribute(this.positions, 3));
     geometry.setAttribute('normal', new THREE.Float32BufferAttribute(this.normals, 3));
     geometry.setAttribute('uv', new THREE.Float32BufferAttribute(this.uvs, 2));
+    geometry.setAttribute('aGlow', new THREE.Float32BufferAttribute(this.glows, 1));
     return geometry;
   }
+}
+
+/**
+ * Ventanas y vidrieras prendidas de noche: los píxeles de vidrio (--panel) de algunos
+ * módulos suman una emisión ámbar. Se decide por módulo, así nunca queda media ventana.
+ */
+export function addWindowGlow(mesh: THREE.Mesh, p: Palette) {
+  const uniforms = {
+    uWindowGlow: { value: 0 },
+    uGlassColor: { value: new THREE.Color(p.panel) },
+    uGlowColor: { value: new THREE.Color(p.amber) },
+  };
+  const material = mesh.material as THREE.Material;
+  const previous = material.onBeforeCompile;
+  material.onBeforeCompile = (shader, renderer) => {
+    previous.call(material, shader, renderer);
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <common>', '#include <common>\nattribute float aGlow;\nvarying float vGlow;')
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvGlow = aGlow;');
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nvarying float vGlow;\nuniform float uWindowGlow;\nuniform vec3 uGlassColor;\nuniform vec3 uGlowColor;',
+      )
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+if (uWindowGlow > 0.0) {
+  float glass = 1.0 - step(0.02, distance(diffuseColor.rgb, uGlassColor));
+  totalEmissiveRadiance += uGlowColor * (glass * step(0.45, vGlow) * uWindowGlow);
+}`,
+      );
+  };
+  const key = material.customProgramCacheKey.bind(material);
+  material.customProgramCacheKey = () => `${key()}|vice-aires-window-glow`;
+  material.needsUpdate = true;
+  return {
+    setNight(amount: number) {
+      uniforms.uWindowGlow.value = amount * 0.9;
+    },
+  };
 }
 
 const UP = new THREE.Vector3(0, 1, 0);

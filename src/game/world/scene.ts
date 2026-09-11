@@ -17,6 +17,7 @@ import { CharacterSprite } from '@/game/entities/sprite';
 import type { CollisionGrid, Rect } from './collision';
 import { Lighting } from './lighting';
 import { ZoneMarkers } from './markers';
+import type { Daylight } from './daylight';
 import type { MinimapData } from './minimap';
 import { ZoneTracker, type Zone } from './zones';
 
@@ -92,6 +93,8 @@ export interface GameScene {
   applyFog(): void;
   /** Controles propios de la escena para el panel de debug. */
   addDebugControls?(gui: GUI): void;
+  /** Luz, niebla y luces de la ciudad para una hora del día (0 a 24). Solo escenas con ciclo de día. */
+  setTimeOfDay?(hours: number): Daylight;
   /** Bocinazos desde la última consulta (para el sonido). */
   consumeHonks?(): number;
   /** Lo que Engine.dispose no encuentra solo (texturas guardadas en uniforms). */

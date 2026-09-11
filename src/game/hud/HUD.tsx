@@ -1,8 +1,10 @@
 import type { Axis } from '@/game/core/input';
 import type { ContenidoData } from '@/lib/contenido';
 import type { GameStore } from '@/game/state/store';
+import type { DayClock } from '@/game/world/day-clock';
 import type { MinimapData } from '@/game/world/minimap';
 import CharacterSelector from './CharacterSelector';
+import Clock from './Clock';
 import Controls from './Controls';
 import Minimap, { type PlayerTracker } from './Minimap';
 import Prompt from './Prompt';
@@ -17,16 +19,21 @@ interface Props {
   minimap: MinimapData | null;
   tracker: PlayerTracker;
   touchAxis: Axis;
+  /** Solo si la escena tiene ciclo de día. */
+  clock: DayClock | null;
   onInteract: () => void;
   onRotate: (direction: 1 | -1) => void;
 }
 
 /** Capa HTML sobre el canvas. No intercepta el mouse salvo en sus controles. */
-export default function HUD({ store, contenido, minimap, tracker, touchAxis, onInteract, onRotate }: Props) {
+export default function HUD({ store, contenido, minimap, tracker, touchAxis, clock, onInteract, onRotate }: Props) {
   return (
     <div className="pointer-events-none absolute inset-0">
       <Controls store={store} hasMap={minimap !== null} onRotate={onRotate} />
-      <RespectBar store={store} />
+      <div className="absolute right-4 top-4 flex flex-col items-end gap-2">
+        <RespectBar store={store} />
+        {clock && <Clock clock={clock} />}
+      </div>
       {minimap && <Minimap data={minimap} tracker={tracker} store={store} />}
       <TouchControls axis={touchAxis} onInteract={onInteract} onRotate={() => onRotate(1)} />
       <Prompt store={store} contenido={contenido} />

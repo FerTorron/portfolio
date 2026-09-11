@@ -21,6 +21,8 @@ export interface Landmarks {
   setSunAzimuth(azimuthDeg: number): void;
   /** Carteles y lavador miran a la cámara después de cada giro. */
   setView(iso: IsoCamera): void;
+  /** 0 de día, 1 de noche: faroles prendidos. */
+  setNight(amount: number): void;
 }
 
 const byLandmark = (buildings: readonly CityBuilding[], id: CityBuilding['landmark']) => {
@@ -132,7 +134,6 @@ function createStreetFurniture(props: CityProps, buildings: readonly CityBuildin
   for (const [x, z] of props.lamps) {
     parts.push(coloredBox(0.3, 9, 0.3, x, 0, z, p.night));
     parts.push(coloredBox(0.25, 0.25, 1.6, x, 9, z - 0.6, p.night));
-    parts.push(coloredBox(0.7, 0.45, 0.9, x, 8.6, z - 1.3, p.cream));
   }
   for (const b of props.benches) {
     const [w, d] = b.along === 'x' ? [3, 0.9] : [0.9, 3];
@@ -146,6 +147,60 @@ function createStreetFurniture(props: CityProps, buildings: readonly CityBuildin
     parts.push(coloredBox(0.8, 2.2, 0.7, light.x, 6.5, light.z, p.line));
   }
   return mergedMesh(parts, 'mobiliario');
+}
+
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+/**
+ * Faroles: la lámpara brilla de noche y deja en el piso un círculo de luz tramado,
+ * sumado al color de abajo. Sin luces de three: la escena tiene un sol y una hemisférica.
+ */
+function createLampLights(props: CityProps, p: Palette) {
+  const heads = props.lamps.map(([x, z]) => coloredBox(0.7, 0.45, 0.9, x, 8.6, z - 1.3, p.cream));
+  const headGeometry = mergeGeometries(heads);
+  for (const head of heads) head.dispose();
+  if (!headGeometry) throw new Error('No se pudieron armar los faroles');
+  const headMaterial = new THREE.MeshLambertMaterial({ vertexColors: true, emissive: new THREE.Color(p.amber), emissiveIntensity: 0 });
+  const headMesh = new THREE.Mesh(headGeometry, headMaterial);
+  headMesh.name = 'faroles-lampara';
+  headMesh.castShadow = true;
+  headMesh.frustumCulled = false;
+
+  const size = 64;
+  const pool = paintCanvas(size, size, ({ px }) => {
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        const d = Math.hypot(x + 0.5 - size / 2, y + 0.5 - size / 2) / (size / 2);
+        if (d >= 1) continue;
+        const threshold = ((BAYER4[(y % 4) * 4 + (x % 4)] ?? 0) + 0.5) / 16;
+        if ((1 - d) ** 1.2 > threshold) px(x, y, p.cream);
+      }
+    }
+  });
+  const poolMaterial = new THREE.MeshBasicMaterial({
+    map: canvasTexture(pool),
+    alphaTest: 0.5,
+    color: new THREE.Color(p.amber),
+    transparent: true,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+  });
+  const pools = new THREE.InstancedMesh(new THREE.PlaneGeometry(size / 16, size / 16).rotateX(-Math.PI / 2), poolMaterial, props.lamps.length);
+  const matrix = new THREE.Matrix4();
+  props.lamps.forEach(([x, z], i) => pools.setMatrixAt(i, matrix.makeTranslation(x, 0.04, z - 1.3)));
+  pools.name = 'faroles-luz-piso';
+  pools.frustumCulled = false;
+  pools.visible = false;
+  const amber = new THREE.Color(p.amber);
+
+  return {
+    objects: [headMesh, pools],
+    setNight(amount: number) {
+      headMaterial.emissiveIntensity = amount * 1.1;
+      pools.visible = amount > 0.05;
+      poolMaterial.color.copy(amber).multiplyScalar(0.4 * amount);
+    },
+  };
 }
 
 /** Tres luces por semáforo; el color de cada instancia sigue el ciclo. */
@@ -185,6 +240,8 @@ export function createLandmarks(p: Palette, iso: IsoCamera, buildings: readonly 
   };
 
   objects.push(createObelisk(p), createStreetFurniture(props, buildings, p));
+  const lamps = createLampLights(props, p);
+  objects.push(...lamps.objects);
   const signals = createSignalLights(props, p);
   objects.push(signals.mesh);
 
@@ -271,6 +328,9 @@ export function createLandmarks(p: Palette, iso: IsoCamera, buildings: readonly 
     setSunAzimuth(azimuthDeg) {
       for (const board of billboards) board.setSunAzimuth(azimuthDeg);
       washer.setSunAzimuth(azimuthDeg);
+    },
+    setNight(amount) {
+      lamps.setNight(amount);
     },
     setView(view) {
       for (const board of billboards) board.setView(view);
