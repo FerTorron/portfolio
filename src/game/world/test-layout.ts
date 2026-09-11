@@ -40,7 +40,7 @@ export const ZONES: readonly Zone[] = [
   { ubicacion: 'obelisco', x: 2, z: -1 },
   { ubicacion: 'torre-reclee', x: -4, z: -0.5 }, // frente a la cara +z del edificio A
   { ubicacion: 'lavadero', x: -4.5, z: 3.5 }, // frente a la cara +x del edificio B
-  { ubicacion: 'kiosco', x: 6, z: -6 },
+  { ubicacion: 'palteria', x: 6, z: -6 },
   { ubicacion: 'estudio-foto', x: 9, z: -1 },
   { ubicacion: 'marquesina', x: 6, z: 8 },
   { ubicacion: 'cabina', x: 0, z: 9 },

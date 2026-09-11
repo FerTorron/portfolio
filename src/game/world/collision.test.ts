@@ -127,6 +127,16 @@ describe('moveAndSlide', () => {
     expect(out.x).toBeCloseTo(4.1);
   });
 
+  it('un obstáculo dinámico frena igual que una pared y se puede rodear', () => {
+    const g = grid();
+    const auto = { minX: 5, maxX: 7, minZ: 3, maxZ: 6 };
+    const r = moveAndSlide(g, 3, 4.5, 3, 0, FEET, [auto]);
+    expect(r.blockedX).toBe(true);
+    expect(r.x).toBeCloseTo(5 - FEET.halfX, 9);
+    const libre = moveAndSlide(g, 3, 8, 3, 0, FEET, [auto]);
+    expect(libre.x).toBeCloseTo(6);
+  });
+
   it('si aparece adentro de un bloque puede salir', () => {
     const g = grid();
     g.setBlockedCell(5, 5);

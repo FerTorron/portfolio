@@ -25,10 +25,11 @@ export const GRID_MARGIN = 1;
 const ceilEven = (n: number) => Math.ceil(n / 2) * 2;
 
 /**
- * Elige una escala entera k para que la altura interna quede lo más cerca posible
- * del objetivo, y un buffer de exactamente interna × k. Si el buffer no fuera
- * múltiplo de k, RenderPixelatedPass trunca la resolución y estira la imagen:
- * aparecen columnas de dos anchos. El sobrante (menos de k px) se recorta.
+ * Elige una escala entera k para que el lado corto interno quede lo más cerca posible
+ * del objetivo (en horizontal, la altura; en un celular vertical, el ancho: si no, se
+ * ve una franja de 10 unidades), y un buffer de exactamente interna × k. Si el buffer
+ * no fuera múltiplo de k, RenderPixelatedPass trunca la resolución y estira la
+ * imagen: aparecen columnas de dos anchos. El sobrante (menos de k px) se recorta.
  *
  * Las dimensiones son pares: así el centro de la pantalla cae sobre un borde de
  * píxel y un sprite de ancho par centrado en el foco queda alineado a la grilla.
@@ -38,7 +39,7 @@ export function computePixelGrid(
   deviceHeight: number,
   targetInternalHeight: number,
 ): PixelGrid {
-  const scale = Math.max(1, Math.round(deviceHeight / targetInternalHeight));
+  const scale = Math.max(1, Math.round(Math.min(deviceWidth, deviceHeight) / targetInternalHeight));
   const visibleWidth = Math.max(2, ceilEven(deviceWidth / scale));
   const visibleHeight = Math.max(2, ceilEven(deviceHeight / scale));
   const internalWidth = visibleWidth + GRID_MARGIN * 2;

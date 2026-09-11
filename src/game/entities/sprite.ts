@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CAMERA_PITCH, PPU } from '@/game/core/camera';
 import type { Palette } from '@/game/core/palette';
 import { canvasTexture } from '@/game/core/texture';
+import { createSunFacingDepthMaterial, sunFacingYaw } from './facing';
 import type { SwapColors } from './palette-swap';
 import { createSpriteMaterial, type SpriteMaterial } from './sprite-material';
 
@@ -51,28 +52,8 @@ export class CharacterSprite {
     for (let i = 0; i < normal.count; i++) normal.setXYZ(i, 0, 1, 0);
 
     this.spriteMaterial = createSpriteMaterial(this.texture, options.palette, options.swap, options.depthBias);
-    // three usa shadowSide para la pasada de sombra y, sin definirlo, dibuja solo las
-    // caras traseras: el plano girado hacia el sol no proyectaría nada.
     this.spriteMaterial.material.shadowSide = THREE.DoubleSide;
-
-    this.depthMaterial = new THREE.MeshDepthMaterial();
-    this.depthMaterial.onBeforeCompile = (shader) => {
-      shader.uniforms['uShadowYawDelta'] = this.shadowYawDelta;
-      shader.vertexShader =
-        'uniform float uShadowYawDelta;\n' +
-        shader.vertexShader.replace(
-          '#include <begin_vertex>',
-          `#include <begin_vertex>
-          float shadowCos = cos( uShadowYawDelta );
-          float shadowSin = sin( uShadowYawDelta );
-          transformed = vec3(
-            shadowCos * transformed.x + shadowSin * transformed.z,
-            transformed.y,
-            -shadowSin * transformed.x + shadowCos * transformed.z
-          );`,
-        );
-    };
-    this.depthMaterial.customProgramCacheKey = () => 'vice-aires-sprite-depth';
+    this.depthMaterial = createSunFacingDepthMaterial(this.shadowYawDelta);
 
     this.object = new THREE.Mesh(geometry, this.spriteMaterial.material);
     this.object.castShadow = true;
@@ -95,8 +76,7 @@ export class CharacterSprite {
   /** Azimut del sol en grados (0 = +X), el mismo que usa Lighting. */
   setSunAzimuth(azimuthDeg: number) {
     const az = azimuthDeg * DEG;
-    // Giro que hace que la normal del plano (0, 0, 1) apunte hacia el sol.
-    this.sunYaw = Math.atan2(Math.cos(az), Math.sin(az));
+    this.sunYaw = sunFacingYaw(azimuthDeg);
     // La sombra se consulta un poco hacia el sol y a media altura, fuera de la propia sombra.
     this.spriteMaterial.shadowSampleOffset.set(Math.cos(az) * 0.35, 1, Math.sin(az) * 0.35);
     this.updateShadowYaw();

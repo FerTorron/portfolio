@@ -1,11 +1,14 @@
 ---
 import Base from '@/layouts/Base.astro';
 import Game from '@/game/Game';
+import LoadingScreen from '@/game/hud/LoadingScreen';
 import { getContenido } from '@/lib/contenido';
 
 const data = await getContenido();
 ---
 
 <Base title="Vice Aires · Fernando Torrón" bodyClass="overflow-hidden bg-night">
-  <Game client:only="react" data={data} />
+  <Game client:only="react" data={data}>
+    <LoadingScreen slot="fallback" visible />
+  </Game>
 </Base>

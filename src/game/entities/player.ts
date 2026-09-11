@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { IsoCamera } from '@/game/core/camera';
 import type { Axis } from '@/game/core/input';
-import { moveAndSlide, type CollisionGrid, type Footprint } from '@/game/world/collision';
+import { moveAndSlide, type CollisionGrid, type Footprint, type Rect } from '@/game/world/collision';
 import { FACINGS, WALK_FRAMES, type Facing } from './art/player-sheet';
 import type { CharacterSprite } from './sprite';
 
@@ -26,7 +26,7 @@ export class Player {
   constructor(readonly sprite: CharacterSprite) {}
 
   /** `axis` está en coordenadas de pantalla: arriba en el teclado es arriba en la pantalla. */
-  update(deltaSeconds: number, axis: Axis, iso: IsoCamera, grid: CollisionGrid) {
+  update(deltaSeconds: number, axis: Axis, iso: IsoCamera, grid: CollisionGrid, obstacles: readonly Rect[] = []) {
     let moved = 0;
     if (axis.x !== 0 || axis.y !== 0) {
       // En diagonal manda la vista lateral.
@@ -37,7 +37,7 @@ export class Player {
       const step = (this.speed * deltaSeconds) / Math.hypot(axis.x, axis.y);
       const dx = (this.screenRight.x * axis.x + this.screenUp.x * axis.y) * step;
       const dz = (this.screenRight.z * axis.x + this.screenUp.z * axis.y) * step;
-      const result = moveAndSlide(grid, this.position.x, this.position.z, dx, dz, PLAYER_FOOTPRINT);
+      const result = moveAndSlide(grid, this.position.x, this.position.z, dx, dz, PLAYER_FOOTPRINT, obstacles);
       moved = Math.hypot(result.x - this.position.x, result.z - this.position.z);
       this.position.x = result.x;
       this.position.z = result.z;

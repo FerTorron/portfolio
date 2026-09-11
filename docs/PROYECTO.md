@@ -137,7 +137,7 @@ Definen si se ve profesional o amateur.
 | El Obelisco (spawn) | Quién soy, placa con nombre y rol |
 | Torre Reclee | Experiencia laboral |
 | El Lavadero | Mi Lavadero (SaaS propio) |
-| El Kiosco | pip (app en Google Play) |
+| La Paltería | pip (app en Google Play) |
 | Estudio de fotografía | Blue Hour |
 | Local con marquesina | TocApp |
 | La cabina telefónica | Contacto |
@@ -358,12 +358,115 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
 - **Estilo del overlay y las cards:** funcional con los tokens. Se reemplaza cuando
   se integre el diseño de la versión lectura.
 
+### La ciudad (Hito 3)
+
+- **Datos puros:** `world/city/layout.ts` describe la ciudad sin three ni DOM (mapa
+  de 180 × 290 u, avenida, cruces, edificios, props, zonas, carriles y recorridos).
+  `tilemap.ts` arma la grilla de tiles y la colisión. `city-data.test.ts` exige spawn
+  caminable, zonas alcanzables, edificios sin superponerse, carriles sobre calzada y
+  recorridos de peatones libres.
+- **La 9 de Julio:** veredas de 6 u, dos calzadas de 15 u con el carril de colectivos
+  junto al cordón, cantero central de 10 u con palmeras, tres cruces con sendas y
+  semáforos, y la vuelta frente a la costanera (playa, agua y cabina) arriba.
+- **Resolución interna 360 en la ciudad** (270 en la escena de prueba): en 1080p la
+  escala es 3 y la avenida entra en pantalla. Solo se pueden elegir alturas que den
+  escala entera.
+- **Escalas:** personaje 3 u (≈1,75 m), piso 6 u, palmera 11 u (48×176 px), farol
+  9 u, auto 7 × 3,25 u, colectivo 15 × 4 u. Obelisco de 17,5 u más 2,5 de punta: a 360
+  px internos mide 262 px y entra entero desde el spawn, que está al noroeste.
+- **Solo se ven las caras +x y +z.** Los locales del lado oeste miran a la avenida;
+  los del lado este abren a los cruces. Un edificio de altura h tapa el piso hasta
+  h unidades detrás en x y en z: por eso la manzana que sigue a cada cruce del lado
+  este arranca con una planta baja, el estudio tiene 3 pisos (con 4 tapaba la
+  cabina) y el relleno del este no pasa de 3.
+- **Carteles:** billboards de frente a la cámara, separados de la pared con
+  `Billboard.wallClearance` y con sombra hacia el sol como los sprites. Tienen que
+  quedar por debajo de ~7 u: más arriba salen de cuadro desde la vereda. Frente a
+  los locales del oeste no hay palmeras ni faroles, que los tapaban.
+- **Fachadas** (`facades.ts`): módulos de 64×96 px (4 × 6 u) pintados por código por
+  color de pared en un atlas; todos los edificios son un mesh. El lavadero tiene la
+  planta baja abierta con paredes y techo interiores; el auto va contra el frente
+  (más adentro lo tapa el primer piso).
+- **Piso** (`ground.ts`): un plano con los ids de tile en una `DataTexture` y un atlas
+  de 16 px; agua animada y borde del mapa desvanecido con dither en coordenadas de
+  mundo.
+- **Texturas que se repiten:** `canvasTexture` solo activa `RepeatWrapping` si el
+  repeat es distinto de 1. El Obelisco lo activa a mano y sus caras, que se angostan,
+  llevan U proporcional al ancho (con la misma U arriba los bloques se comprimían).
+- **Tránsito** (`traffic.ts`, lógica pura con tests): cada carril es un circuito
+  cerrado (`paths.ts`), sin adelantamientos. Cada vehículo calcula un límite cómodo
+  (frena a 7 u/s²) y uno duro que no puede pasar: el de adelante, la línea de un
+  semáforo y el jugador. En amarillo frena solo quien llega cómodo; en rojo, quien
+  todavía puede. El jugador se detecta con 0,8 u de aire adelante y 0,3 u a los
+  costados (con más, alguien en el cordón frenaba el carril). Después de 0,9 s
+  frenado por el jugador toca bocina.
+- **Colectivos en el carril del cordón:** en la vuelta de la costanera los carriles
+  son semicírculos concéntricos a 5 u; en el de adentro un colectivo de 15 u le pisaba
+  la esquina a los autos del carril vecino. En las vueltas el modelo gira de a 7,5°.
+- **Peatones** (`pedestrians.ts`): vueltas rectangulares por veredas, cantero y
+  costanera, todos en el mismo sentido (cada lado es una mano). Frenan detrás del de
+  adelante y ante el jugador. Usan la hoja del jugador con colores de la paleta al
+  azar (sin pelo crema: de frente parece una pelada). Son obstáculo para el jugador,
+  igual que los vehículos.
+- **Recorte alrededor del jugador** (`world/occlusion.ts`): los fragmentos más cerca
+  de la cámara que el personaje (por 2 u) y dentro de un círculo de 64 px se
+  descartan con trama Bayer en el borde. Se aplica a edificios y a lo que hay en los
+  techos, no al Obelisco (le mordía el borde). El centro sale de la posición del
+  sprite ya redondeada y la trama se ancla al centro: con la posición continua el
+  borde saltaba un píxel al caminar.
+- **Rendimiento medido** (Edge, 1920×1080): 75 fps (tope del monitor), 60–75 draw
+  calls, 100% de bloques uniformes. Cada peatón es un draw call más su sombra.
+
+### HUD (Hito 4)
+
+- **Minimapa** (`world/minimap.ts`, puro con tests; `hud/Minimap.tsx`): el mapa a 1 px
+  por unidad, girado como la cámara y pintado píxel por píxel en un `ImageData` de
+  96 px mostrado al doble con `image-rendering: pixelated`. Pines rosas sin visitar y
+  turquesa visitados; los lejanos quedan pegados al borde. Tiene su propio
+  `requestAnimationFrame` y lee la posición de un objeto que el motor actualiza, sin
+  pasar por React. Se oculta en pantallas chicas y táctiles.
+- **Respeto:** cuenta los lugares abiertos (no los que se pisan) y se guarda en
+  localStorage (`vice-aires:visitadas`). Al 100% aparece el CV de `CV_URL`
+  (`src/lib/perfil.ts`): hoy es el link de Drive del portfolio anterior. Un PDF propio
+  en `/public` se descarga; un link externo abre en otra pestaña.
+- **Selector de personaje** (tecla C o botón): piel, pelo y remera con tokens de la
+  paleta; se guardan los nombres de token (`vice-aires:personaje`), no los hex, así un
+  cambio de token no deja colores viejos. El personaje cambia en vivo y la vista
+  previa reemplaza los colores índice en un canvas 2D, igual que el shader.
+- **Persistencia tolerante:** lo guardado se valida al leer y un localStorage que
+  tira (datos de sitio bloqueados) no rompe el juego.
+
+### Pulido (Hito 5)
+
+- **Sonido sin archivos:** `audio/synth.ts` sintetiza WAV en el navegador (ambiente
+  de avenida con olas y pájaros en loop con fundido en la costura, pasos, blips,
+  arpegios de respeto y bocina) y Howler los reproduce desde data URIs. Los pasos
+  suenan en los apoyos (frames 1 y 3). M apaga o prende el sonido y se recuerda.
+  Howler desbloquea el audio con la primera tecla o toque.
+- **Pantalla de carga:** la misma marca es el fallback estático de Astro mientras
+  baja el JS y el overlay de React mientras se arma la ciudad. El arranque espera dos
+  frames para que la pantalla llegue a pintarse (armar la ciudad bloquea el hilo) y
+  se va cuando hay un frame dibujado.
+- **Transiciones:** diálogos, prompt y carga animan con `steps()`, de a saltos como
+  el pixel art. Con `prefers-reduced-motion` no hay animaciones.
+- **Mobile:** con puntero grueso y hasta 820 px de ancho, `/vice-aires` recomienda la
+  versión lectura y no crea el motor; "Jugar igual" o `?jugar` entran igual. Con
+  pantalla táctil aparecen un joystick (8 direcciones como el teclado, zona muerta
+  del 22%) y un botón E; el minimapa y la ayuda de teclas se ocultan y el prompt sube.
+- **Escala en vertical:** la escala entera sale del lado corto de la pantalla. Con la
+  altura, un celular de 390×844 a DPR 2 quedaba a escala 5 y mostraba 10 unidades de
+  ancho; con el ancho queda a escala 2 y muestra 24.
+- **Build:** el chunk del juego (three incluido) pasa los 500 kB y Vite avisa. Es
+  esperable y solo baja en `/vice-aires`.
+
 ### Verificación
 
 - Panel de debug: siempre en dev, en producción con `?debug`. "Verificar píxeles"
   lee el framebuffer y cuenta bloques k×k uniformes (tiene que dar 100%).
-- Con el panel activo, `window.__viceAires` expone `engine`, `test` y
+- Con el panel activo, `window.__viceAires` expone `engine`, `test` (la escena
+  activa: la ciudad, o la escena de prueba con `?escena=prueba`), `store` y
   `verifyPixels()` para inspección.
+- Las verificaciones de los Hitos 0 a 2 corren sobre `?escena=prueba`.
 
 ## Hitos
 
@@ -374,8 +477,11 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
 - **Hito 2 — Zonas:** marcadores, proximidad, prompt, overlay con contenido real.
   ✅ Cerrado el 2026-09-11 (con textos placeholder).
 - **Hito 3 — La ciudad:** Obelisco, avenida, locales, colectivos en loop.
+  ✅ Cerrado el 2026-09-11.
 - **Hito 4 — HUD:** minimapa, respeto, selector de personaje con palette swap.
+  ✅ Cerrado el 2026-09-11.
 - **Hito 5 — Pulido:** audio, transiciones, pantalla de carga, mobile.
+  ✅ Cerrado el 2026-09-11.
 
 No avanzar a un hito sin cerrar el anterior.
 

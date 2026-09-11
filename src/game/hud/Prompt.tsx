@@ -16,7 +16,8 @@ export default function Prompt({ store, contenido }: Props) {
   const lugar = cercana ? contenido.lugares.find((l) => l.ubicacion === cercana) : undefined;
 
   return (
-    <div aria-live="polite" className="absolute inset-x-0 bottom-8 flex justify-center px-4">
+    // Con controles táctiles sube: abajo quedan el joystick y el botón E.
+    <div aria-live="polite" className="absolute inset-x-0 bottom-8 flex justify-center px-4 pointer-coarse:bottom-36">
       {lugar && (
         <button
           type="button"
@@ -24,7 +25,7 @@ export default function Prompt({ store, contenido }: Props) {
           // Con el overlay abierto se oculta pero no se desmonta: si se abrió con un click
           // acá, el <dialog> le devuelve el foco al cerrarse. Con opacidad y no con
           // visibility:hidden, que le sacaría el foco antes de que el diálogo lo registre.
-          className={`pointer-events-auto flex items-center gap-3 border-2 border-night bg-cream px-4 py-2 text-night shadow-[4px_4px_0_var(--night)] ${abierta === null ? '' : 'opacity-0'}`}
+          className={`hud-pop-in pointer-events-auto flex items-center gap-3 border-2 border-night bg-cream px-4 py-2 text-night shadow-[4px_4px_0_var(--night)] ${abierta === null ? '' : 'opacity-0'}`}
         >
           <kbd className="border-2 border-night bg-pink px-2 font-mono text-sm font-bold text-cream">E</kbd>
           <span className="font-mono text-sm">{lugar.accion}</span>

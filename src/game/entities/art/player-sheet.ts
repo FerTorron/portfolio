@@ -16,7 +16,7 @@ export type Facing = (typeof FACINGS)[number];
 export const WALK_FRAMES = 4;
 export const SHEET_COLUMNS = 1 + WALK_FRAMES;
 
-type View = 'front' | 'back' | 'side';
+export type View = 'front' | 'back' | 'side';
 
 // Cabezas de 16×16. H/h pelo, S/s piel, E ojos. La vista lateral mira a la izquierda.
 export const HEADS: Record<View, readonly string[]> = {
@@ -123,7 +123,7 @@ function paintGrid(painter: Painter, grid: readonly string[], ox: number, oy: nu
  * Fase de la caminata: -1 quieto; 0 pie cercano adelante; 1 pies juntos;
  * 2 pie cercano atrás; 3 pies juntos. En los pasos con pies juntos el cuerpo sube 1 px.
  */
-function paintFrame(p: Palette, view: View, column: number) {
+export function paintCharacterFrame(p: Palette, view: View, column: number) {
   const c = colorsFor(p);
   const phase = column === 0 ? -1 : (column - 1) % WALK_FRAMES;
   const bob = phase === 1 || phase === 3 ? -1 : 0;
@@ -209,7 +209,7 @@ export function createPlayerSheet(p: Palette): HTMLCanvasElement {
   FACINGS.forEach((facing, row) => {
     const view: View = facing === 'down' ? 'front' : facing === 'up' ? 'back' : 'side';
     for (let column = 0; column < SHEET_COLUMNS; column++) {
-      const frame = paintFrame(p, view, column);
+      const frame = paintCharacterFrame(p, view, column);
       const x = column * FRAME_WIDTH;
       const y = row * FRAME_HEIGHT;
       if (facing === 'right') {

@@ -1,0 +1,276 @@
+import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import type { IsoCamera } from '@/game/core/camera';
+import type { Palette } from '@/game/core/palette';
+import { canvasTexture, paintCanvas } from '@/game/core/texture';
+import { Billboard } from '@/game/entities/billboard';
+import { CharacterSprite } from '@/game/entities/sprite';
+import { createCarModel } from '@/game/entities/vehicle-models';
+import * as art from './art';
+import { CROSS_STREETS, FLOOR_HEIGHT, OBELISK, TRAFFIC, type CityBuilding, type CityProps } from './layout';
+import { vehicleLight } from './signals';
+
+/*
+ * Lo que hace reconocible a Vice Aires: el Obelisco, los carteles de cada lugar, el
+ * lavadero con su auto, faroles, bancos, semáforos con un flamenco y la cabina.
+ */
+
+export interface Landmarks {
+  objects: THREE.Object3D[];
+  update(timeSeconds: number): void;
+  setSunAzimuth(azimuthDeg: number): void;
+}
+
+const byLandmark = (buildings: readonly CityBuilding[], id: CityBuilding['landmark']) => {
+  const b = buildings.find((building) => building.landmark === id);
+  if (!b) throw new Error(`Falta el edificio ${id}`);
+  return b;
+};
+
+/** Caja con color por vértice para mergear props de geometría simple. */
+function coloredBox(w: number, h: number, d: number, x: number, y: number, z: number, color: string) {
+  const box = new THREE.BoxGeometry(w, h, d).toNonIndexed().translate(x, y + h / 2, z);
+  const c = new THREE.Color(color);
+  const colors = new Float32Array(box.getAttribute('position').count * 3);
+  for (let i = 0; i < colors.length; i += 3) {
+    colors[i] = c.r;
+    colors[i + 1] = c.g;
+    colors[i + 2] = c.b;
+  }
+  box.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return box;
+}
+
+function mergedMesh(parts: THREE.BufferGeometry[], name: string) {
+  const geometry = mergeGeometries(parts);
+  for (const part of parts) part.dispose();
+  if (!geometry) throw new Error(`No se pudo armar ${name}`);
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ vertexColors: true }));
+  mesh.name = name;
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+function createObelisk(p: Palette) {
+  const { x, z, base, top, height, tip } = OBELISK;
+  const b = base / 2;
+  const t = top / 2;
+  const positions: number[] = [];
+  const uvs: number[] = [];
+  // Una unidad de textura por unidad de mundo también arriba, donde la cara se angosta:
+  // con la misma U abajo y arriba los bloques se comprimen hacia la punta y titilan.
+  const uTopStart = (base - top) / 2;
+  const uTopEnd = (base + top) / 2;
+  const vTop = height / 2;
+  const face = (a: THREE.Vector3, c: THREE.Vector3, d: THREE.Vector3, e: THREE.Vector3) => {
+    // a abajo-izq, c abajo-der, d arriba-der, e arriba-izq
+    positions.push(...a.toArray(), ...c.toArray(), ...d.toArray(), ...a.toArray(), ...d.toArray(), ...e.toArray());
+    uvs.push(0, 0, base, 0, uTopEnd, vTop, 0, 0, uTopEnd, vTop, uTopStart, vTop);
+  };
+  const v = (vx: number, vy: number, vz: number) => new THREE.Vector3(x + vx, vy, z + vz);
+  face(v(-b, 0, b), v(b, 0, b), v(t, height, t), v(-t, height, t));
+  face(v(b, 0, b), v(b, 0, -b), v(t, height, -t), v(t, height, t));
+  face(v(b, 0, -b), v(-b, 0, -b), v(-t, height, -t), v(t, height, -t));
+  face(v(-b, 0, -b), v(-b, 0, b), v(-t, height, t), v(-t, height, -t));
+  const apex = v(0, height + tip, 0);
+  const tri = (a: THREE.Vector3, c: THREE.Vector3) => {
+    positions.push(...a.toArray(), ...c.toArray(), ...apex.toArray());
+    uvs.push(0, 0, 1, 0, 0.5, 1);
+  };
+  tri(v(-t, height, t), v(t, height, t));
+  tri(v(t, height, t), v(t, height, -t));
+  tri(v(t, height, -t), v(-t, height, -t));
+  tri(v(-t, height, -t), v(-t, height, t));
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('uv', new THREE.Float32BufferAttribute(uvs, 2));
+  geometry.computeVertexNormals();
+
+  // Bloques de piedra de 16×32 px por módulo (1 × 2 unidades) con la ventanita de la punta.
+  const stone = paintCanvas(16, 32, ({ rect, px }) => {
+    rect(0, 0, 16, 32, p.cream);
+    rect(0, 15, 16, 1, p.sand);
+    rect(0, 31, 16, 1, p.sand);
+    rect(7, 0, 1, 15, p.sand);
+    rect(15, 16, 1, 15, p.sand);
+    px(3, 6, p.peach);
+    px(11, 22, p.peach);
+  });
+  const texture = canvasTexture(stone, [1, 1]);
+  // canvasTexture solo activa la repetición con un repeat distinto de 1; acá las UV pasan de 1.
+  texture.wrapS = THREE.RepeatWrapping;
+  texture.wrapT = THREE.RepeatWrapping;
+  const mesh = new THREE.Mesh(geometry, new THREE.MeshLambertMaterial({ map: texture }));
+  mesh.name = 'obelisco';
+  mesh.castShadow = true;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+function createStreetFurniture(props: CityProps, buildings: readonly CityBuilding[], p: Palette) {
+  const parts: THREE.BufferGeometry[] = [];
+  // Tanques de agua y equipos en las terrazas: los techos dejan de ser un plano liso.
+  buildings.forEach((b, i) => {
+    const top = b.floors * FLOOR_HEIGHT;
+    const w = b.x1 - b.x0;
+    const d = b.z1 - b.z0;
+    if (b.landmark || w < 8 || d < 8) return;
+    const tx = b.x0 + 2.5 + ((i * 7) % Math.max(1, Math.floor(w - 5)));
+    const tz = b.z0 + 2.5 + ((i * 5) % Math.max(1, Math.floor(d - 5)));
+    if (i % 3 !== 2) {
+      parts.push(coloredBox(0.25, 1, 0.25, tx - 0.8, top, tz - 0.8, p.line), coloredBox(0.25, 1, 0.25, tx + 0.8, top, tz + 0.8, p.line));
+      parts.push(coloredBox(2.25, 1.75, 2.25, tx, top + 1, tz, i % 2 === 0 ? p.cream : p.sand));
+      parts.push(coloredBox(2.5, 0.25, 2.5, tx, top + 2.75, tz, p.line));
+    }
+    if (i % 2 === 1) parts.push(coloredBox(1.5, 1, 1.25, b.x0 + w * 0.3, top, b.z0 + d * 0.7, p.peach));
+  });
+  for (const [x, z] of props.lamps) {
+    parts.push(coloredBox(0.3, 9, 0.3, x, 0, z, p.night));
+    parts.push(coloredBox(0.25, 0.25, 1.6, x, 9, z - 0.6, p.night));
+    parts.push(coloredBox(0.7, 0.45, 0.9, x, 8.6, z - 1.3, p.cream));
+  }
+  for (const b of props.benches) {
+    const [w, d] = b.along === 'x' ? [3, 0.9] : [0.9, 3];
+    parts.push(coloredBox(w, 0.25, d, b.x, 0.9, b.z, p.peach));
+    parts.push(coloredBox(b.along === 'x' ? w : 0.2, 0.9, b.along === 'x' ? 0.2 : d, b.x + (b.along === 'x' ? 0 : -0.35), 1.15, b.z + (b.along === 'x' ? -0.35 : 0), p.orange));
+    parts.push(coloredBox(0.2, 0.9, 0.2, b.x - (b.along === 'x' ? 1.2 : 0), 0, b.z - (b.along === 'x' ? 0 : 1.2), p.line));
+    parts.push(coloredBox(0.2, 0.9, 0.2, b.x + (b.along === 'x' ? 1.2 : 0), 0, b.z + (b.along === 'x' ? 0 : 1.2), p.line));
+  }
+  for (const light of props.trafficLights) {
+    parts.push(coloredBox(0.3, 6.5, 0.3, light.x, 0, light.z, p.night));
+    parts.push(coloredBox(0.8, 2.2, 0.7, light.x, 6.5, light.z, p.line));
+  }
+  return mergedMesh(parts, 'mobiliario');
+}
+
+/** Tres luces por semáforo; el color de cada instancia sigue el ciclo. */
+function createSignalLights(props: CityProps, p: Palette) {
+  const count = props.trafficLights.length * 3;
+  const mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(0.46, 0.46, 0.46), new THREE.MeshBasicMaterial(), count);
+  const matrix = new THREE.Matrix4();
+  props.trafficLights.forEach((light, i) => {
+    for (let k = 0; k < 3; k++) mesh.setMatrixAt(i * 3 + k, matrix.makeTranslation(light.x + 0.2, 8.25 - k * 0.65, light.z + 0.2));
+  });
+  mesh.name = 'luces-semaforo';
+  const on = [new THREE.Color(p.pink), new THREE.Color(p.amber), new THREE.Color(p.teal)];
+  const off = new THREE.Color(p.panel);
+  const setState = (timeSeconds: number) => {
+    props.trafficLights.forEach((_light, i) => {
+      const intersection = Math.floor(i / 2);
+      const state = vehicleLight(timeSeconds, TRAFFIC.lights[intersection]?.offset ?? 0);
+      const lit = state === 'rojo' ? 0 : state === 'amarillo' ? 1 : 2;
+      for (let k = 0; k < 3; k++) mesh.setColorAt(i * 3 + k, k === lit ? (on[k] ?? off) : off);
+    });
+    if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+  };
+  setState(0);
+  return { mesh, setState };
+}
+
+export function createLandmarks(p: Palette, iso: IsoCamera, buildings: readonly CityBuilding[], props: CityProps): Landmarks {
+  const objects: THREE.Object3D[] = [];
+  const billboards: Billboard[] = [];
+  const animated: { board: Billboard; fps: number }[] = [];
+  const add = (options: ConstructorParameters<typeof Billboard>[0], fps = 0) => {
+    const board = new Billboard(options);
+    billboards.push(board);
+    objects.push(board.mesh);
+    if (fps > 0) animated.push({ board, fps });
+    return board;
+  };
+
+  objects.push(createObelisk(p), createStreetFurniture(props, buildings, p));
+  const signals = createSignalLights(props, p);
+  objects.push(signals.mesh);
+
+  // Torre Reclee: ícono y nombre sobre el primer piso, a la altura de la vista.
+  const torre = byLandmark(buildings, 'torre-reclee');
+  const torreZ = (torre.z0 + torre.z1) / 2;
+  const logo = art.recleeLogoBoard(p);
+  const wordmark = art.recleeWordmark(p);
+  // Uno al lado del otro sobre la marquesina: más arriba quedan fuera de cuadro desde la vereda.
+  add({ canvas: logo, iso, x: torre.x1 + Billboard.wallClearance(logo), y: 5.2, z: torreZ + 5.5, lit: true, castShadow: false, name: 'logo-reclee' });
+  add({ canvas: wordmark, iso, x: torre.x1 + Billboard.wallClearance(wordmark), y: 5.6, z: torreZ - 2, lit: true, castShadow: false, name: 'cartel-reclee' });
+
+  // Mi Lavadero: cartel, auto adentro, lavador y espuma.
+  const lavadero = byLandmark(buildings, 'lavadero');
+  const lavaderoCanvas = art.lavaderoSign(p);
+  add({ canvas: lavaderoCanvas, iso, x: lavadero.x1 + Billboard.wallClearance(lavaderoCanvas), y: FLOOR_HEIGHT + 0.2, z: (lavadero.z0 + lavadero.z1) / 2, lit: false, castShadow: false, name: 'cartel-lavadero' });
+  const car = createCarModel(p, p.pink);
+  const carMesh = new THREE.Mesh(car.geometry, car.material);
+  // Contra el frente abierto: más adentro lo tapa la fachada del primer piso.
+  const lavaderoZ = (lavadero.z0 + lavadero.z1) / 2;
+  carMesh.position.set(lavadero.x1 - 1.7, 0, lavaderoZ - 2);
+  carMesh.castShadow = true;
+  carMesh.receiveShadow = true;
+  carMesh.name = 'auto-lavadero';
+  objects.push(carMesh);
+  const washer = new CharacterSprite({
+    sheet: art.washerSheet(p),
+    columns: 2,
+    rows: 1,
+    frameWidth: 32,
+    frameHeight: 48,
+    palette: p,
+    swap: { skin: p.coral, shirt: p.sky, hair: p.night },
+    depthBias: 0.25,
+  });
+  washer.object.position.set(lavadero.x1 - 1.5, 0, lavaderoZ + 2.8);
+  iso.snapToPixelGrid(washer.object.position);
+  washer.setCameraYaw(iso.yawDeg);
+  washer.object.name = 'lavador';
+  objects.push(washer.object);
+  add({ canvas: art.bubbles(p), frames: 3, iso, x: lavadero.x1 - 2, y: 1.4, z: lavaderoZ + 1.2, lit: false, castShadow: false, name: 'espuma' }, 4);
+
+  // pip: la Paltería, su mascota y cajones.
+  const palteria = byLandmark(buildings, 'palteria');
+  const palteriaCanvas = art.palteriaSign(p);
+  // El cartel asoma sobre la terraza: más abajo lo tapa la flecha de la zona.
+  add({ canvas: palteriaCanvas, iso, x: palteria.x1 + Billboard.wallClearance(palteriaCanvas), y: FLOOR_HEIGHT - 0.2, z: (palteria.z0 + palteria.z1) / 2, lit: false, castShadow: false, name: 'cartel-palteria' });
+  add({ canvas: art.avocadoMascot(p), iso, x: palteria.x1 - 3, y: FLOOR_HEIGHT, z: palteria.z0 + 2.5, lit: true, castShadow: true, name: 'palta' });
+  for (const [x, z] of props.avocadoCrates) add({ canvas: art.avocadoCrate(p), iso, x, y: 0, z, lit: true, castShadow: true, name: 'cajon-paltas' });
+
+  // TocApp, Blue Hour y el taller: fachadas que miran a la calle transversal (+z).
+  const tocapp = byLandmark(buildings, 'tocapp');
+  const marquee = art.tocappMarquee(p);
+  add({ canvas: marquee, frames: 2, iso, x: (tocapp.x0 + tocapp.x1) / 2 + 1.5, y: FLOOR_HEIGHT - 2.6, z: tocapp.z1 + Billboard.wallClearance(marquee, 2), lit: false, castShadow: false, name: 'marquesina-tocapp' }, 2);
+  const estudio = byLandmark(buildings, 'estudio');
+  const neon = art.blueHourSign(p);
+  add({ canvas: neon, iso, x: (estudio.x0 + estudio.x1) / 2, y: FLOOR_HEIGHT * 2, z: estudio.z1 + Billboard.wallClearance(neon), lit: false, castShadow: false, name: 'neon-blue-hour' });
+  const camera = art.cameraIcon(p);
+  add({ canvas: camera, iso, x: estudio.x1 - 2, y: FLOOR_HEIGHT - 1.5, z: estudio.z1 + Billboard.wallClearance(camera), lit: false, castShadow: false, name: 'camara' });
+  const taller = byLandmark(buildings, 'taller');
+  const tallerCanvas = art.tallerSign(p);
+  add({ canvas: tallerCanvas, iso, x: (taller.x0 + taller.x1) / 2, y: FLOOR_HEIGHT - 0.4, z: taller.z1 + Billboard.wallClearance(tallerCanvas), lit: false, castShadow: false, name: 'cartel-taller' });
+
+  // Calle
+  add({ canvas: art.phoneBooth(p), iso, x: props.phoneBooth.x, y: 0, z: props.phoneBooth.z, lit: true, castShadow: true, name: 'cabina' });
+  add({ canvas: art.newsstand(p), iso, x: props.newsstand.x, y: 0, z: props.newsstand.z, lit: true, castShadow: true, name: 'kiosco-diarios' });
+  const flamingoLight = props.trafficLights.find((l) => l.flamingo);
+  if (flamingoLight) {
+    add({ canvas: art.flamingo(p), frames: 2, iso, x: flamingoLight.x, y: 8.7, z: flamingoLight.z, lit: true, castShadow: true, name: 'flamenco' }, 0.8);
+  }
+
+  let washerFrame = -1;
+  return {
+    objects,
+    update(timeSeconds) {
+      signals.setState(timeSeconds);
+      for (const { board, fps } of animated) board.setFrame(Math.floor(timeSeconds * fps));
+      const frame = Math.floor(timeSeconds * 3) % 2;
+      if (frame !== washerFrame) {
+        washer.setFrame(frame, 0);
+        washerFrame = frame;
+      }
+    },
+    setSunAzimuth(azimuthDeg) {
+      for (const board of billboards) board.setSunAzimuth(azimuthDeg);
+      washer.setSunAzimuth(azimuthDeg);
+    },
+  };
+}
+
+export { CROSS_STREETS };

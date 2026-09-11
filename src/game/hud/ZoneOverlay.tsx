@@ -66,7 +66,7 @@ export default function ZoneOverlay({ store, contenido }: Props) {
         if (pressedOnBackdrop.current && isOnBackdrop(event)) cerrar();
         pressedOnBackdrop.current = false;
       }}
-      className="pointer-events-auto m-auto max-h-[calc(100dvh-2rem)] w-[min(56rem,calc(100vw-2rem))] overflow-hidden border-4 border-night bg-cream p-0 text-night shadow-[8px_8px_0_var(--night)] backdrop:bg-night/70"
+      className="hud-dialog pointer-events-auto m-auto max-h-[calc(100dvh-2rem)] w-[min(56rem,calc(100vw-2rem))] overflow-hidden border-4 border-night bg-cream p-0 text-night shadow-[8px_8px_0_var(--night)] backdrop:bg-night/70"
     >
       <div className="flex max-h-[calc(100dvh-2rem-8px)] flex-col">
         <div className="sky-sunset h-3 shrink-0" aria-hidden="true" />

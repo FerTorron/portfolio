@@ -1,0 +1,44 @@
+import { describe, expect, it } from 'vitest';
+import { SAMPLE_RATE, arpeggio, blip, cityAmbience, encodeWav, footstep, horn, wavDataUri } from './synth';
+
+const peak = (samples: Float32Array) => samples.reduce((max, s) => Math.max(max, Math.abs(s)), 0);
+
+describe('síntesis de sonidos', () => {
+  it.each([
+    ['paso', footstep(0)],
+    ['blip', blip(440, 880)],
+    ['arpegio', arpeggio(523, [0, 4, 7, 12])],
+    ['bocina', horn()],
+    ['ambiente', cityAmbience(2)],
+  ])('%s tiene señal, sin NaN ni recorte', (_, samples) => {
+    expect(samples.length).toBeGreaterThan(0);
+    expect(samples.every((s) => Number.isFinite(s))).toBe(true);
+    expect(peak(samples)).toBeGreaterThan(0.05);
+    expect(peak(samples)).toBeLessThanOrEqual(1);
+  });
+
+  it('es determinista', () => {
+    expect(footstep(1)).toEqual(footstep(1));
+    expect(footstep(1)).not.toEqual(footstep(2));
+  });
+
+  it('el ambiente cierra el loop sin salto', () => {
+    const loop = cityAmbience(4);
+    const last = loop[loop.length - 1] ?? 0;
+    const first = loop[0] ?? 0;
+    expect(Math.abs(last - first)).toBeLessThan(0.05);
+  });
+
+  it('arma un WAV PCM mono de 16 bits válido', () => {
+    const samples = new Float32Array([0, 1, -1, 0.5]);
+    const bytes = encodeWav(samples);
+    const view = new DataView(bytes.buffer);
+    expect(String.fromCharCode(...bytes.subarray(0, 4))).toBe('RIFF');
+    expect(String.fromCharCode(...bytes.subarray(8, 12))).toBe('WAVE');
+    expect(view.getUint32(24, true)).toBe(SAMPLE_RATE);
+    expect(view.getUint32(40, true)).toBe(8);
+    expect(view.getInt16(46, true)).toBe(0x7fff);
+    expect(view.getInt16(48, true)).toBe(-0x8000);
+    expect(wavDataUri(samples).startsWith('data:audio/wav;base64,UklGR')).toBe(true);
+  });
+});

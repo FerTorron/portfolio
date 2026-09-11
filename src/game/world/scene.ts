@@ -1,0 +1,384 @@
+import type GUI from 'lil-gui';
+import * as THREE from 'three';
+import { CAMERA_PITCH, CAMERA_YAW, PPU } from '@/game/core/camera';
+import type { Engine } from '@/game/core/engine';
+import type { Axis } from '@/game/core/input';
+import { readPalette, type Palette } from '@/game/core/palette';
+import {
+  FACINGS,
+  FRAME_HEIGHT,
+  FRAME_WIDTH,
+  SHEET_COLUMNS,
+  createPlayerSheet,
+} from '@/game/entities/art/player-sheet';
+import { defaultSwapColors } from '@/game/entities/palette-swap';
+import { Player } from '@/game/entities/player';
+import { CharacterSprite } from '@/game/entities/sprite';
+import type { CollisionGrid, Rect } from './collision';
+import { Lighting } from './lighting';
+import { ZoneMarkers } from './markers';
+import type { MinimapData } from './minimap';
+import { ZoneTracker, type Zone } from './zones';
+
+/*
+ * Lo común a todas las escenas jugables: jugador, zonas, marcadores, luces, fog,
+ * modos de cámara y ajustes del panel de debug. La escena de prueba y la ciudad
+ * solo agregan su mundo.
+ */
+
+export type CameraMode = 'seguir' | 'paneo' | 'orbita' | 'quieta';
+export type ShadowKind = 'suave' | 'dura';
+
+export interface SceneSettings {
+  render: { internalHeight: number; pixelated: boolean; normalEdge: number; depthEdge: number };
+  camera: { mode: CameraMode; speed: number; snap: boolean };
+  player: {
+    speed: number;
+    stride: number;
+    showCollision: boolean;
+    subpixel: boolean;
+    depthBias: number;
+    skin: string;
+    shirt: string;
+    hair: string;
+  };
+  zones: { showMarkers: boolean };
+  light: {
+    elevation: number;
+    azimuth: number;
+    intensity: number;
+    color: string;
+    fillIntensity: number;
+    fillSky: string;
+    fillGround: string;
+    shadows: ShadowKind;
+  };
+  /** near y far se miden desde el foco de la cámara, sobre el eje de visión. */
+  fog: { enabled: boolean; near: number; far: number; color: string };
+}
+
+export interface SceneWorld {
+  collision: CollisionGrid;
+  zones: readonly Zone[];
+  spawn: { readonly x: number; readonly z: number };
+  /** Mitad del lado de la cámara de sombra, en unidades. */
+  shadowExtent: number;
+  /** La cámara de sombra acompaña al foco (mapas más grandes que su cobertura). */
+  followShadows: boolean;
+  /** El foco no se acerca a estos bordes tanto como para mostrar el vacío. */
+  cameraBounds: { minX: number; maxX: number; minZ: number; maxZ: number } | null;
+  adjustSettings?: (settings: SceneSettings, palette: Palette) => void;
+}
+
+/** Lo que usan Game.tsx y el panel de debug de cualquier escena. */
+export interface GameScene {
+  readonly settings: SceneSettings;
+  readonly lighting: Lighting;
+  readonly collision: CollisionGrid;
+  readonly player: Player;
+  readonly zones: ZoneTracker;
+  readonly markers: ZoneMarkers;
+  /** Solo las escenas con mapa para el minimapa. */
+  readonly minimap?: MinimapData;
+  update(deltaSeconds: number, axis: Axis): void;
+  resetPlayer(): void;
+  applyRender(): void;
+  applyCamera(): void;
+  applyPlayer(): void;
+  applyZones(): void;
+  applyLight(): void;
+  applyFog(): void;
+  /** Controles propios de la escena para el panel de debug. */
+  addDebugControls?(gui: GUI): void;
+  /** Bocinazos desde la última consulta (para el sonido). */
+  consumeHonks?(): number;
+  /** Lo que Engine.dispose no encuentra solo (texturas guardadas en uniforms). */
+  dispose?(): void;
+}
+
+const DEG = Math.PI / 180;
+/**
+ * Cuánto se adelanta el sprite hacia la cámara para no meterse en las paredes.
+ * Medido: sin sesgo se mete en el muro; desde 0.1 no. Con 0.5 o más queda
+ * delante de hojas de palmera que deberían taparlo.
+ */
+export const SPRITE_DEPTH_BIAS = 0.25;
+const NO_OBSTACLES: readonly Rect[] = [];
+
+export function defaultSettings(p: Palette): SceneSettings {
+  const sunColor = new THREE.Color(p.orange).lerp(new THREE.Color(p.cream), 0.35);
+  const swap = defaultSwapColors(p);
+  return {
+    render: { internalHeight: 270, pixelated: true, normalEdge: 0, depthEdge: 0 },
+    camera: { mode: 'seguir', speed: 1, snap: true },
+    player: {
+      speed: 5,
+      stride: 0.45,
+      showCollision: false,
+      subpixel: false,
+      depthBias: SPRITE_DEPTH_BIAS,
+      ...swap,
+    },
+    zones: { showMarkers: true },
+    // Elegidos comparando capturas: piso luminoso, fachadas sin quemarse y sombras
+    // turquesa suaves (con --teal puro la sombra sobre la arena se ve verde).
+    light: {
+      elevation: 22,
+      azimuth: -30,
+      intensity: 6,
+      color: `#${sunColor.getHexString()}`,
+      fillIntensity: 1.4,
+      fillSky: p.sky,
+      fillGround: p.peach,
+      // PCF ('suave') rota sus muestras con ruido anclado a gl_FragCoord: al desplazarse
+      // la cámara las penumbras hierven aunque haya snap. BasicShadowMap cumple la regla 2.
+      shadows: 'dura',
+    },
+    fog: { enabled: true, near: 12, far: 50, color: p.orange },
+  };
+}
+
+export abstract class BaseScene<W extends SceneWorld = SceneWorld> implements GameScene {
+  readonly settings: SceneSettings;
+  readonly lighting: Lighting;
+  readonly collision: CollisionGrid;
+  readonly player: Player;
+  readonly zones: ZoneTracker;
+  readonly markers: ZoneMarkers;
+
+  protected readonly palette: Palette;
+  protected time = 0;
+  private readonly collisionOverlay: THREE.InstancedMesh;
+  private readonly fog: THREE.Fog;
+  private phase = 0;
+  private orbitYaw = CAMERA_YAW;
+  private readonly axisRight = new THREE.Vector3();
+  private readonly axisUp = new THREE.Vector3();
+
+  protected constructor(
+    protected readonly engine: Engine,
+    protected readonly world: W,
+  ) {
+    this.palette = readPalette();
+    this.settings = defaultSettings(this.palette);
+    world.adjustSettings?.(this.settings, this.palette);
+    this.collision = world.collision;
+    this.zones = new ZoneTracker(world.zones);
+
+    const scene = engine.scene;
+    this.collisionOverlay = createCollisionOverlay(this.collision, this.palette);
+    scene.add(this.collisionOverlay);
+
+    this.markers = new ZoneMarkers(world.zones, this.palette);
+    scene.add(this.markers.rings, this.markers.arrows);
+
+    const { skin, shirt, hair } = this.settings.player;
+    const sprite = new CharacterSprite({
+      sheet: createPlayerSheet(this.palette),
+      columns: SHEET_COLUMNS,
+      rows: FACINGS.length,
+      frameWidth: FRAME_WIDTH,
+      frameHeight: FRAME_HEIGHT,
+      palette: this.palette,
+      swap: { skin, shirt, hair },
+      depthBias: SPRITE_DEPTH_BIAS,
+    });
+    sprite.object.name = 'jugador';
+    scene.add(sprite.object);
+    this.player = new Player(sprite);
+
+    this.lighting = new Lighting(scene, world.shadowExtent);
+    this.fog = new THREE.Fog(this.palette.orange, 0, 1);
+  }
+
+  /** Cada escena lo llama al final de su constructor, con su mundo ya agregado. */
+  protected finishSetup() {
+    this.applyRender();
+    this.applyCamera();
+    this.applyPlayer();
+    this.applyZones();
+    this.applyLight();
+    this.applyFog();
+    this.resetPlayer();
+    this.engine.iso.focus.copy(this.player.position);
+    this.clampFocus();
+    this.markers.update(this.engine.iso, 0);
+  }
+
+  update(deltaSeconds: number, axis: Axis) {
+    const { mode, speed } = this.settings.camera;
+    const iso = this.engine.iso;
+    this.time += deltaSeconds;
+
+    // Los ángulos se actualizan antes que el jugador: su sprite se redondea con la base de la cámara.
+    if (mode === 'orbita') {
+      // Rotar la cámara hace vibrar los bordes aunque haya snap: el juego nunca rota.
+      this.orbitYaw = (this.orbitYaw + deltaSeconds * speed * 8) % 360;
+      iso.setAngles(CAMERA_PITCH, this.orbitYaw);
+    }
+
+    this.updateWorld(deltaSeconds);
+    this.player.update(deltaSeconds, axis, iso, this.collision, this.obstacles());
+
+    if (mode === 'seguir') {
+      iso.focus.copy(this.player.position);
+      this.clampFocus();
+    } else if (mode === 'paneo') {
+      // Recorrido lento alrededor del spawn.
+      this.phase += deltaSeconds * speed;
+      const along = Math.sin(this.phase * 0.21) * 10;
+      const across = Math.sin(this.phase * 0.13 + 1) * 6;
+      iso.groundAxes(this.axisRight, this.axisUp);
+      iso.focus
+        .set(this.world.spawn.x, 0, this.world.spawn.z)
+        .addScaledVector(this.axisUp, along)
+        .addScaledVector(this.axisRight, across);
+    } else if (mode === 'orbita') {
+      iso.focus.set(this.world.spawn.x, 0, this.world.spawn.z);
+    }
+
+    if (this.world.followShadows) this.lighting.follow(iso.focus);
+    this.markers.update(iso, this.time);
+  }
+
+  resetPlayer() {
+    this.player.teleport(this.world.spawn.x, this.world.spawn.z, this.engine.iso);
+  }
+
+  applyRender() {
+    const { internalHeight, pixelated, normalEdge, depthEdge } = this.settings.render;
+    const engine = this.engine;
+    engine.pixelated = pixelated;
+    engine.pipeline.pixelPass.normalEdgeStrength = normalEdge;
+    engine.pipeline.pixelPass.depthEdgeStrength = depthEdge;
+    engine.setTargetInternalHeight(internalHeight);
+  }
+
+  applyCamera() {
+    const iso = this.engine.iso;
+    iso.snap = this.settings.camera.snap;
+    if (this.settings.camera.mode !== 'orbita') {
+      this.orbitYaw = CAMERA_YAW;
+      iso.setAngles(CAMERA_PITCH, CAMERA_YAW);
+      this.player.syncSprite(iso);
+    }
+  }
+
+  applyPlayer() {
+    const s = this.settings.player;
+    this.player.speed = s.speed;
+    this.player.stride = s.stride;
+    this.collisionOverlay.visible = s.showCollision;
+    this.engine.subpixel = s.subpixel;
+    this.player.sprite.setDepthBias(s.depthBias);
+    this.player.sprite.setSwapColors({ skin: s.skin, shirt: s.shirt, hair: s.hair });
+  }
+
+  applyZones() {
+    this.markers.setVisible(this.settings.zones.showMarkers);
+  }
+
+  applyLight() {
+    const light = this.settings.light;
+    this.lighting.setSun(light);
+    this.lighting.setFill({
+      intensity: light.fillIntensity,
+      skyColor: light.fillSky,
+      groundColor: light.fillGround,
+    });
+    if (this.world.followShadows) this.lighting.follow(this.engine.iso.focus);
+    this.player.sprite.setSunAzimuth(light.azimuth);
+    this.onSunChanged(light.azimuth);
+
+    const shadowMap = this.engine.renderer.shadowMap;
+    const type = light.shadows === 'dura' ? THREE.BasicShadowMap : THREE.PCFShadowMap;
+    if (shadowMap.type !== type) {
+      shadowMap.type = type;
+      this.invalidateMaterials();
+    }
+  }
+
+  applyFog() {
+    const { enabled, near, far, color } = this.settings.fog;
+    const distance = this.engine.iso.distance;
+    this.fog.color.set(color);
+    this.fog.near = distance + near;
+    this.fog.far = distance + Math.max(far, near + 0.1);
+
+    const scene = this.engine.scene;
+    const next = enabled ? this.fog : null;
+    if (scene.fog !== next) {
+      scene.fog = next;
+      this.invalidateMaterials();
+    }
+  }
+
+  /** Mundo propio de la escena que se mueve (tránsito, peatones, agua). */
+  protected updateWorld(_deltaSeconds: number) {}
+
+  /** Cajas que se mueven y frenan al jugador. */
+  protected obstacles(): readonly Rect[] {
+    return NO_OBSTACLES;
+  }
+
+  /** Para sprites propios de la escena que proyectan sombra hacia el sol. */
+  protected onSunChanged(_azimuthDeg: number) {}
+
+  /**
+   * El foco no se acerca a los bordes del mapa lo suficiente para que una esquina de
+   * la pantalla muestre el vacío. La esquina más lejana sobre cada eje del mundo está
+   * a (medio ancho visible + profundidad de piso visible) · √½.
+   */
+  protected clampFocus() {
+    const bounds = this.world.cameraBounds;
+    if (!bounds) return;
+    const iso = this.engine.iso;
+    const grid = this.engine.grid;
+    const halfWidth = grid.visibleWidth / PPU / 2;
+    const groundHalfDepth = grid.visibleHeight / PPU / 2 / Math.sin(iso.pitchDeg * DEG);
+    const reach = (halfWidth + groundHalfDepth) * Math.SQRT1_2 + 1;
+    const clamp = (value: number, min: number, max: number) => (min > max ? (min + max) / 2 : Math.min(max, Math.max(min, value)));
+    iso.focus.x = clamp(iso.focus.x, bounds.minX + reach, bounds.maxX - reach);
+    iso.focus.z = clamp(iso.focus.z, bounds.minZ + reach, bounds.maxZ - reach);
+  }
+
+  /** Fog y tipo de sombra forman parte del shader: los materiales se recompilan. */
+  protected invalidateMaterials() {
+    this.engine.scene.traverse((object) => {
+      if (!(object instanceof THREE.Mesh)) return;
+      const materials: THREE.Material[] = Array.isArray(object.material) ? object.material : [object.material];
+      for (const material of materials) material.needsUpdate = true;
+      if (object.customDepthMaterial) object.customDepthMaterial.needsUpdate = true;
+    });
+  }
+}
+
+/** Celdas bloqueadas pintadas sobre el piso (solo debug, apagado por defecto). */
+function createCollisionOverlay(grid: CollisionGrid, p: Palette) {
+  const cells = grid.blockedCells();
+  const geometry = new THREE.PlaneGeometry(grid.cellSize, grid.cellSize).rotateX(-Math.PI / 2);
+  const material = new THREE.MeshBasicMaterial({
+    color: p.pink,
+    transparent: true,
+    opacity: 0.45,
+    depthWrite: false,
+  });
+  const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, cells.length));
+  const matrix = new THREE.Matrix4();
+  cells.forEach(({ col, row }, i) => {
+    mesh.setMatrixAt(
+      i,
+      matrix.makeTranslation(
+        grid.originX + (col + 0.5) * grid.cellSize,
+        0.03,
+        grid.originZ + (row + 0.5) * grid.cellSize,
+      ),
+    );
+  });
+  mesh.count = cells.length;
+  mesh.name = 'debug-colisiones';
+  mesh.visible = false;
+  return mesh;
+}
+
+export { DEG as SCENE_DEG };

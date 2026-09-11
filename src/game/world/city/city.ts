@@ -1,0 +1,137 @@
+import * as THREE from 'three';
+import type { Engine } from '@/game/core/engine';
+import { PLAYER_FOOTPRINT } from '@/game/entities/player';
+import type { Rect } from '../collision';
+import type { MinimapData } from '../minimap';
+import { OcclusionCutout } from '../occlusion';
+import { BaseScene, type SceneWorld } from '../scene';
+import { createBuildingsMesh, createFacadeAtlas } from './facades';
+import { CityGround } from './ground';
+import { createLandmarks, type Landmarks } from './landmarks';
+import { CITY_SPAWN, CITY_ZONES, MAP } from './layout';
+import { buildMinimapData } from './minimap-data';
+import { createCityPalms } from './palm';
+import { Pedestrians } from './pedestrians';
+import { PedestriansView } from './pedestrians-view';
+import { buildCityData, type CityData } from './tilemap';
+import { Traffic } from './traffic';
+import { TrafficView } from './traffic-view';
+
+/*
+ * Vice Aires: la 9 de Julio con el Obelisco, locales, tránsito y peatones.
+ * Es la escena por defecto de /vice-aires.
+ */
+
+interface CityWorld extends SceneWorld {
+  data: CityData;
+}
+
+function cityWorld(): CityWorld {
+  const data = buildCityData();
+  return {
+    data,
+    collision: data.collision,
+    zones: CITY_ZONES,
+    spawn: CITY_SPAWN,
+    shadowExtent: 56,
+    followShadows: true,
+    cameraBounds: { minX: MAP.minX, maxX: MAP.maxX, minZ: MAP.minZ, maxZ: MAP.maxZ },
+    adjustSettings: (settings) => {
+      settings.render.internalHeight = 360;
+      settings.light.elevation = 32;
+      settings.light.azimuth = 20;
+      settings.light.fillIntensity = 2.3;
+      settings.fog.near = 24;
+      settings.fog.far = 90;
+    },
+  };
+}
+
+export class City extends BaseScene<CityWorld> {
+  readonly traffic: Traffic;
+  readonly crowd: Pedestrians;
+  readonly cutout: OcclusionCutout;
+  readonly minimap: MinimapData;
+  private readonly ground: CityGround;
+  private readonly landmarks: Landmarks;
+  private readonly trafficView: TrafficView;
+  private readonly crowdView: PedestriansView;
+  private readonly playerRect = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
+  private readonly blockers: readonly Rect[] = [this.playerRect];
+  private readonly obstacleList: readonly Rect[];
+
+  constructor(engine: Engine) {
+    super(engine, cityWorld());
+    const scene = engine.scene;
+    const { tiles, buildings, props } = this.world.data;
+    this.minimap = buildMinimapData(this.world.data, CITY_ZONES, this.palette);
+
+    this.ground = new CityGround(tiles, this.palette);
+    scene.add(this.ground.mesh);
+    const buildingsMesh = createBuildingsMesh(buildings, createFacadeAtlas(this.palette));
+    scene.add(buildingsMesh);
+    scene.add(createCityPalms(this.palette, props.palms));
+
+    this.landmarks = createLandmarks(this.palette, engine.iso, buildings, props);
+    for (const object of this.landmarks.objects) scene.add(object);
+
+    this.traffic = new Traffic();
+    this.trafficView = new TrafficView(this.palette, this.traffic);
+    for (const mesh of this.trafficView.meshes) scene.add(mesh);
+
+    this.crowd = new Pedestrians();
+    this.crowdView = new PedestriansView(this.palette, this.crowd);
+    for (const object of this.crowdView.objects) scene.add(object);
+
+    // Los rects se actualizan en el lugar: la lista se arma una sola vez.
+    this.obstacleList = [...this.traffic.rects, ...this.crowd.rects];
+
+    // Del lado este el jugador queda tapado: se recortan los edificios y lo que hay en sus techos.
+    // El Obelisco no: es angosto y el círculo le mordía el borde con el jugador al lado.
+    this.cutout = new OcclusionCutout(this.player.sprite.object.position);
+    this.cutout.attach(buildingsMesh);
+    const furniture = scene.getObjectByName('mobiliario');
+    if (furniture instanceof THREE.Mesh) this.cutout.attach(furniture);
+
+    this.finishSetup();
+    this.trafficView.update(engine.iso);
+    this.crowdView.update(engine.iso);
+  }
+
+  protected override updateWorld(deltaSeconds: number) {
+    const iso = this.engine.iso;
+    this.ground.update(this.time);
+    this.landmarks.update(this.time);
+
+    const { x, z } = this.player.position;
+    this.playerRect.minX = x - PLAYER_FOOTPRINT.halfX;
+    this.playerRect.maxX = x + PLAYER_FOOTPRINT.halfX;
+    this.playerRect.minZ = z - PLAYER_FOOTPRINT.halfZ;
+    this.playerRect.maxZ = z + PLAYER_FOOTPRINT.halfZ;
+    this.traffic.update(deltaSeconds, this.time, this.blockers);
+    this.crowd.update(deltaSeconds, this.blockers);
+    this.trafficView.update(iso);
+    this.crowdView.update(iso);
+  }
+
+  protected override obstacles() {
+    return this.obstacleList;
+  }
+
+  dispose() {
+    // Engine.dispose libera las texturas de los materiales; las del piso viven en uniforms.
+    this.ground.dispose();
+  }
+
+  consumeHonks() {
+    const honks = this.traffic.honks;
+    this.traffic.honks = 0;
+    return honks;
+  }
+
+  protected override onSunChanged(azimuthDeg: number) {
+    // applyLight también corre desde el panel de debug; en el constructor ya existe todo.
+    this.landmarks?.setSunAzimuth(azimuthDeg);
+    this.crowdView?.setSunAzimuth(azimuthDeg);
+  }
+}

@@ -12,6 +12,9 @@ const RIGHT = ['KeyD', 'ArrowRight'];
 const MOVEMENT = new Set([...UP, ...DOWN, ...LEFT, ...RIGHT]);
 const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 const INTERACT = 'KeyE';
+export type Shortcut = 'KeyC' | 'KeyM';
+const SHORTCUTS: readonly Shortcut[] = ['KeyC', 'KeyM'];
+const asShortcut = (code: string) => SHORTCUTS.find((shortcut) => shortcut === code);
 const TEXT_INPUT_TYPES = new Set(['text', 'number', 'search', 'email', 'password', 'url', 'tel']);
 
 /**
@@ -30,6 +33,8 @@ const belongsToFocusedElement = (event: KeyboardEvent) => {
 export class KeyboardInput {
   /** Se llama al apretar E (sin repetición automática). */
   onInteract: (() => void) | null = null;
+  /** Atajos sin repetición automática: C (personaje) y M (sonido). */
+  onShortcut: ((shortcut: Shortcut) => void) | null = null;
 
   private readonly pressed = new Set<string>();
   private movementEnabled = true;
@@ -77,6 +82,7 @@ export class KeyboardInput {
     document.removeEventListener('visibilitychange', this.handleVisibility);
     this.pressed.clear();
     this.onInteract = null;
+    this.onShortcut = null;
   }
 
   private readonly handleKeyDown = (event: KeyboardEvent) => {
@@ -92,6 +98,11 @@ export class KeyboardInput {
     if (event.code === INTERACT) {
       // Con la tecla mantenida el sistema repite keydown: sin esto abriría y cerraría en loop.
       if (!event.repeat) this.onInteract?.();
+      return;
+    }
+    const shortcut = asShortcut(event.code);
+    if (shortcut) {
+      if (!event.repeat) this.onShortcut?.(shortcut);
       return;
     }
 

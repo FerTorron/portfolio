@@ -87,4 +87,59 @@
   .contenido-md strong {
     font-weight: 700;
   }
+
+  /* Transiciones del HUD en pasos: se mueven de a saltos, como el pixel art del juego. */
+  .hud-dialog[open] {
+    animation: hud-pop 200ms steps(4, end) both;
+  }
+  .hud-dialog[open]::backdrop {
+    animation: hud-fade 200ms steps(4, end) both;
+  }
+  .hud-pop-in {
+    animation: hud-pop 160ms steps(3, end) both;
+  }
+  .loading-bar {
+    animation: loading-bar 1.6s steps(8, end) infinite;
+  }
+}
+
+@keyframes hud-pop {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@keyframes hud-fade {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes loading-bar {
+  from {
+    width: 12.5%;
+  }
+  to {
+    width: 100%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hud-dialog[open],
+  .hud-dialog[open]::backdrop,
+  .hud-pop-in,
+  .loading-bar {
+    animation: none;
+  }
+  .loading-bar {
+    width: 100%;
+  }
 }

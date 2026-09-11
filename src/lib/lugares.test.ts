@@ -14,8 +14,8 @@ describe('validarLugares', () => {
   });
 
   it('falla si una ubicación está duplicada', () => {
-    expect(() => validarLugares([...completos, { id: 'otro-kiosco', ubicacion: 'kiosco' }])).toThrow(
-      /kiosco.*2 lugares/,
+    expect(() => validarLugares([...completos, { id: 'otra-palteria', ubicacion: 'palteria' }])).toThrow(
+      /palteria.*2 lugares/,
     );
   });
 });

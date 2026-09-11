@@ -3,7 +3,7 @@ export const UBICACIONES = [
   'obelisco',
   'torre-reclee',
   'lavadero',
-  'kiosco',
+  'palteria',
   'estudio-foto',
   'marquesina',
   'cabina',

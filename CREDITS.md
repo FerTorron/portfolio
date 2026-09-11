@@ -16,9 +16,14 @@ licencia y link. Solo se aceptan licencias libres (CC0, OFL, MIT o equivalentes)
 | Archivo | Autor | Licencia | Link |
 |---|---|---|---|
 
-Por ahora no hay: las texturas y sprites del Hito 0 se generan por código.
+No hay archivos: texturas, sprites, fachadas, vehículos, carteles y logos se generan
+por código. El logo de Reclee está redibujado en pixel art a partir del SVG de la
+marca (reclee.com); la marca pertenece a Reclee.
 
 ## Audio
 
 | Archivo | Autor | Licencia | Link |
 |---|---|---|---|
+
+No hay archivos: todos los sonidos se sintetizan al cargar el juego en
+`src/game/audio/synth.ts`. Se reproducen con Howler (MIT).

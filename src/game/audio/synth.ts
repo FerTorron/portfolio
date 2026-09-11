@@ -1,0 +1,168 @@
+/*
+ * Sonidos de Vice Aires sintetizados en el navegador: ningún archivo de audio se
+ * descarga ni tiene licencia. Cada función devuelve muestras mono en [-1, 1] y
+ * encodeWav las empaqueta como WAV para Howler. Lógica pura, testeada en synth.test.ts.
+ */
+
+export const SAMPLE_RATE = 22050;
+
+/** Pseudoaleatorio determinista: el mismo sonido en cada carga. */
+function noise(seed: number) {
+  let state = seed >>> 0 || 1;
+  return () => {
+    state ^= state << 13;
+    state ^= state >>> 17;
+    state ^= state << 5;
+    return ((state >>> 0) / 0xffffffff) * 2 - 1;
+  };
+}
+
+const samplesFor = (seconds: number) => Math.max(1, Math.round(seconds * SAMPLE_RATE));
+const square = (phase: number) => (phase % 1 < 0.5 ? 1 : -1);
+const triangle = (phase: number) => 1 - 4 * Math.abs((phase % 1) - 0.5);
+
+/** Envolvente con ataque lineal y caída exponencial. */
+const envelope = (t: number, attack: number, decay: number) => (t < attack ? t / attack : Math.exp(-(t - attack) / decay));
+
+function normalize(samples: Float32Array, peak: number) {
+  let max = 0;
+  for (const s of samples) max = Math.max(max, Math.abs(s));
+  if (max === 0) return samples;
+  const gain = peak / max;
+  for (let i = 0; i < samples.length; i++) samples[i] = (samples[i] ?? 0) * gain;
+  return samples;
+}
+
+/** Paso sobre baldosa: ruido filtrado muy corto. `variant` cambia el timbre. */
+export function footstep(variant = 0) {
+  const out = new Float32Array(samplesFor(0.09));
+  const random = noise(101 + variant * 7919);
+  let low = 0;
+  const cutoff = 0.18 + variant * 0.05;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SAMPLE_RATE;
+    low += cutoff * (random() - low);
+    out[i] = low * envelope(t, 0.004, 0.022);
+  }
+  return normalize(out, 0.7);
+}
+
+/** Blip de interfaz de onda cuadrada que sube o baja de tono. */
+export function blip(from: number, to: number, seconds = 0.12) {
+  const out = new Float32Array(samplesFor(seconds));
+  let phase = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SAMPLE_RATE;
+    const frequency = from + (to - from) * (t / seconds);
+    phase += frequency / SAMPLE_RATE;
+    out[i] = square(phase) * 0.5 * envelope(t, 0.005, seconds / 3);
+  }
+  return normalize(out, 0.6);
+}
+
+/** Arpegio de triángulo: cada nota en semitonos sobre `base`. */
+export function arpeggio(base: number, semitones: readonly number[], noteSeconds = 0.09) {
+  const noteLength = samplesFor(noteSeconds);
+  const out = new Float32Array(noteLength * semitones.length + samplesFor(0.25));
+  semitones.forEach((semitone, n) => {
+    const frequency = base * 2 ** (semitone / 12);
+    let phase = 0;
+    for (let i = 0; i < out.length - n * noteLength; i++) {
+      const t = i / SAMPLE_RATE;
+      phase += frequency / SAMPLE_RATE;
+      const k = n * noteLength + i;
+      out[k] = (out[k] ?? 0) + (triangle(phase) * 0.6 + square(phase * 2) * 0.1) * envelope(t, 0.004, 0.12);
+    }
+  });
+  return normalize(out, 0.65);
+}
+
+/** Bocina de auto: dos cuadradas desafinadas con un poco de vibrato. */
+export function horn(seconds = 0.32) {
+  const out = new Float32Array(samplesFor(seconds));
+  let a = 0;
+  let b = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SAMPLE_RATE;
+    const wobble = 1 + Math.sin(t * 38) * 0.01;
+    a += (392 * wobble) / SAMPLE_RATE;
+    b += (466 * wobble) / SAMPLE_RATE;
+    const gate = t < seconds - 0.04 ? Math.min(1, t / 0.01) : Math.max(0, (seconds - t) / 0.04);
+    out[i] = (square(a) + square(b)) * 0.25 * gate;
+  }
+  return normalize(out, 0.5);
+}
+
+/**
+ * Ambiente de la avenida: rumor grave de tránsito, olas lejanas que van y vienen y
+ * algún pájaro. Se cruza el final con el principio para que el loop no tenga costura.
+ */
+export function cityAmbience(seconds = 8) {
+  const length = samplesFor(seconds);
+  const seam = samplesFor(0.75);
+  const raw = new Float32Array(length + seam);
+  const random = noise(7);
+  let brown = 0;
+  let surf = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const t = i / SAMPLE_RATE;
+    brown = (brown + random() * 0.02) * 0.995;
+    surf += 0.08 * (random() - surf);
+    // Olas: dos ciclos por loop, así el cruce de la costura cae en la misma fase.
+    const swell = 0.5 - 0.5 * Math.cos((t / seconds) * Math.PI * 4);
+    raw[i] = brown * 3 + surf * 0.35 * swell * swell;
+  }
+  // Pájaros: silbidos cortos que suben de tono.
+  for (const start of [1.3, 1.5, 5.2]) {
+    const offset = samplesFor(start);
+    let phase = 0;
+    for (let i = 0; i < samplesFor(0.12); i++) {
+      const t = i / SAMPLE_RATE;
+      phase += (2600 + t * 9000) / SAMPLE_RATE;
+      const k = offset + i;
+      raw[k] = (raw[k] ?? 0) + Math.sin(phase * Math.PI * 2) * 0.05 * Math.sin((t / 0.12) * Math.PI);
+    }
+  }
+  const out = new Float32Array(length);
+  for (let i = 0; i < length; i++) {
+    const tail = i < seam ? (raw[length + i] ?? 0) * (1 - i / seam) : 0;
+    const head = (raw[i] ?? 0) * (i < seam ? i / seam : 1);
+    out[i] = head + tail;
+  }
+  return normalize(out, 0.5);
+}
+
+/** WAV PCM de 16 bits mono. */
+export function encodeWav(samples: Float32Array, sampleRate = SAMPLE_RATE) {
+  const bytes = new Uint8Array(44 + samples.length * 2);
+  const view = new DataView(bytes.buffer);
+  const text = (offset: number, value: string) => {
+    for (let i = 0; i < value.length; i++) bytes[offset + i] = value.charCodeAt(i);
+  };
+  text(0, 'RIFF');
+  view.setUint32(4, 36 + samples.length * 2, true);
+  text(8, 'WAVE');
+  text(12, 'fmt ');
+  view.setUint32(16, 16, true);
+  view.setUint16(20, 1, true);
+  view.setUint16(22, 1, true);
+  view.setUint32(24, sampleRate, true);
+  view.setUint32(28, sampleRate * 2, true);
+  view.setUint16(32, 2, true);
+  view.setUint16(34, 16, true);
+  text(36, 'data');
+  view.setUint32(40, samples.length * 2, true);
+  samples.forEach((sample, i) => {
+    const clamped = Math.max(-1, Math.min(1, sample));
+    view.setInt16(44 + i * 2, clamped < 0 ? clamped * 0x8000 : clamped * 0x7fff, true);
+  });
+  return bytes;
+}
+
+export function wavDataUri(samples: Float32Array) {
+  const bytes = encodeWav(samples);
+  let binary = '';
+  const chunk = 0x8000;
+  for (let i = 0; i < bytes.length; i += chunk) binary += String.fromCharCode(...bytes.subarray(i, i + chunk));
+  return `data:audio/wav;base64,${btoa(binary)}`;
+}

@@ -1,10 +1,19 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ContenidoData } from '@/lib/contenido';
+import { UBICACIONES } from '@/lib/ubicaciones';
+import { GameAudio } from './audio/audio';
 import type { DebugPanel } from './core/debug';
 import { Engine } from './core/engine';
-import { KeyboardInput } from './core/input';
+import { KeyboardInput, type Axis } from './core/input';
+import { readPalette } from './core/palette';
 import HUD from './hud/HUD';
-import { createGameStore } from './state/store';
+import LoadingScreen from './hud/LoadingScreen';
+import type { PlayerTracker } from './hud/Minimap';
+import MobileGate, { prefiereLectura } from './hud/MobileGate';
+import { createGameStore, type Personaje } from './state/store';
+import { City } from './world/city/city';
+import type { MinimapData } from './world/minimap';
+import type { GameScene } from './world/scene';
 import { StyleTest } from './world/style-test';
 
 interface Props {
@@ -14,70 +23,169 @@ interface Props {
 const debugEnabled = () =>
   import.meta.env.DEV || new URLSearchParams(window.location.search).has('debug');
 
+/** `?escena=prueba` carga la escena controlada de los Hitos 0 a 2 (la usan las verificaciones). */
+const createScene = (engine: Engine): GameScene =>
+  new URLSearchParams(window.location.search).get('escena') === 'prueba' ? new StyleTest(engine) : new City(engine);
+
+const STILL: Axis = { x: 0, y: 0 };
+/** Segundos mínimos entre bocinazos: con un embotellamiento sonarían todos juntos. */
+const HONK_COOLDOWN = 2.5;
+
 export default function Game({ data }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
-  const [store] = useState(createGameStore);
+  const [store] = useState(() => createGameStore());
+  const [tracker] = useState<PlayerTracker>(() => ({ x: 0, z: 0 }));
+  const [touchAxis] = useState<Axis>(() => ({ x: 0, y: 0 }));
+  const [minimap, setMinimap] = useState<MinimapData | null>(null);
+  const [modo, setModo] = useState<'eligiendo' | 'jugando'>(() => (prefiereLectura() ? 'eligiendo' : 'jugando'));
+  const [listo, setListo] = useState(false);
   const [failed, setFailed] = useState(false);
+  const interactRef = useRef<() => void>(() => {});
 
   useEffect(() => {
     const host = hostRef.current;
-    if (!host) return;
+    if (!host || modo !== 'jugando') return;
 
-    let engine: Engine | undefined;
-    let test: StyleTest;
-    try {
-      engine = new Engine(host);
-      test = new StyleTest(engine);
-    } catch (error) {
-      // Sin WebGL (GPU bloqueada, aceleración desactivada) o escena rota: se libera lo
-      // que se haya creado y se ofrece la versión lectura.
-      console.error('[vice-aires] no se pudo iniciar el juego', error);
-      engine?.dispose();
-      setFailed(true);
-      return;
-    }
+    const boot = (): (() => void) | undefined => {
+      let engine: Engine | undefined;
+      let scene: GameScene;
+      try {
+        engine = new Engine(host);
+        scene = createScene(engine);
+      } catch (error) {
+        // Sin WebGL (GPU bloqueada, aceleración desactivada) o escena rota: se libera lo
+        // que se haya creado y se ofrece la versión lectura.
+        console.error('[vice-aires] no se pudo iniciar el juego', error);
+        engine?.dispose();
+        setFailed(true);
+        return undefined;
+      }
 
-    const running = engine;
-    const input = new KeyboardInput();
-    running.onUpdate = (dt) => {
-      test.update(dt, input.axis());
-      const { x, z } = test.player.position;
-      // El store solo notifica si la zona cambió: React no se entera de cada frame.
-      store.getState().setZonaCercana(test.zones.update(x, z)?.ubicacion ?? null);
+      const running = engine;
+      const palette = readPalette();
+      const applyPersonaje = (personaje: Personaje) => {
+        const player = scene.settings.player;
+        player.skin = palette[personaje.skin];
+        player.shirt = palette[personaje.shirt];
+        player.hair = palette[personaje.hair];
+        scene.applyPlayer();
+      };
+      applyPersonaje(store.getState().personaje);
+      tracker.x = scene.player.position.x;
+      tracker.z = scene.player.position.z;
+      setMinimap(scene.minimap ?? null);
+
+      let audio: GameAudio | null = null;
+      try {
+        audio = new GameAudio(!store.getState().sonido);
+      } catch (error) {
+        console.warn('[vice-aires] el juego sigue sin sonido', error);
+      }
+
+      const input = new KeyboardInput();
+      let lastFrame = 0;
+      let honkCooldown = 0;
+      running.onUpdate = (dt) => {
+        // El joystick táctil manda mientras se usa; con un overlay abierto nadie camina.
+        const touching = touchAxis.x !== 0 || touchAxis.y !== 0;
+        const axis = !input.enabled ? STILL : touching ? touchAxis : input.axis();
+        scene.update(dt, axis);
+        const { x, z } = scene.player.position;
+        tracker.x = x;
+        tracker.z = z;
+        // El store solo notifica si la zona cambió: React no se entera de cada frame.
+        store.getState().setZonaCercana(scene.zones.update(x, z)?.ubicacion ?? null);
+
+        // Un paso en cada apoyo de la caminata (frames 1 y 3 de 4).
+        const frame = scene.player.frame;
+        if (frame !== lastFrame && (frame === 1 || frame === 3)) audio?.play('paso');
+        lastFrame = frame;
+        honkCooldown = Math.max(0, honkCooldown - dt);
+        const honks = scene.consumeHonks?.() ?? 0;
+        if (honks > 0 && honkCooldown === 0) {
+          audio?.play('bocina');
+          honkCooldown = HONK_COOLDOWN;
+        }
+      };
+
+      // E (o el botón táctil) abre la zona cercana o cierra la que está abierta.
+      const interact = () => {
+        const state = store.getState();
+        if (state.selectorAbierto) return;
+        if (state.zonaAbierta) state.cerrarZona();
+        else if (state.zonaCercana) state.abrirZona(state.zonaCercana);
+      };
+      input.onInteract = interact;
+      interactRef.current = interact;
+      input.onShortcut = (shortcut) => {
+        const state = store.getState();
+        if (shortcut === 'KeyM') state.alternarSonido();
+        else if (state.selectorAbierto) state.cerrarSelector();
+        else state.abrirSelector();
+      };
+
+      const unsubscribe = store.subscribe((state, previous) => {
+        // Con un overlay abierto el jugador no se mueve y las teclas quedan para el overlay.
+        input.enabled = state.zonaAbierta === null && !state.selectorAbierto;
+        if (state.personaje !== previous.personaje) applyPersonaje(state.personaje);
+        if (state.sonido !== previous.sonido) audio?.setMuted(!state.sonido);
+
+        if (state.visitadas.length > previous.visitadas.length) {
+          audio?.play(state.visitadas.length === UBICACIONES.length ? 'respetoTotal' : 'respeto');
+        } else if (state.zonaAbierta !== previous.zonaAbierta || state.selectorAbierto !== previous.selectorAbierto) {
+          audio?.play(state.zonaAbierta || state.selectorAbierto ? 'abrir' : 'cerrar');
+        } else if (state.zonaCercana && state.zonaCercana !== previous.zonaCercana) {
+          audio?.play('zona');
+        }
+      });
+      running.start();
+      // La pantalla de carga se va cuando ya hay un frame dibujado debajo.
+      const readyFrame = requestAnimationFrame(() => setListo(true));
+
+      let disposed = false;
+      let panel: DebugPanel | undefined;
+      if (debugEnabled()) {
+        // lil-gui queda en un chunk aparte: no pesa en producción sin ?debug.
+        import('./core/debug')
+          .then(({ createDebugPanel }) => {
+            if (!disposed) panel = createDebugPanel(running, scene, data, store);
+          })
+          .catch((error: unknown) => console.warn('[vice-aires] no se pudo cargar el panel de debug', error));
+      }
+
+      return () => {
+        disposed = true;
+        cancelAnimationFrame(readyFrame);
+        unsubscribe();
+        panel?.destroy();
+        input.dispose();
+        interactRef.current = () => {};
+        audio?.dispose();
+        scene.dispose?.();
+        running.dispose();
+        setMinimap(null);
+        setListo(false);
+        store.getState().cerrarZona();
+        store.getState().cerrarSelector();
+        store.getState().setZonaCercana(null);
+      };
     };
-    // E abre la zona cercana o cierra la que está abierta.
-    input.onInteract = () => {
-      const state = store.getState();
-      if (state.zonaAbierta) state.cerrarZona();
-      else if (state.zonaCercana) state.abrirZona(state.zonaCercana);
-    };
-    // Con un overlay abierto el jugador no se mueve y las teclas quedan para el overlay.
-    const unsubscribe = store.subscribe((state) => {
-      input.enabled = state.zonaAbierta === null;
+
+    // Armar la ciudad bloquea el hilo un momento: se espera a que la pantalla de carga
+    // llegue a pintarse antes de empezar.
+    let teardown: (() => void) | undefined;
+    let cancelled = false;
+    let raf = requestAnimationFrame(() => {
+      raf = requestAnimationFrame(() => {
+        if (!cancelled) teardown = boot();
+      });
     });
-    running.start();
-
-    let disposed = false;
-    let panel: DebugPanel | undefined;
-    if (debugEnabled()) {
-      // lil-gui queda en un chunk aparte: no pesa en producción sin ?debug.
-      import('./core/debug')
-        .then(({ createDebugPanel }) => {
-          if (!disposed) panel = createDebugPanel(running, test, data, store);
-        })
-        .catch((error: unknown) => console.warn('[vice-aires] no se pudo cargar el panel de debug', error));
-    }
-
     return () => {
-      disposed = true;
-      unsubscribe();
-      panel?.destroy();
-      input.dispose();
-      running.dispose();
-      store.getState().cerrarZona();
-      store.getState().setZonaCercana(null);
+      cancelled = true;
+      cancelAnimationFrame(raf);
+      teardown?.();
     };
-  }, [data, store]);
+  }, [data, modo, store, touchAxis, tracker]);
 
   if (failed) {
     return (
@@ -91,12 +199,22 @@ export default function Game({ data }: Props) {
     );
   }
 
+  if (modo === 'eligiendo') return <MobileGate onJugar={() => setModo('jugando')} />;
+
   return (
     <div className="fixed inset-0 overflow-hidden">
       {/* El cielo no es geometría: el canvas es transparente y deja ver este degradé. */}
       <div className="sky-sunset absolute inset-0" aria-hidden="true" />
-      <div ref={hostRef} className="absolute inset-0" />
-      <HUD store={store} contenido={data} />
+      <div ref={hostRef} className="absolute inset-0 touch-none" />
+      <HUD
+        store={store}
+        contenido={data}
+        minimap={minimap}
+        tracker={tracker}
+        touchAxis={touchAxis}
+        onInteract={() => interactRef.current()}
+      />
+      <LoadingScreen visible={!listo} />
     </div>
   );
 }

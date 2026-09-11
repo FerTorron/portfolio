@@ -162,10 +162,21 @@ export function footprintRect(x: number, z: number, footprint: Footprint): Rect 
   };
 }
 
+const rectsOverlap = (a: Rect, b: Rect) =>
+  a.minX < b.maxX - EPSILON && a.maxX > b.minX + EPSILON && a.minZ < b.maxZ - EPSILON && a.maxZ > b.minZ + EPSILON;
+
+/** Celdas bloqueadas más obstáculos dinámicos que invade el rectángulo. */
+function countBlockers(grid: CollisionGrid, rect: Rect, obstacles: readonly Rect[]) {
+  let count = grid.countBlocked(rect);
+  for (const obstacle of obstacles) if (rectsOverlap(rect, obstacle)) count++;
+  return count;
+}
+
 /**
  * Mueve la caja un eje por vez para que se deslice contra las paredes. Divide el
  * movimiento en pasos de media celda como máximo: con un frame lento no atraviesa
- * una pared de una celda de espesor.
+ * una pared de una celda de espesor. `obstacles` son cajas que se mueven (vehículos,
+ * peatones) y bloquean igual que la grilla.
  */
 export function moveAndSlide(
   grid: CollisionGrid,
@@ -174,6 +185,7 @@ export function moveAndSlide(
   dx: number,
   dz: number,
   footprint: Footprint,
+  obstacles: readonly Rect[] = [],
 ): MoveResult {
   const maxStep = grid.cellSize * 0.5;
   const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / maxStep));
@@ -184,12 +196,12 @@ export function moveAndSlide(
 
   for (let i = 0; i < steps; i++) {
     if (stepX !== 0 && !blockedX) {
-      const next = resolveAxis(grid, x, z, stepX, footprint, 'x');
+      const next = resolveAxis(grid, x, z, stepX, footprint, 'x', obstacles);
       x = next.value;
       blockedX = next.blocked;
     }
     if (stepZ !== 0 && !blockedZ) {
-      const next = resolveAxis(grid, x, z, stepZ, footprint, 'z');
+      const next = resolveAxis(grid, x, z, stepZ, footprint, 'z', obstacles);
       z = next.value;
       blockedZ = next.blocked;
     }
@@ -204,6 +216,7 @@ function resolveAxis(
   step: number,
   footprint: Footprint,
   axis: 'x' | 'z',
+  obstacles: readonly Rect[],
 ): { value: number; blocked: boolean } {
   const current = axis === 'x' ? x : z;
   const target = current + step;
@@ -211,24 +224,36 @@ function resolveAxis(
   const moved = axis === 'x' ? footprintRect(target, z, footprint) : footprintRect(x, target, footprint);
 
   // Si ya estaba superpuesta (por ejemplo, apareció ahí) puede salir, pero no meterse más adentro.
-  const alreadyInside = grid.countBlocked(footprintRect(x, z, footprint));
+  const alreadyInside = countBlockers(grid, footprintRect(x, z, footprint), obstacles);
   if (alreadyInside > 0) {
-    return grid.countBlocked(moved) <= alreadyInside
+    return countBlockers(grid, moved, obstacles) <= alreadyInside
       ? { value: target, blocked: false }
       : { value: current, blocked: true };
   }
 
-  if (!grid.overlaps(moved)) return { value: target, blocked: false };
+  const gridBlocks = grid.overlaps(moved);
+  // Sin filter: esto corre por subpaso y por eje contra todos los vehículos y peatones.
+  let obstacleBlocks = false;
+  for (const o of obstacles) {
+    if (rectsOverlap(moved, o)) {
+      obstacleBlocks = true;
+      break;
+    }
+  }
+  if (!gridBlocks && !obstacleBlocks) return { value: target, blocked: false };
 
-  // Un paso de media celda entra como mucho en una columna nueva: se apoya la caja
-  // exactamente sobre el borde de esa celda.
+  // Se apoya la caja exactamente sobre el borde más cercano que la frena: el de la
+  // celda nueva (un paso de media celda entra como mucho en una) o el del obstáculo.
   const half = axis === 'x' ? footprint.halfX : footprint.halfZ;
   const origin = axis === 'x' ? grid.originX : grid.originZ;
   const size = grid.cellSize;
+  let limit = target;
   if (step > 0) {
-    const edge = Math.floor((target + half - origin) / size + EPSILON) * size + origin;
-    return { value: Math.max(current, edge - half), blocked: true };
+    if (gridBlocks) limit = Math.floor((target + half - origin) / size + EPSILON) * size + origin - half;
+    for (const o of obstacles) if (rectsOverlap(moved, o)) limit = Math.min(limit, (axis === 'x' ? o.minX : o.minZ) - half);
+    return { value: Math.max(current, limit), blocked: true };
   }
-  const edge = Math.ceil((target - half - origin) / size - EPSILON) * size + origin;
-  return { value: Math.min(current, edge + half), blocked: true };
+  if (gridBlocks) limit = Math.ceil((target - half - origin) / size - EPSILON) * size + origin + half;
+  for (const o of obstacles) if (rectsOverlap(moved, o)) limit = Math.max(limit, (axis === 'x' ? o.maxX : o.maxZ) + half);
+  return { value: Math.min(current, limit), blocked: true };
 }

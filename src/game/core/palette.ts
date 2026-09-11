@@ -19,6 +19,7 @@ const TOKENS = [
   'violet',
 ] as const;
 
+export const PALETTE_TOKENS: readonly PaletteToken[] = TOKENS;
 export type PaletteToken = (typeof TOKENS)[number];
 export type Palette = Readonly<Record<PaletteToken, string>>;
 

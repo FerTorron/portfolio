@@ -1,0 +1,87 @@
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import type { Axis } from '@/game/core/input';
+import { joystickAxis, knobOffset } from '@/game/core/joystick';
+
+interface Props {
+  /** Dirección que lee el motor cada frame; se escribe sin pasar por React. */
+  axis: Axis;
+  onInteract: () => void;
+}
+
+function useCoarsePointer() {
+  const [coarse, setCoarse] = useState(() => window.matchMedia('(pointer: coarse)').matches);
+  useEffect(() => {
+    const query = window.matchMedia('(pointer: coarse)');
+    const onChange = () => setCoarse(query.matches);
+    query.addEventListener('change', onChange);
+    return () => query.removeEventListener('change', onChange);
+  }, []);
+  return coarse;
+}
+
+/** Joystick abajo a la izquierda y botón E abajo a la derecha, solo con pantalla táctil. */
+export default function TouchControls({ axis, onInteract }: Props) {
+  const coarse = useCoarsePointer();
+  const [knob, setKnob] = useState({ x: 0, y: 0 });
+  const pointer = useRef<number | null>(null);
+
+  const release = () => {
+    pointer.current = null;
+    axis.x = 0;
+    axis.y = 0;
+    setKnob({ x: 0, y: 0 });
+  };
+
+  // Si los controles desaparecen con el dedo apoyado, el personaje no queda caminando.
+  useEffect(
+    () => () => {
+      axis.x = 0;
+      axis.y = 0;
+    },
+    [axis, coarse],
+  );
+
+  if (!coarse) return null;
+
+  const follow = (event: PointerEvent<HTMLDivElement>) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const dx = event.clientX - (rect.left + rect.width / 2);
+    const dy = event.clientY - (rect.top + rect.height / 2);
+    const next = joystickAxis(dx, dy);
+    axis.x = next.x;
+    axis.y = next.y;
+    setKnob(knobOffset(dx, dy));
+  };
+
+  return (
+    <>
+      <div
+        aria-hidden="true"
+        onPointerDown={(event) => {
+          pointer.current = event.pointerId;
+          event.currentTarget.setPointerCapture(event.pointerId);
+          follow(event);
+        }}
+        onPointerMove={(event) => {
+          if (pointer.current === event.pointerId) follow(event);
+        }}
+        onPointerUp={release}
+        onPointerCancel={release}
+        className="pointer-events-auto absolute bottom-6 left-6 grid size-32 touch-none select-none place-items-center rounded-full border-4 border-night bg-cream/60"
+      >
+        <div
+          className="size-14 rounded-full border-4 border-night bg-pink"
+          style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }}
+        />
+      </div>
+      <button
+        type="button"
+        onClick={onInteract}
+        aria-label="Interactuar"
+        className="pointer-events-auto absolute bottom-8 right-6 grid size-20 touch-none select-none place-items-center rounded-full border-4 border-night bg-pink font-display text-3xl text-cream shadow-[4px_4px_0_var(--night)]"
+      >
+        E
+      </button>
+    </>
+  );
+}

@@ -1,5 +1,5 @@
 import GUI from 'lil-gui';
-import type { StyleTest } from '@/game/world/style-test';
+import type { GameScene } from '@/game/world/scene';
 import type { GameStore } from '@/game/state/store';
 import type { ContenidoData } from '@/lib/contenido';
 import type { Engine, PixelReport } from './engine';
@@ -9,7 +9,7 @@ declare global {
     /** Acceso de inspección solo con el panel de debug activo. */
     __viceAires?: {
       engine: Engine;
-      test: StyleTest;
+      test: GameScene;
       store: GameStore;
       contenido: ContenidoData;
       verifyPixels: () => PixelReport;
@@ -23,7 +23,7 @@ export interface DebugPanel {
 
 export function createDebugPanel(
   engine: Engine,
-  test: StyleTest,
+  test: GameScene,
   data: ContenidoData,
   store: GameStore,
 ): DebugPanel {
@@ -50,7 +50,6 @@ export function createDebugPanel(
   const applyCamera = () => test.applyCamera();
   const applyLight = () => test.applyLight();
   const applyFog = () => test.applyFog();
-  const applyPalms = () => test.applyPalms();
 
   const render = gui.addFolder('Render');
   render.add(s.render, 'internalHeight', [180, 216, 270, 360]).name('altura interna').onChange(applyRender);
@@ -102,9 +101,8 @@ export function createDebugPanel(
   fog.add(s.fog, 'far', -10, 80, 0.5).name('fin (desde foco)').onChange(applyFog);
   fog.addColor(s.fog, 'color').name('color').onChange(applyFog);
 
-  const palms = gui.addFolder('Palmeras');
-  palms.add(s.palms, 'rotation', 0, 90, 1).name('giro del cruce °').onChange(applyPalms);
-  palms.add(s.palms, 'upNormals').name('normales hacia arriba').onChange(applyPalms);
+  // Controles propios de cada escena (por ejemplo, las palmeras de la escena de prueba).
+  test.addDebugControls?.(gui);
 
   const checks = gui.addFolder('Verificación');
   readout(checks, 'fps', 'fps');

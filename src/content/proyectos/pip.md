@@ -1,12 +1,12 @@
 ---
 titulo: pip
-resumen: '[PLACEHOLDER] App en Google Play. Resumen de una línea.'
+resumen: '[PLACEHOLDER] Juego para Android protagonizado por paltas. Resumen de una línea.'
 rol: Desarrollador
 anio: 2025
 estado: activo
 stack: ['PLACEHOLDER']
 links: {}
-ubicacion: kiosco
+ubicacion: palteria
 orden: 4
 ---
 

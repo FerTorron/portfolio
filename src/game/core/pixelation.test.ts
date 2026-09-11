@@ -24,6 +24,13 @@ describe('computePixelGrid', () => {
     expect(g.bufferWidth).toBe(g.internalWidth * g.scale);
     expect(g.bufferHeight).toBe(g.internalHeight * g.scale);
   });
+
+  it('en un celular vertical la escala sale del ancho', () => {
+    // 390×844 a DPR 2: con la altura daría escala 5 y apenas 156 px de ancho.
+    const g = computePixelGrid(780, 1688, 360);
+    expect(g.scale).toBe(2);
+    expect(g.visibleWidth).toBe(390);
+  });
 });
 
 describe('measureBlockUniformity', () => {
