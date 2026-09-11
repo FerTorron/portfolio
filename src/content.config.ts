@@ -1,0 +1,49 @@
+import { defineCollection } from 'astro:content';
+import { glob } from 'astro/loaders';
+import { z } from 'astro/zod';
+import { UBICACIONES } from '@/lib/ubicaciones';
+
+const ubicacion = z.enum(UBICACIONES);
+
+const proyectos = defineCollection({
+  loader: glob({ base: './src/content/proyectos', pattern: '**/*.md' }),
+  schema: z.object({
+    titulo: z.string().min(1),
+    resumen: z.string().min(1).max(200),
+    rol: z.string().min(1),
+    anio: z.number().int().min(2000).max(2100),
+    estado: z.enum(['activo', 'en-desarrollo', 'archivado']),
+    stack: z.array(z.string().min(1)).min(1),
+    links: z
+      .object({
+        sitio: z.url().optional(),
+        repo: z.url().optional(),
+        tienda: z.url().optional(),
+      })
+      .default({}),
+    ubicacion,
+    orden: z.number().int(),
+  }),
+});
+
+const experiencia = defineCollection({
+  loader: glob({ base: './src/content/experiencia', pattern: '**/*.md' }),
+  schema: z
+    .object({
+      empresa: z.string().min(1),
+      rol: z.string().min(1),
+      desde: z.coerce.date(),
+      // null = actualidad
+      hasta: z.coerce.date().nullable(),
+      resumen: z.string().min(1).max(200),
+      stack: z.array(z.string().min(1)).default([]),
+      ubicacion,
+      orden: z.number().int(),
+    })
+    .refine((e) => e.hasta === null || e.hasta >= e.desde, {
+      message: '`hasta` no puede ser anterior a `desde`',
+      path: ['hasta'],
+    }),
+});
+
+export const collections = { proyectos, experiencia };

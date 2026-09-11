@@ -1,0 +1,65 @@
+@import 'tailwindcss';
+
+/*
+ * Tokens de Vice Aires. Son la única paleta del proyecto: la paleta por defecto
+ * de Tailwind está desactivada en @theme para que no se cuelen colores ajenos.
+ */
+:root {
+  --cream: #fff3e0;
+  --sand: #ffe4c4;
+  --peach: #ffc9a3;
+  --sky: #7fd3e8;
+
+  --night: #1a0f2e;
+  --panel: #2a1a45;
+  --line: #3a2758;
+
+  --pink: #ff2e88;
+  --coral: #ff6b8a;
+  --orange: #ff8a3d;
+  --amber: #ffc24b;
+  --teal: #16c2c2;
+  --violet: #7b3fe4;
+
+  /* Atardecer: arriba violeta, abajo (horizonte) ámbar. */
+  --sunset: linear-gradient(180deg, #7b3fe4 0%, #ff2e88 38%, #ff8a3d 72%, #ffc24b 100%);
+
+  color-scheme: light;
+}
+
+@theme inline {
+  --color-*: initial;
+
+  --color-cream: var(--cream);
+  --color-sand: var(--sand);
+  --color-peach: var(--peach);
+  --color-sky: var(--sky);
+  --color-night: var(--night);
+  --color-panel: var(--panel);
+  --color-line: var(--line);
+  --color-pink: var(--pink);
+  --color-coral: var(--coral);
+  --color-orange: var(--orange);
+  --color-amber: var(--amber);
+  --color-teal: var(--teal);
+  --color-violet: var(--violet);
+
+  --font-display: 'Anton', 'Archivo Black', Impact, sans-serif;
+  --font-body: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --font-sans: 'Inter Variable', 'Inter', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', 'JetBrains Mono', ui-monospace, monospace;
+}
+
+@layer base {
+  body {
+    font-family: var(--font-body);
+    -webkit-font-smoothing: antialiased;
+  }
+}
+
+@layer components {
+  /* Cielo compartido entre la versión lectura y el juego. */
+  .sky-sunset {
+    background: var(--sunset);
+  }
+}

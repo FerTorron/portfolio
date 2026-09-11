@@ -1,28 +1,10 @@
 ---
-import Layout from '../layouts/Layout.astro';
-import Eclipse from '../components/Eclipse.astro';
-import Navbar from '../components/Navbar.astro';
-import Inicio from '../components/Inicio.astro'
-import SobreMi from '../components/SobreMi.astro';
-import Experiencia from '../components/Experiencia.astro';
-import Tecnologias from '../components/Tecnologias.astro';
-import Social from '../components/Social.astro';
-import Proyectos from '../components/Proyectos.astro';
-import Idiomas from '../components/Idiomas.astro';
-import Contacto from '../components/Contacto.astro';
+import Base from '@/layouts/Base.astro';
 ---
 
-<Layout title="FerTorrón - Portfolio">
-	<main class="">
-		<Navbar />
-		<Social />
-		<Inicio />
-		<SobreMi />
-		<Experiencia />
-		<Tecnologias />
-		<Proyectos />
-		<Idiomas />
-		<Contacto />
-		<Eclipse />
-	</main>
-</Layout>
+<Base title="Fernando Torrón · Portfolio">
+  <main class="grid min-h-dvh place-content-center gap-6 bg-cream p-8 text-center text-night">
+    <h1 class="font-display text-6xl uppercase">Fernando Torrón</h1>
+    <a href="/vice-aires" class="font-mono text-pink underline underline-offset-4">Entrar a Vice Aires</a>
+  </main>
+</Base>

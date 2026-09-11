@@ -1,0 +1,273 @@
+# Vice Aires — Portfolio de Fernando Torrón
+
+> Leer este documento al inicio de cada sesión.
+
+## El proyecto
+
+Portfolio personal de Fernando Torrón (CTO en Reclee, desarrollador fullstack).
+Tiene dos caras que comparten la misma fuente de contenido:
+
+1. **Versión lectura (`/`)**: portfolio clásico, scroll vertical, HTML estático.
+2. **Versión jugable (`/vice-aires`)**: un juego en 3D con estética pixel art donde
+   recorrés una ciudad, entrás a los edificios y cada uno te cuenta una parte del
+   trabajo.
+
+**Arrancamos por el juego.** La versión lectura queda para después (hay un diseño
+aparte que se integra más adelante). Por ahora `/` es un placeholder mínimo. Todo
+el esfuerzo de las primeras sesiones va a `/vice-aires`.
+
+## El mundo: Vice Aires
+
+Ciudad ficticia que fusiona Buenos Aires y Miami. No es Miami con un obelisco
+agregado: los dos lugares están mezclados dentro de cada elemento.
+
+- El Obelisco rodeado de palmeras.
+- Avenida muy ancha (la 9 de Julio) como eje del mapa.
+- Colectivos porteños pintados en rosa, turquesa y durazno, con franjas art decó.
+- Fachadas híbridas: arriba balcones de hierro forjado y molduras francesas,
+  abajo marquesinas rayadas y neón tipo Ocean Drive.
+- Kiosco de diarios con cartel de neón. Un flamenco parado en un semáforo.
+- Siempre en hora dorada: sol bajo, sombras largas, cielo en degradé.
+
+Es luminoso y cálido. **NO es synthwave**: nada de grillas en perspectiva, soles
+partidos en franjas, glow neón sobre negro, glitch ni CRT.
+
+### Paleta (tokens CSS, usar siempre estos)
+
+| Claros | Oscuros | Acentos |
+|---|---|---|
+| `--cream: #FFF3E0` | `--night: #1A0F2E` | `--pink: #FF2E88` |
+| `--sand: #FFE4C4` | `--panel: #2A1A45` | `--coral: #FF6B8A` |
+| `--peach: #FFC9A3` | `--line: #3A2758` | `--orange: #FF8A3D` |
+| `--sky: #7FD3E8` | | `--amber: #FFC24B` |
+| | | `--teal: #16C2C2` |
+| | | `--violet: #7B3FE4` |
+
+- **Degradé de atardecer:** `#7B3FE4 → #FF2E88 → #FF8A3D → #FFC24B`
+- **Tipografías (todas OFL):** Anton o Archivo Black para display, Inter para
+  cuerpo, JetBrains Mono para HUD y datos técnicos.
+
+## Stack
+
+- Astro 7 + TypeScript estricto (`astro/tsconfigs/strictest`). Content collections
+  como fuente única de contenido. (El brief original decía Astro 5; se actualizó a
+  la última versión al rehacer el repo.)
+- React solo en islas (el juego y los componentes de ficha compartidos).
+- three.js. `EffectComposer` + `RenderPixelatedPass` (viene en los ejemplos
+  oficiales de three; no escribir un shader propio para eso).
+- Zustand para el estado del juego.
+- Howler para audio.
+- Tailwind para HUD y overlays.
+- Sin motor de física: colisiones AABB contra una grilla booleana propia.
+- Deploy en Vercel.
+
+**Restricción dura:** todo el proyecto usa solo herramientas y assets gratuitos.
+Nada de licencias pagas. Assets de Kenney (CC0), OpenGameArt filtrando CC0,
+freesound (CC0), Pixabay. Sprites propios en LibreSprite o Piskel. Modelos propios
+en Blockbench. Mantener `CREDITS.md` desde el primer asset externo, con archivo,
+autor, licencia y link.
+
+## Estructura del repo
+
+```
+src/
+  content/
+    proyectos/        reclee.md, mi-lavadero.md, tocapp.md, pip.md, blue-hour.md
+    experiencia/
+    config.ts         schemas zod; cada entrada tiene campo `ubicacion`
+  pages/
+    index.astro          placeholder por ahora
+    vice-aires.astro     monta <Game client:only="react" data={...} />
+  components/
+    shared/           ProyectoCard.tsx, ExperienciaCard.tsx (React, los usan
+                      tanto la home como los overlays del juego)
+  game/
+    core/             engine.ts, camera.ts, loop.ts, pixelation.ts
+    world/            city.ts, collision.ts, zones.ts, daycycle.ts
+    entities/         player.ts, sprite.ts, bus.ts
+    hud/              HUD.tsx, Minimap.tsx, Prompt.tsx, RespectBar.tsx
+    audio/            audio.ts
+    state/            store.ts
+  assets/game/        models/, sprites/, textures/, audio/
+docs/
+  PROYECTO.md
+CREDITS.md
+```
+
+**Regla de oro:** el juego no reimplementa el contenido. `vice-aires.astro` hace
+`getCollection()` en build time y pasa los datos como props a la isla. Cuando el
+jugador entra a un edificio, se abre un overlay que renderiza el mismo componente
+de `shared/` que va a usar la home. Una sola fuente de verdad.
+
+## Cómo funciona el juego
+
+Cámara ortográfica con rotación fija (≈35° de inclinación, 45° de giro), sigue al
+jugador solo en posición, nunca rota. Geometría 3D low poly renderizada a baja
+resolución interna y escalada con nearest neighbor: se ve pixel art, pero la
+oclusión, las sombras y la profundidad son reales. La técnica se llama **HD-2D**.
+
+- **Personaje y peatones:** sprites 2D en planos orientados a la cámara.
+- **Edificios:** cajas con texturas planas de 64x64.
+- **Palmeras:** dos planos cruzados en X con sprite con alpha. No son 3D, pero
+  proyectan sombra y por eso se leen como 3D.
+- **El cielo NO es geometría:** canvas con `alpha: true` y el degradé de atardecer
+  en un div CSS detrás. Así el ciclo de día se comparte con la versión lectura.
+- `THREE.Fog` con el naranja del horizonte para desvanecer lo lejano.
+- **Luz:** una `DirectionalLight` naranja cálida bien rasante con sombras (2048) +
+  una `HemisphereLight` con tinte turquesa para que las sombras no sean negras.
+  Nada más. Las sombras largas son el 70% del look.
+- `InstancedMesh` para todo lo repetido (palmeras, faroles, edificios iguales).
+
+### Dos reglas críticas de render (no negociables)
+
+Definen si se ve profesional o amateur.
+
+1. **Coherencia del píxel.** Resolución interna fija de 480x270. Todo se renderiza
+   ahí antes de escalar. Un píxel de sprite = un píxel de la resolución interna.
+   Todas las texturas con `magFilter: NearestFilter` y `generateMipmaps: false`.
+   Si hay píxeles de dos tamaños distintos en pantalla, está mal.
+2. **Sin temblequeo de cámara.** Redondear la posición de la cámara a múltiplos del
+   tamaño de píxel antes de cada render. Sin esto los bordes hierven al moverse y
+   parece que la técnica no sirve.
+
+### Mapa (cada ubicación es una sección del portfolio)
+
+| Ubicación | Sección |
+|---|---|
+| El Obelisco (spawn) | Quién soy, placa con nombre y rol |
+| Torre Reclee | Experiencia laboral |
+| El Lavadero | Mi Lavadero (SaaS propio) |
+| El Kiosco | pip (app en Google Play) |
+| Estudio de fotografía | Blue Hour |
+| Local con marquesina | TocApp |
+| La cabina telefónica | Contacto |
+| El taller | Flujo de desarrollo asistido por IA |
+
+### HUD
+
+HTML + CSS por encima del canvas, no dentro del 3D.
+
+- Minimapa circular abajo a la izquierda con pines.
+- Barra de "Respeto" arriba a la derecha que se llena al visitar zonas; al 100% se
+  desbloquea la descarga del CV.
+- Prompt de tecla (E) abajo al centro al estar en una zona.
+
+### Personajes editables
+
+Los sprites se dibujan con colores índice (magenta puro = piel, verde puro =
+remera, azul puro = pelo). Un fragment shader corto reemplaza cada color índice por
+el elegido por el usuario. Un solo spritesheet, infinitas variantes. Sprites de
+32x48 px, 4 direcciones, 4-6 frames de caminata.
+
+### Performance
+
+- Assets por debajo de 8 MB total.
+- 60 fps en una notebook común.
+- En mobile el juego es opcional con controles táctiles; la experiencia por
+  defecto ahí va a ser la versión lectura.
+
+## Decisiones técnicas y hallazgos
+
+Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el render.
+
+### Setup (sesión 1)
+
+- **Versiones:** Astro 7.3, React 19, three 0.186, Tailwind 4.3, Zustand 5, Zod 4,
+  TypeScript 6 (`@astrojs/check` todavía no soporta TS 7). Gestor: pnpm.
+- **Colecciones:** el config vive en `src/content.config.ts` (no en
+  `src/content/config.ts`), con loader `glob` y `z` importado de `astro/zod`.
+  Las ubicaciones válidas están en `src/lib/ubicaciones.ts`.
+- **Contenido serializable:** `src/lib/contenido.ts` (`getContenido()`) convierte
+  las colecciones en datos planos (fechas ISO, markdown ya renderizado en `html`).
+  Lo consumen la isla del juego y, más adelante, la home.
+- **Tailwind 4:** va por `@tailwindcss/vite`, sin `tailwind.config`. Los tokens
+  están en `src/styles/global.css` y la paleta por defecto de Tailwind está
+  desactivada: solo existen las clases de los tokens. Tailwind genera únicamente
+  las clases que aparecen en el código.
+- **Paleta en el juego:** `src/game/core/palette.ts` lee los tokens CSS en runtime.
+  No se duplican valores en TypeScript.
+- **Tipografías:** Anton (display), Inter y JetBrains Mono, servidas desde el sitio
+  con Fontsource.
+- **Node:** Astro 7 pide Node ≥ 22.12 y no soporta oficialmente versiones impares.
+
+### Render (Hito 0)
+
+- **Resolución interna:** altura objetivo 270 con escala entera
+  `k = round(altoFísico / 270)`; la interna sale de `ceil(pantalla / k)` y el buffer
+  mide exactamente interna × k (el sobrante, menos de k px, se recorta). En 1080p,
+  y también en 1536×864 al 125%, da 480×270 exacto. `RenderPixelatedPass` trunca
+  `ancho / pixelSize`: si el buffer no es múltiplo, aparecen columnas de dos anchos.
+- **Tamaño físico del canvas:** se mide con `devicePixelContentBoxSize`, pero se
+  descarta si difiere más de 1 px de `contentRect × devicePixelRatio` (la emulación
+  de DPR de DevTools devuelve píxeles CSS y el canvas no cubría la pantalla).
+- **PPU = 16:** 16 píxeles internos por unidad de mundo. Un sprite de 32×48 mide
+  2×3 unidades; una fachada de 64 px cubre 4 unidades (un piso).
+- **Sombras: `BasicShadowMap` obligatorio.** El `PCFShadowMap` de three 0.186 rota
+  sus muestras con ruido anclado a `gl_FragCoord`: al desplazarse la cámara las
+  penumbras hierven aunque haya snap (medido: 98,3% de píxeles idénticos con PCF
+  contra 100% con Basic). `PCFSoftShadowMap` ya no existe en three.
+- **Contornos de `RenderPixelatedPass` apagados:** la pasada de normales usa
+  `MeshNormalMaterial`, que ignora `alphaTest`, y marcaría el rectángulo completo
+  de cada sprite. Ojo: three hace `options.normalEdgeStrength || 0.3`, así que
+  pasar 0 en el constructor no los apaga; se asignan después de construir.
+- **Alpha de los contornos:** el shader del pass multiplicaba también el alpha
+  (`texel * Strength`) y con canvas transparente dejaba halos o agujeros contra el
+  cielo. `pixelation.ts` reemplaza esa única línea por
+  `vec4(texel.rgb * Strength, texel.a)` y avisa en consola si three la cambia.
+- **Shadow map una vez por frame:** el pass renderiza la escena dos veces (color y
+  normales); con `shadowMap.autoUpdate = false` y `needsUpdate = true` en
+  `renderNow()` el mapa de 2048² no se regenera dos veces. Los buffers del composer
+  van sin depth buffer.
+- **Fallback:** si WebGL no arranca, la isla muestra un link a la versión lectura.
+- **Sin tone mapping:** `NoToneMapping`, para no correr los colores de la paleta.
+- **Exposición:** `MeshLambertMaterial` divide la luz directa por π y con sol
+  rasante el piso recibe sen(elevación). Por eso las intensidades son altas.
+- **Look por defecto** (elegido comparando capturas): sol a 22° de elevación,
+  azimut −30°, intensidad 6, color `--orange` aclarado 35% hacia `--cream`;
+  hemisférica cielo `--sky` / suelo `--peach` a 1,4; fog `--orange` de +12 a +50
+  desde el foco. Con `--teal` puro en la hemisférica las sombras sobre la arena se
+  ven verdes; con intensidad 2–3 el piso queda caqui.
+- **El cielo casi no se ve.** Con cámara ortográfica a 35° el piso llena la
+  pantalla: el degradé solo aparece donde el mundo termina dentro del cuadro.
+  Implicancia para el Hito 3: el borde lejano del mapa (arriba en pantalla) tiene
+  que ser costa u horizonte.
+- **Fog:** `THREE.Fog` es lineal (near/far, no densidad). En el panel se miden desde
+  el foco de la cámara.
+- **"1 píxel de sprite = 1 píxel interno"** se cumple exacto solo en planos
+  enfrentados a la cámara (medido: palmera de 29 px de ancho → 29 px). El alto se
+  comprime por cos 35° y el piso por sen 35°; es propio de la técnica.
+- **Rotar la cámara siempre hace vibrar los bordes**, haya snap o no. El juego
+  nunca rota; la órbita del panel es solo para mirar la escena.
+- **Palmeras:** cada plano del cruce lleva su cara trasera explícita (con U
+  espejada) en vez de `DoubleSide`, así las normales pueden apuntar hacia arriba
+  en las dos caras y ningún plano queda negro.
+
+### Verificación
+
+- Panel de debug: siempre en dev, en producción con `?debug`. "Verificar píxeles"
+  lee el framebuffer y cuenta bloques k×k uniformes (tiene que dar 100%).
+- Con el panel activo, `window.__viceAires` expone `engine`, `test` y
+  `verifyPixels()` para inspección.
+
+## Hitos
+
+- **Hito 0 — Prueba de estilo:** escena mínima con el pipeline de render completo.
+  ✅ Cerrado el 2026-09-11.
+- **Hito 1 — Movimiento:** personaje, caminata 4 direcciones, cámara, colisiones.
+- **Hito 2 — Zonas:** marcadores, proximidad, prompt, overlay con contenido real.
+- **Hito 3 — La ciudad:** Obelisco, avenida, locales, colectivos en loop.
+- **Hito 4 — HUD:** minimapa, respeto, selector de personaje con palette swap.
+- **Hito 5 — Pulido:** audio, transiciones, pantalla de carga, mobile.
+
+No avanzar a un hito sin cerrar el anterior.
+
+## Cómo trabajamos
+
+1. Antes de implementar cada paso, proponer la spec con criterios de aceptación
+   explícitos y esperar aprobación.
+2. Implementar contra la spec.
+3. Revisarla buscando activamente qué puede romperse.
+4. Verificar contra los criterios originales, no contra la impresión de que
+   funciona.
+
+No se pushea nada sin pedido explícito.

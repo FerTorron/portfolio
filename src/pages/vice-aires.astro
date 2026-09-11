@@ -1,0 +1,11 @@
+---
+import Base from '@/layouts/Base.astro';
+import Game from '@/game/Game';
+import { getContenido } from '@/lib/contenido';
+
+const data = await getContenido();
+---
+
+<Base title="Vice Aires · Fernando Torrón" bodyClass="overflow-hidden bg-night">
+  <Game client:only="react" data={data} />
+</Base>
