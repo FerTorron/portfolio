@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ContenidoData } from '@/lib/contenido';
 import type { DebugPanel } from './core/debug';
 import { Engine } from './core/engine';
+import { KeyboardInput } from './core/input';
 import { StyleTest } from './world/style-test';
 
 interface Props {
@@ -34,7 +35,8 @@ export default function Game({ data }: Props) {
     }
 
     const running = engine;
-    running.onUpdate = (dt) => test.update(dt);
+    const input = new KeyboardInput();
+    running.onUpdate = (dt) => test.update(dt, input.axis());
     running.start();
 
     let disposed = false;
@@ -51,6 +53,7 @@ export default function Game({ data }: Props) {
     return () => {
       disposed = true;
       panel?.destroy();
+      input.dispose();
       running.dispose();
     };
   }, [data]);

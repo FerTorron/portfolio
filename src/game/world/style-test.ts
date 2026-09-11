@@ -2,21 +2,44 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAMERA_PITCH, CAMERA_YAW, PPU } from '@/game/core/camera';
 import type { Engine } from '@/game/core/engine';
-import { readPalette, type Palette } from '@/game/core/palette';
+import type { Axis } from '@/game/core/input';
+import { readPalette, type Palette, type PaletteToken } from '@/game/core/palette';
 import { canvasTexture, outlineCanvas, paintCanvas } from '@/game/core/texture';
+import {
+  FACINGS,
+  FRAME_HEIGHT,
+  FRAME_WIDTH,
+  SHEET_COLUMNS,
+  createPlayerSheet,
+} from '@/game/entities/art/player-sheet';
+import { defaultSwapColors } from '@/game/entities/palette-swap';
+import { Player } from '@/game/entities/player';
+import { CharacterSprite } from '@/game/entities/sprite';
+import { CollisionGrid } from './collision';
 import { Lighting } from './lighting';
 
 /*
- * Escena provisoria del Hito 0 para evaluar el look HD-2D antes de invertir en
- * arte. Todo se genera por código con la paleta. Se reemplaza por city.ts.
+ * Escena de prueba de los Hitos 0 y 1: el look HD-2D y el movimiento del jugador
+ * sobre una grilla de colisiones. Todo el arte se genera por código con la paleta.
+ * Se reemplaza por city.ts en el Hito 3.
  */
 
-export type CameraMode = 'paneo' | 'orbita' | 'quieta';
+export type CameraMode = 'seguir' | 'paneo' | 'orbita' | 'quieta';
 export type ShadowKind = 'suave' | 'dura';
 
 export interface StyleTestSettings {
   render: { internalHeight: number; pixelated: boolean; normalEdge: number; depthEdge: number };
   camera: { mode: CameraMode; speed: number; snap: boolean };
+  player: {
+    speed: number;
+    stride: number;
+    showCollision: boolean;
+    subpixel: boolean;
+    depthBias: number;
+    skin: string;
+    shirt: string;
+    hair: string;
+  };
   light: {
     elevation: number;
     azimuth: number;
@@ -32,26 +55,53 @@ export interface StyleTestSettings {
   palms: { rotation: number; upNormals: boolean };
 }
 
+interface BuildingSpec {
+  name: string;
+  height: number;
+  wall: PaletteToken;
+  x: number;
+  z: number;
+}
+
 const DEG = Math.PI / 180;
 const GROUND_SIZE = 32;
 /** Una textura de fachada de 64 px cubre 4 unidades: un piso de edificio. */
 const FACADE_UNITS = 64 / PPU;
+const BUILDING_SIZE = 4;
+const BUILDINGS: readonly BuildingSpec[] = [
+  { name: 'edificio-a', height: 8, wall: 'coral', x: -4, z: -4 },
+  // Ubicados para que ninguno quede entero bajo la sombra del otro con el sol por defecto.
+  { name: 'edificio-b', height: 12, wall: 'sky', x: -8, z: 2 },
+];
 const PALM_POSITIONS: readonly [number, number][] = [
   [0, -4],
   [3, 3],
   [-3, 5],
   [8, 4],
 ];
-
-/** Direcciones horizontales de la cámara fija, para el recorrido de paneo. */
-const FORWARD_H = new THREE.Vector3(-Math.sin(CAMERA_YAW * DEG), 0, -Math.cos(CAMERA_YAW * DEG));
-const RIGHT_H = new THREE.Vector3(Math.cos(CAMERA_YAW * DEG), 0, -Math.sin(CAMERA_YAW * DEG));
+const PALM_TRUNK_RADIUS = 0.3;
+export const PLAYER_SPAWN = { x: 0.5, z: 0.5 } as const;
+/**
+ * Cuánto se adelanta el sprite hacia la cámara para no meterse en las paredes.
+ * Medido: sin sesgo se mete en el muro; desde 0.1 no. Con 0.5 o más queda
+ * delante de hojas de palmera que deberían taparlo.
+ */
+const SPRITE_DEPTH_BIAS = 0.25;
 
 function defaultSettings(p: Palette): StyleTestSettings {
   const sunColor = new THREE.Color(p.orange).lerp(new THREE.Color(p.cream), 0.35);
+  const swap = defaultSwapColors(p);
   return {
     render: { internalHeight: 270, pixelated: true, normalEdge: 0, depthEdge: 0 },
-    camera: { mode: 'paneo', speed: 1, snap: true },
+    camera: { mode: 'seguir', speed: 1, snap: true },
+    player: {
+      speed: 5,
+      stride: 0.45,
+      showCollision: false,
+      subpixel: false,
+      depthBias: SPRITE_DEPTH_BIAS,
+      ...swap,
+    },
     // Elegidos comparando capturas: piso luminoso, fachadas sin quemarse y sombras
     // turquesa suaves (con --teal puro la sombra sobre la arena se ve verde).
     light: {
@@ -74,12 +124,17 @@ function defaultSettings(p: Palette): StyleTestSettings {
 export class StyleTest {
   readonly settings: StyleTestSettings;
   readonly lighting: Lighting;
+  readonly collision: CollisionGrid;
+  readonly player: Player;
 
   private readonly palms: THREE.InstancedMesh;
   private palmUpNormals: boolean;
+  private readonly collisionOverlay: THREE.InstancedMesh;
   private readonly fog: THREE.Fog;
   private phase = 0;
   private orbitYaw = CAMERA_YAW;
+  private readonly axisRight = new THREE.Vector3();
+  private readonly axisUp = new THREE.Vector3();
 
   constructor(private readonly engine: Engine) {
     const palette = readPalette();
@@ -87,40 +142,72 @@ export class StyleTest {
 
     const scene = engine.scene;
     scene.add(createGround(palette));
-    scene.add(createBuilding(palette, { name: 'edificio-a', height: 8, wall: palette.coral, x: -4, z: -4 }));
-    // Ubicados para que ninguno quede entero bajo la sombra del otro con el sol por defecto.
-    scene.add(createBuilding(palette, { name: 'edificio-b', height: 12, wall: palette.sky, x: -8, z: 2 }));
+    for (const spec of BUILDINGS) scene.add(createBuilding(palette, spec));
 
     this.palmUpNormals = this.settings.palms.upNormals;
     this.palms = createPalms(palette, this.palmUpNormals);
     scene.add(this.palms);
+
+    this.collision = createCollision();
+    this.collisionOverlay = createCollisionOverlay(this.collision, palette);
+    scene.add(this.collisionOverlay);
+
+    const { skin, shirt, hair } = this.settings.player;
+    const sprite = new CharacterSprite({
+      sheet: createPlayerSheet(palette),
+      columns: SHEET_COLUMNS,
+      rows: FACINGS.length,
+      frameWidth: FRAME_WIDTH,
+      frameHeight: FRAME_HEIGHT,
+      palette,
+      swap: { skin, shirt, hair },
+      depthBias: SPRITE_DEPTH_BIAS,
+    });
+    sprite.object.name = 'jugador';
+    scene.add(sprite.object);
+    this.player = new Player(sprite);
+    this.player.teleport(PLAYER_SPAWN.x, PLAYER_SPAWN.z, engine.iso);
 
     this.lighting = new Lighting(scene, 26);
     this.fog = new THREE.Fog(palette.orange, 0, 1);
 
     this.applyRender();
     this.applyCamera();
+    this.applyPlayer();
     this.applyLight();
     this.applyFog();
     this.applyPalms();
   }
 
-  update(deltaSeconds: number) {
+  update(deltaSeconds: number, axis: Axis) {
     const { mode, speed } = this.settings.camera;
     const iso = this.engine.iso;
 
-    if (mode === 'paneo') {
+    // Los ángulos se actualizan antes que el jugador: su sprite se redondea con la base de la cámara.
+    if (mode === 'orbita') {
+      // Rotar la cámara hace vibrar los bordes aunque haya snap: el juego nunca rota.
+      this.orbitYaw = (this.orbitYaw + deltaSeconds * speed * 8) % 360;
+      iso.setAngles(CAMERA_PITCH, this.orbitYaw);
+    }
+
+    this.player.update(deltaSeconds, axis, iso, this.collision);
+
+    if (mode === 'seguir') {
+      iso.focus.copy(this.player.position);
+    } else if (mode === 'paneo') {
       // Recorrido lento que llega cerca del borde lejano del piso, donde se ve el cielo.
       this.phase += deltaSeconds * speed;
       const along = 2 + Math.sin(this.phase * 0.21) * 10;
       const across = Math.sin(this.phase * 0.13 + 1) * 6;
-      iso.focus.set(0, 0, 0).addScaledVector(FORWARD_H, along).addScaledVector(RIGHT_H, across);
+      iso.groundAxes(this.axisRight, this.axisUp);
+      iso.focus.set(0, 0, 0).addScaledVector(this.axisUp, along).addScaledVector(this.axisRight, across);
     } else if (mode === 'orbita') {
-      // Rotar la cámara hace vibrar los bordes aunque haya snap: el juego nunca rota.
-      this.orbitYaw = (this.orbitYaw + deltaSeconds * speed * 8) % 360;
-      iso.setAngles(CAMERA_PITCH, this.orbitYaw);
       iso.focus.set(0, 0, 0);
     }
+  }
+
+  resetPlayer() {
+    this.player.teleport(PLAYER_SPAWN.x, PLAYER_SPAWN.z, this.engine.iso);
   }
 
   applyRender() {
@@ -138,7 +225,18 @@ export class StyleTest {
     if (this.settings.camera.mode !== 'orbita') {
       this.orbitYaw = CAMERA_YAW;
       iso.setAngles(CAMERA_PITCH, CAMERA_YAW);
+      this.player.syncSprite(iso);
     }
+  }
+
+  applyPlayer() {
+    const s = this.settings.player;
+    this.player.speed = s.speed;
+    this.player.stride = s.stride;
+    this.collisionOverlay.visible = s.showCollision;
+    this.engine.subpixel = s.subpixel;
+    this.player.sprite.setDepthBias(s.depthBias);
+    this.player.sprite.setSwapColors({ skin: s.skin, shirt: s.shirt, hair: s.hair });
   }
 
   applyLight() {
@@ -149,6 +247,7 @@ export class StyleTest {
       skyColor: light.fillSky,
       groundColor: light.fillGround,
     });
+    this.player.sprite.setSunAzimuth(light.azimuth);
 
     const shadowMap = this.engine.renderer.shadowMap;
     const type = light.shadows === 'dura' ? THREE.BasicShadowMap : THREE.PCFShadowMap;
@@ -198,8 +297,61 @@ export class StyleTest {
       if (!(object instanceof THREE.Mesh)) return;
       const materials: THREE.Material[] = Array.isArray(object.material) ? object.material : [object.material];
       for (const material of materials) material.needsUpdate = true;
+      if (object.customDepthMaterial) object.customDepthMaterial.needsUpdate = true;
     });
   }
+}
+
+// ── Colisiones ──────────────────────────────────────────────────────────────
+
+function createCollision() {
+  const half = GROUND_SIZE / 2;
+  const grid = new CollisionGrid(GROUND_SIZE, GROUND_SIZE, -half, -half, 1);
+  for (const b of BUILDINGS) {
+    grid.blockRect({
+      minX: b.x - BUILDING_SIZE / 2,
+      maxX: b.x + BUILDING_SIZE / 2,
+      minZ: b.z - BUILDING_SIZE / 2,
+      maxZ: b.z + BUILDING_SIZE / 2,
+    });
+  }
+  for (const [x, z] of PALM_POSITIONS) {
+    grid.blockRect({
+      minX: x - PALM_TRUNK_RADIUS,
+      maxX: x + PALM_TRUNK_RADIUS,
+      minZ: z - PALM_TRUNK_RADIUS,
+      maxZ: z + PALM_TRUNK_RADIUS,
+    });
+  }
+  return grid;
+}
+
+/** Celdas bloqueadas pintadas sobre el piso (solo debug, apagado por defecto). */
+function createCollisionOverlay(grid: CollisionGrid, p: Palette) {
+  const cells = grid.blockedCells();
+  const geometry = new THREE.PlaneGeometry(grid.cellSize, grid.cellSize).rotateX(-Math.PI / 2);
+  const material = new THREE.MeshBasicMaterial({
+    color: p.pink,
+    transparent: true,
+    opacity: 0.45,
+    depthWrite: false,
+  });
+  const mesh = new THREE.InstancedMesh(geometry, material, Math.max(1, cells.length));
+  const matrix = new THREE.Matrix4();
+  cells.forEach(({ col, row }, i) => {
+    mesh.setMatrixAt(
+      i,
+      matrix.makeTranslation(
+        grid.originX + (col + 0.5) * grid.cellSize,
+        0.03,
+        grid.originZ + (row + 0.5) * grid.cellSize,
+      ),
+    );
+  });
+  mesh.count = cells.length;
+  mesh.name = 'debug-colisiones';
+  mesh.visible = false;
+  return mesh;
 }
 
 // ── Piso ────────────────────────────────────────────────────────────────────
@@ -266,24 +418,17 @@ function createRoofTile(p: Palette) {
   });
 }
 
-interface BuildingSpec {
-  name: string;
-  height: number;
-  wall: string;
-  x: number;
-  z: number;
-}
-
 function createBuilding(p: Palette, spec: BuildingSpec) {
-  const width = 4;
-  const depth = 4;
   // La fachada se repite en vertical para mantener 16 px por unidad.
-  const facade = canvasTexture(createFacadeSprite(p, spec.wall), [width / FACADE_UNITS, spec.height / FACADE_UNITS]);
-  const roof = canvasTexture(createRoofTile(p), [width, depth]);
+  const facade = canvasTexture(createFacadeSprite(p, p[spec.wall]), [
+    BUILDING_SIZE / FACADE_UNITS,
+    spec.height / FACADE_UNITS,
+  ]);
+  const roof = canvasTexture(createRoofTile(p), [BUILDING_SIZE, BUILDING_SIZE]);
   const side = new THREE.MeshLambertMaterial({ map: facade });
   const top = new THREE.MeshLambertMaterial({ map: roof });
 
-  const geometry = new THREE.BoxGeometry(width, spec.height, depth).translate(0, spec.height / 2, 0);
+  const geometry = new THREE.BoxGeometry(BUILDING_SIZE, spec.height, BUILDING_SIZE).translate(0, spec.height / 2, 0);
   // Orden de caras de BoxGeometry: +x, -x, +y, -y, +z, -z
   const mesh = new THREE.Mesh(geometry, [side, side, top, top, side, side]);
   mesh.name = spec.name;

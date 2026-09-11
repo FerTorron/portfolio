@@ -1,0 +1,70 @@
+import * as THREE from 'three';
+import type { IsoCamera } from '@/game/core/camera';
+import type { Axis } from '@/game/core/input';
+import { moveAndSlide, type CollisionGrid, type Footprint } from '@/game/world/collision';
+import { FACINGS, WALK_FRAMES, type Facing } from './art/player-sheet';
+import type { CharacterSprite } from './sprite';
+
+/** Caja de los pies. Cuadrada porque con la cámara a 45° se camina en diagonal respecto de la grilla. */
+export const PLAYER_FOOTPRINT: Footprint = { halfX: 0.4, halfZ: 0.4 };
+
+export class Player {
+  /** Posición lógica continua sobre el piso. El sprite se dibuja redondeado. */
+  readonly position = new THREE.Vector3();
+  facing: Facing = 'down';
+  /** Unidades de mundo por segundo. */
+  speed = 5;
+  /** Distancia recorrida por cada frame de la caminata. */
+  stride = 0.45;
+  /** 0 = quieto; 1..WALK_FRAMES = caminata. */
+  frame = 0;
+
+  private walkDistance = 0;
+  private readonly screenRight = new THREE.Vector3();
+  private readonly screenUp = new THREE.Vector3();
+
+  constructor(readonly sprite: CharacterSprite) {}
+
+  /** `axis` está en coordenadas de pantalla: arriba en el teclado es arriba en la pantalla. */
+  update(deltaSeconds: number, axis: Axis, iso: IsoCamera, grid: CollisionGrid) {
+    let moved = 0;
+    if (axis.x !== 0 || axis.y !== 0) {
+      // En diagonal manda la vista lateral.
+      if (axis.x !== 0) this.facing = axis.x > 0 ? 'right' : 'left';
+      else this.facing = axis.y > 0 ? 'up' : 'down';
+
+      iso.groundAxes(this.screenRight, this.screenUp);
+      const step = (this.speed * deltaSeconds) / Math.hypot(axis.x, axis.y);
+      const dx = (this.screenRight.x * axis.x + this.screenUp.x * axis.y) * step;
+      const dz = (this.screenRight.z * axis.x + this.screenUp.z * axis.y) * step;
+      const result = moveAndSlide(grid, this.position.x, this.position.z, dx, dz, PLAYER_FOOTPRINT);
+      moved = Math.hypot(result.x - this.position.x, result.z - this.position.z);
+      this.position.x = result.x;
+      this.position.z = result.z;
+    }
+
+    // La animación avanza por distancia recorrida, no por tiempo: no patina.
+    if (moved > 1e-6) {
+      this.walkDistance += moved;
+      this.frame = 1 + (Math.floor(this.walkDistance / this.stride) % WALK_FRAMES);
+    } else {
+      this.walkDistance = 0;
+      this.frame = 0;
+    }
+    this.syncSprite(iso);
+  }
+
+  teleport(x: number, z: number, iso: IsoCamera) {
+    this.position.set(x, 0, z);
+    this.walkDistance = 0;
+    this.frame = 0;
+    this.syncSprite(iso);
+  }
+
+  syncSprite(iso: IsoCamera) {
+    // Regla 1: el sprite se dibuja sobre la grilla de píxeles, igual que la cámara.
+    iso.snapToPixelGrid(this.position, this.sprite.object.position);
+    this.sprite.setFrame(this.frame, FACINGS.indexOf(this.facing));
+    this.sprite.setCameraYaw(iso.yawDeg);
+  }
+}

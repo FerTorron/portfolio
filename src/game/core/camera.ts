@@ -16,22 +16,47 @@ export class IsoCamera {
   /** Punto del mundo que la cámara quiere centrar. */
   readonly focus = new THREE.Vector3();
   snap = true;
+  /**
+   * Diferencia entre el foco continuo y el redondeado en el último update, en
+   * píxeles internos (x hacia la derecha, y hacia arriba). Entre -0.5 y 0.5.
+   */
+  readonly subpixelOffset = { x: 0, y: 0 };
 
+  private pitch = CAMERA_PITCH;
+  private yaw = CAMERA_YAW;
   private readonly right = new THREE.Vector3();
   private readonly up = new THREE.Vector3();
   private readonly forward = new THREE.Vector3();
+  private readonly snappedFocus = new THREE.Vector3();
 
   constructor(pitchDeg = CAMERA_PITCH, yawDeg = CAMERA_YAW) {
     this.setAngles(pitchDeg, yawDeg);
   }
 
+  get pitchDeg() {
+    return this.pitch;
+  }
+
+  get yawDeg() {
+    return this.yaw;
+  }
+
   setAngles(pitchDeg: number, yawDeg: number) {
+    this.pitch = pitchDeg;
+    this.yaw = yawDeg;
     this.camera.rotation.set(-pitchDeg * DEG, yawDeg * DEG, 0, 'YXZ');
     this.camera.updateMatrixWorld(true);
     const m = this.camera.matrixWorld;
     this.right.setFromMatrixColumn(m, 0).normalize();
     this.up.setFromMatrixColumn(m, 1).normalize();
     this.forward.setFromMatrixColumn(m, 2).normalize().negate();
+  }
+
+  /** Direcciones del piso que en pantalla se ven hacia la derecha y hacia arriba. */
+  groundAxes(outRight: THREE.Vector3, outUp: THREE.Vector3) {
+    const yaw = this.yaw * DEG;
+    outRight.set(Math.cos(yaw), 0, -Math.sin(yaw));
+    outUp.set(-Math.sin(yaw), 0, -Math.cos(yaw));
   }
 
   /** El frustum sale de la resolución interna, así los objetos miden lo mismo en cualquier pantalla. */
@@ -46,23 +71,31 @@ export class IsoCamera {
   }
 
   /**
-   * Regla 2 (sin temblequeo): el foco se proyecta sobre los ejes derecha y arriba
-   * de la cámara y se redondea a múltiplos de un píxel interno. Así cada píxel
-   * muestrea siempre los mismos puntos del mundo, solo desplazados.
+   * Redondea un punto a la grilla de píxeles internos sobre los ejes derecha y
+   * arriba de la cámara. La profundidad no cambia. Se usa para la cámara y para
+   * todo lo que se mueve (regla 1 y 2).
    */
+  snapToPixelGrid(point: THREE.Vector3, out: THREE.Vector3 = point) {
+    const r = Math.round(point.dot(this.right) * PPU) / PPU;
+    const u = Math.round(point.dot(this.up) * PPU) / PPU;
+    const d = point.dot(this.forward);
+    return out.copy(this.right).multiplyScalar(r).addScaledVector(this.up, u).addScaledVector(this.forward, d);
+  }
+
+  /** Regla 2 (sin temblequeo): la cámara se posiciona con el foco redondeado a la grilla. */
   update() {
-    let r = this.focus.dot(this.right);
-    let u = this.focus.dot(this.up);
-    const d = this.focus.dot(this.forward);
     if (this.snap) {
-      r = Math.round(r * PPU) / PPU;
-      u = Math.round(u * PPU) / PPU;
+      const r = this.focus.dot(this.right) * PPU;
+      const u = this.focus.dot(this.up) * PPU;
+      this.subpixelOffset.x = r - Math.round(r);
+      this.subpixelOffset.y = u - Math.round(u);
+      this.snapToPixelGrid(this.focus, this.snappedFocus);
+    } else {
+      this.subpixelOffset.x = 0;
+      this.subpixelOffset.y = 0;
+      this.snappedFocus.copy(this.focus);
     }
-    this.camera.position
-      .copy(this.right)
-      .multiplyScalar(r)
-      .addScaledVector(this.up, u)
-      .addScaledVector(this.forward, d - this.distance);
+    this.camera.position.copy(this.snappedFocus).addScaledVector(this.forward, -this.distance);
     this.camera.updateMatrixWorld();
   }
 

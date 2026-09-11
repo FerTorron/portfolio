@@ -242,6 +242,57 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
   espejada) en vez de `DoubleSide`, así las normales pueden apuntar hacia arriba
   en las dos caras y ningún plano queda negro.
 
+### Movimiento (Hito 1)
+
+- **Controles relativos a la pantalla:** W es arriba en pantalla (en el mundo,
+  diagonal respecto de las calles). 8 direcciones con velocidad normalizada; en
+  diagonal el sprite usa la vista lateral. Teclas por `event.code` (funciona en
+  AZERTY). Se sueltan todas en `blur`, al ocultar la pestaña y con cualquier tecla
+  con Cmd (en macOS no llegan los `keyup` mientras Cmd está apretado). Un campo de
+  texto o un select enfocados se quedan con las teclas; un checkbox o botón, no.
+- **Input en fase de captura:** lil-gui corta la propagación de `keydown`/`keyup`
+  dentro del panel (`lil-gui.esm.js:89-90`). Escuchando en burbujeo, WASD dejaba de
+  andar con un checkbox enfocado y, peor, un `keyup` soltado adentro del panel se
+  perdía y el personaje caminaba solo. Cualquier UI futura que corte eventos
+  tiene el mismo efecto: el input del juego siempre en captura.
+- **Sprite del jugador** (`entities/art/player-sheet.ts`): generado por código,
+  32×48 por frame. Filas: abajo, izquierda, derecha (espejo de izquierda), arriba.
+  Columnas: quieto + 4 de caminata. Cabezas como grillas de texto, cuerpo por
+  rectángulos, contorno automático en `--line`. Reemplazable por un PNG con el
+  mismo layout.
+- **Colores índice** (`entities/palette-swap.ts`): piel `#FF00FF`/`#800080`,
+  remera `#00FF00`/`#008000`, pelo `#0000FF`/`#000080` (base/sombra). El shader los
+  reemplaza después de muestrear la textura; la sombra de cada zona es el color
+  elegido mezclado 40% con `--line`.
+- **Regla 1 en sprites:** plano vertical de 2 × (3 / cos 35°) unidades: visto desde
+  la cámara mide exactamente 32×48 px. Su posición de dibujo se redondea con
+  `IsoCamera.snapToPixelGrid`, igual que la cámara. La resolución interna es
+  siempre par (si no, el centro cae en medio de un píxel) y lleva 1 px de margen
+  por lado. Medido: silueta idéntica al spritesheet en 352 posiciones.
+- **Sombra de sprites:** un `customDepthMaterial` gira el plano hacia el sol solo en
+  la pasada de sombra (si no, con sol de costado la sombra es una línea). Requiere
+  `shadowSide = DoubleSide`: sin eso three dibuja solo caras traseras en la pasada
+  de sombra. Las capas no sirven para un objeto "solo sombra": `WebGLShadowMap`
+  compara las capas contra la cámara principal.
+- **Sombra recibida en un punto:** el sprite consulta el shadow map en un único
+  punto (1 u de altura, 0,35 u hacia el sol) para no partirse al medio en el borde
+  de una sombra ni sombrearse a sí mismo.
+- **Sesgo de profundidad:** el sprite se adelanta 0,25 u hacia la cámara en clip
+  space (en ortográfica no cambia dónde se ve). Medido contra 6 posiciones pegadas a
+  paredes y 8 junto a palmeras: sin sesgo se mete en el muro (88 px mal); desde 0,1
+  no. Con 0,5 o más queda delante de hojas que deberían taparlo (1 u: 80 px mal).
+  Detrás de un edificio queda 100% tapado. Ajustable en el panel.
+- **Animación por distancia:** un frame cada 0,45 u recorridas; quieto = frame 0.
+- **Colisiones** (`world/collision.ts`): grilla de celdas de 1 u, caja de pies de
+  0,8 × 0,8, resolución eje por eje (se desliza contra paredes) y subpasos de media
+  celda (no atraviesa paredes con frames lentos). Fuera de la grilla está
+  bloqueado. Una caja que ya está superpuesta puede salir pero no meterse más
+  adentro. Tests en `collision.test.ts` (`pnpm test`).
+- **Scroll subpíxel** (opción del panel, apagada): renderiza con la cámara alineada
+  y corre el canvas la fracción restante en píxeles físicos enteros. Cumple la
+  coherencia de píxel a DPR 1 y 1,25, pero el personaje que la cámara sigue oscila
+  hasta medio píxel interno alrededor del centro. Decidir mirándolo.
+
 ### Verificación
 
 - Panel de debug: siempre en dev, en producción con `?debug`. "Verificar píxeles"

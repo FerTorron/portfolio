@@ -8,17 +8,30 @@ export interface PixelGrid {
   deviceHeight: number;
   /** Píxeles físicos por lado de cada píxel interno. */
   scale: number;
+  /** Píxeles internos extra a cada lado, fuera de pantalla (para el desplazamiento subpíxel). */
+  margin: number;
+  /** Resolución interna que cubre la pantalla. Siempre par. */
+  visibleWidth: number;
+  visibleHeight: number;
+  /** Resolución interna renderizada: la visible más el margen de ambos lados. */
   internalWidth: number;
   internalHeight: number;
   bufferWidth: number;
   bufferHeight: number;
 }
 
+export const GRID_MARGIN = 1;
+
+const ceilEven = (n: number) => Math.ceil(n / 2) * 2;
+
 /**
  * Elige una escala entera k para que la altura interna quede lo más cerca posible
  * del objetivo, y un buffer de exactamente interna × k. Si el buffer no fuera
  * múltiplo de k, RenderPixelatedPass trunca la resolución y estira la imagen:
  * aparecen columnas de dos anchos. El sobrante (menos de k px) se recorta.
+ *
+ * Las dimensiones son pares: así el centro de la pantalla cae sobre un borde de
+ * píxel y un sprite de ancho par centrado en el foco queda alineado a la grilla.
  */
 export function computePixelGrid(
   deviceWidth: number,
@@ -26,12 +39,17 @@ export function computePixelGrid(
   targetInternalHeight: number,
 ): PixelGrid {
   const scale = Math.max(1, Math.round(deviceHeight / targetInternalHeight));
-  const internalWidth = Math.max(1, Math.ceil(deviceWidth / scale));
-  const internalHeight = Math.max(1, Math.ceil(deviceHeight / scale));
+  const visibleWidth = Math.max(2, ceilEven(deviceWidth / scale));
+  const visibleHeight = Math.max(2, ceilEven(deviceHeight / scale));
+  const internalWidth = visibleWidth + GRID_MARGIN * 2;
+  const internalHeight = visibleHeight + GRID_MARGIN * 2;
   return {
     deviceWidth,
     deviceHeight,
     scale,
+    margin: GRID_MARGIN,
+    visibleWidth,
+    visibleHeight,
     internalWidth,
     internalHeight,
     bufferWidth: internalWidth * scale,

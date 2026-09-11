@@ -22,6 +22,7 @@ export function createDebugPanel(engine: Engine, test: StyleTest, data: Contenid
     resolucion: '',
     escala: '',
     snap: '',
+    jugador: '',
     fps: '',
     frame: '',
     drawCalls: '',
@@ -48,12 +49,25 @@ export function createDebugPanel(engine: Engine, test: StyleTest, data: Contenid
 
   const camera = gui.addFolder('Cámara');
   camera
-    .add(s.camera, 'mode', { paneo: 'paneo', órbita: 'orbita', quieta: 'quieta' })
+    .add(s.camera, 'mode', { 'seguir jugador': 'seguir', paneo: 'paneo', órbita: 'orbita', quieta: 'quieta' })
     .name('modo')
     .onChange(applyCamera);
   camera.add(s.camera, 'speed', 0, 4, 0.05).name('velocidad');
   camera.add(s.camera, 'snap').name('snap a píxel').onChange(applyCamera);
   readout(camera, 'snap', 'desalineación máx.');
+
+  const applyPlayer = () => test.applyPlayer();
+  const player = gui.addFolder('Jugador');
+  player.add(s.player, 'speed', 1, 12, 0.1).name('velocidad').onChange(applyPlayer);
+  player.add(s.player, 'stride', 0.2, 1.5, 0.05).name('distancia por frame').onChange(applyPlayer);
+  player.add(s.player, 'showCollision').name('ver colisiones').onChange(applyPlayer);
+  player.add(s.player, 'subpixel').name('scroll subpíxel').onChange(applyPlayer);
+  player.add(s.player, 'depthBias', 0, 1.5, 0.05).name('sesgo de profundidad').onChange(applyPlayer);
+  player.addColor(s.player, 'skin').name('piel').onChange(applyPlayer);
+  player.addColor(s.player, 'shirt').name('remera').onChange(applyPlayer);
+  player.addColor(s.player, 'hair').name('pelo').onChange(applyPlayer);
+  readout(player, 'jugador', 'posición');
+  player.add({ volver: () => test.resetPlayer() }, 'volver').name('Volver al centro');
 
   const light = gui.addFolder('Luz');
   light.add(s.light, 'elevation', 2, 70, 0.5).name('elevación °').onChange(applyLight);
@@ -116,7 +130,10 @@ export function createDebugPanel(engine: Engine, test: StyleTest, data: Contenid
 
   const refresh = () => {
     const g = engine.grid;
-    info.resolucion = `${g.internalWidth}×${g.internalHeight}`;
+    info.resolucion = `${g.visibleWidth}×${g.visibleHeight} (+${g.margin} de margen)`;
+    const player = test.player;
+    const cell = test.collision.cellAt(player.position.x, player.position.z);
+    info.jugador = `${player.position.x.toFixed(2)}, ${player.position.z.toFixed(2)} · celda ${cell.col},${cell.row} · ${player.facing} ${player.frame}`;
     info.escala = `${g.scale}× · buffer ${g.bufferWidth}×${g.bufferHeight}`;
     info.snap = `${engine.stats.gridError.toFixed(4)} px`;
     info.fps = engine.stats.fps.toFixed(0);

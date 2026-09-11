@@ -31,7 +31,11 @@ export interface PixelReport extends PixelGrid, BlockUniformity {
   displayMatchesBuffer: boolean;
   /** El canvas cubre todo el contenedor (no queda una franja sin render). */
   coversHost: boolean;
+  /** El canvas empieza en un píxel físico entero (sin reescalado por posición fraccionaria). */
+  displayAligned: boolean;
 }
+
+const isDevicePixel = (value: number) => Math.abs(value - Math.round(value)) < 0.02;
 
 export class Engine {
   readonly renderer: THREE.WebGLRenderer;
@@ -41,6 +45,9 @@ export class Engine {
   readonly stats: FrameStats = { fps: 0, frameMs: 0, drawCalls: 0, triangles: 0, gridError: 0 };
   grid: PixelGrid;
   pixelated = true;
+  /** Desplaza la imagen la fracción de píxel que la cámara redondeó (ver applySubpixelShift). */
+  subpixel = false;
+  private appliedShift = '';
   onUpdate: ((deltaSeconds: number, timeSeconds: number) => void) | null = null;
 
   private targetInternalHeight: number;
@@ -121,6 +128,7 @@ export class Engine {
       this.renderer.setRenderTarget(null);
       this.renderer.render(this.scene, this.iso.camera);
     }
+    this.applySubpixelShift();
   }
 
   /** Lee el framebuffer recién dibujado y mide la coherencia del píxel (regla 1). */
@@ -144,7 +152,12 @@ export class Engine {
       displayWidth,
       displayHeight,
       displayMatchesBuffer: Math.abs(displayWidth - w) < 0.5 && Math.abs(displayHeight - h) < 0.5,
-      coversHost: rect.width >= hostRect.width - 0.5 && rect.height >= hostRect.height - 0.5,
+      coversHost:
+        rect.left <= hostRect.left + 0.5 &&
+        rect.top <= hostRect.top + 0.5 &&
+        rect.right >= hostRect.right - 0.5 &&
+        rect.bottom >= hostRect.bottom - 0.5,
+      displayAligned: isDevicePixel(rect.left * dpr) && isDevicePixel(rect.top * dpr),
     };
   }
 
@@ -185,6 +198,7 @@ export class Engine {
     this.scene.traverse((object) => {
       if (object instanceof THREE.Mesh) {
         object.geometry.dispose();
+        object.customDepthMaterial?.dispose();
         const materials: THREE.Material[] = Array.isArray(object.material) ? object.material : [object.material];
         for (const material of materials) {
           for (const value of Object.values(material)) {
@@ -200,6 +214,24 @@ export class Engine {
     this.renderer.dispose();
     this.renderer.forceContextLoss();
     this.renderer.domElement.remove();
+  }
+
+  /**
+   * Scroll subpíxel: la escena se renderiza con la cámara alineada a la grilla y el
+   * canvas se corre en píxeles físicos enteros la fracción que se redondeó. Cada
+   * píxel interno sigue ocupando k×k píxeles físicos. Costo conocido: lo que la
+   * cámara sigue oscila hasta medio píxel interno alrededor del centro.
+   */
+  private applySubpixelShift() {
+    const k = this.grid.scale;
+    const dx = this.subpixel ? -Math.round(this.iso.subpixelOffset.x * k) : 0;
+    const dy = this.subpixel ? Math.round(this.iso.subpixelOffset.y * k) : 0;
+    const dpr = window.devicePixelRatio || 1;
+    const transform = dx === 0 && dy === 0 ? '' : `translate(${dx / dpr}px, ${dy / dpr}px)`;
+    if (transform !== this.appliedShift) {
+      this.renderer.domElement.style.transform = transform;
+      this.appliedShift = transform;
+    }
   }
 
   private handleResize(entries: ResizeObserverEntry[]) {
@@ -236,8 +268,12 @@ export class Engine {
     // dividir por el DPR: con escalados como 125% el navegador no reescala.
     const dpr = window.devicePixelRatio || 1;
     this.renderer.setSize(grid.bufferWidth, grid.bufferHeight, false);
-    this.renderer.domElement.style.width = `${grid.bufferWidth / dpr}px`;
-    this.renderer.domElement.style.height = `${grid.bufferHeight / dpr}px`;
+    const style = this.renderer.domElement.style;
+    style.width = `${grid.bufferWidth / dpr}px`;
+    style.height = `${grid.bufferHeight / dpr}px`;
+    // El margen de la grilla queda fuera de pantalla, repartido a ambos lados.
+    style.left = `${(-grid.margin * grid.scale) / dpr}px`;
+    style.top = `${(-grid.margin * grid.scale) / dpr}px`;
 
     this.pipeline.resize(grid);
     this.iso.setViewport(grid.internalWidth, grid.internalHeight);

@@ -1,0 +1,193 @@
+/*
+ * Colisiones sin motor de física: una grilla booleana en el plano XZ y una caja
+ * (AABB) en los pies de cada entidad. Todo es lógica pura, testeada en
+ * collision.test.ts.
+ */
+
+/** Rectángulo en el plano XZ. El borde máximo es abierto: tocar una celda no es invadirla. */
+export interface Rect {
+  minX: number;
+  minZ: number;
+  maxX: number;
+  maxZ: number;
+}
+
+/** Media caja de los pies. */
+export interface Footprint {
+  halfX: number;
+  halfZ: number;
+}
+
+export interface MoveResult {
+  x: number;
+  z: number;
+  blockedX: boolean;
+  blockedZ: boolean;
+}
+
+// Tolerancia para que un borde apoyado exactamente sobre una línea de la grilla
+// no cuente como invasión por error de punto flotante.
+const EPSILON = 1e-7;
+
+export class CollisionGrid {
+  private readonly cells: Uint8Array;
+
+  constructor(
+    readonly columns: number,
+    readonly rows: number,
+    readonly originX: number,
+    readonly originZ: number,
+    readonly cellSize = 1,
+  ) {
+    this.cells = new Uint8Array(columns * rows);
+  }
+
+  /** Fuera de la grilla todo está bloqueado: el borde del mapa es una pared. */
+  isBlockedCell(col: number, row: number): boolean {
+    if (col < 0 || row < 0 || col >= this.columns || row >= this.rows) return true;
+    return this.cells[row * this.columns + col] === 1;
+  }
+
+  setBlockedCell(col: number, row: number, blocked = true) {
+    if (col < 0 || row < 0 || col >= this.columns || row >= this.rows) return;
+    this.cells[row * this.columns + col] = blocked ? 1 : 0;
+  }
+
+  /** Bloquea todas las celdas que el rectángulo invade. */
+  blockRect(rect: Rect) {
+    const [c0, c1] = this.span(rect.minX, rect.maxX, this.originX);
+    const [r0, r1] = this.span(rect.minZ, rect.maxZ, this.originZ);
+    for (let row = r0; row <= r1; row++) {
+      for (let col = c0; col <= c1; col++) this.setBlockedCell(col, row);
+    }
+  }
+
+  /** Celdas bloqueadas (o fuera de la grilla) que invade el rectángulo. */
+  countBlocked(rect: Rect): number {
+    const [c0, c1] = this.span(rect.minX, rect.maxX, this.originX);
+    const [r0, r1] = this.span(rect.minZ, rect.maxZ, this.originZ);
+    let count = 0;
+    for (let row = r0; row <= r1; row++) {
+      for (let col = c0; col <= c1; col++) {
+        if (this.isBlockedCell(col, row)) count++;
+      }
+    }
+    return count;
+  }
+
+  overlaps(rect: Rect): boolean {
+    const [c0, c1] = this.span(rect.minX, rect.maxX, this.originX);
+    const [r0, r1] = this.span(rect.minZ, rect.maxZ, this.originZ);
+    for (let row = r0; row <= r1; row++) {
+      for (let col = c0; col <= c1; col++) {
+        if (this.isBlockedCell(col, row)) return true;
+      }
+    }
+    return false;
+  }
+
+  cellAt(x: number, z: number) {
+    return {
+      col: Math.floor((x - this.originX) / this.cellSize),
+      row: Math.floor((z - this.originZ) / this.cellSize),
+    };
+  }
+
+  /** Celdas bloqueadas dentro de la grilla (para el overlay de debug). */
+  blockedCells(): { col: number; row: number }[] {
+    const result: { col: number; row: number }[] = [];
+    for (let row = 0; row < this.rows; row++) {
+      for (let col = 0; col < this.columns; col++) {
+        if (this.cells[row * this.columns + col] === 1) result.push({ col, row });
+      }
+    }
+    return result;
+  }
+
+  /** Primera y última celda invadidas por [min, max) sobre un eje. */
+  private span(min: number, max: number, origin: number): [number, number] {
+    const first = Math.floor((min - origin) / this.cellSize + EPSILON);
+    const last = Math.ceil((max - origin) / this.cellSize - EPSILON) - 1;
+    return [first, last];
+  }
+}
+
+export function footprintRect(x: number, z: number, footprint: Footprint): Rect {
+  return {
+    minX: x - footprint.halfX,
+    maxX: x + footprint.halfX,
+    minZ: z - footprint.halfZ,
+    maxZ: z + footprint.halfZ,
+  };
+}
+
+/**
+ * Mueve la caja un eje por vez para que se deslice contra las paredes. Divide el
+ * movimiento en pasos de media celda como máximo: con un frame lento no atraviesa
+ * una pared de una celda de espesor.
+ */
+export function moveAndSlide(
+  grid: CollisionGrid,
+  x: number,
+  z: number,
+  dx: number,
+  dz: number,
+  footprint: Footprint,
+): MoveResult {
+  const maxStep = grid.cellSize * 0.5;
+  const steps = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dz)) / maxStep));
+  const stepX = dx / steps;
+  const stepZ = dz / steps;
+  let blockedX = false;
+  let blockedZ = false;
+
+  for (let i = 0; i < steps; i++) {
+    if (stepX !== 0 && !blockedX) {
+      const next = resolveAxis(grid, x, z, stepX, footprint, 'x');
+      x = next.value;
+      blockedX = next.blocked;
+    }
+    if (stepZ !== 0 && !blockedZ) {
+      const next = resolveAxis(grid, x, z, stepZ, footprint, 'z');
+      z = next.value;
+      blockedZ = next.blocked;
+    }
+  }
+  return { x, z, blockedX, blockedZ };
+}
+
+function resolveAxis(
+  grid: CollisionGrid,
+  x: number,
+  z: number,
+  step: number,
+  footprint: Footprint,
+  axis: 'x' | 'z',
+): { value: number; blocked: boolean } {
+  const current = axis === 'x' ? x : z;
+  const target = current + step;
+
+  const moved = axis === 'x' ? footprintRect(target, z, footprint) : footprintRect(x, target, footprint);
+
+  // Si ya estaba superpuesta (por ejemplo, apareció ahí) puede salir, pero no meterse más adentro.
+  const alreadyInside = grid.countBlocked(footprintRect(x, z, footprint));
+  if (alreadyInside > 0) {
+    return grid.countBlocked(moved) <= alreadyInside
+      ? { value: target, blocked: false }
+      : { value: current, blocked: true };
+  }
+
+  if (!grid.overlaps(moved)) return { value: target, blocked: false };
+
+  // Un paso de media celda entra como mucho en una columna nueva: se apoya la caja
+  // exactamente sobre el borde de esa celda.
+  const half = axis === 'x' ? footprint.halfX : footprint.halfZ;
+  const origin = axis === 'x' ? grid.originX : grid.originZ;
+  const size = grid.cellSize;
+  if (step > 0) {
+    const edge = Math.floor((target + half - origin) / size + EPSILON) * size + origin;
+    return { value: Math.max(current, edge - half), blocked: true };
+  }
+  const edge = Math.ceil((target - half - origin) / size - EPSILON) * size + origin;
+  return { value: Math.min(current, edge + half), blocked: true };
+}
