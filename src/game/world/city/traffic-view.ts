@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { IsoCamera } from '@/game/core/camera';
 import type { Palette } from '@/game/core/palette';
-import { createBusModel, createCarModel, type VehicleModel } from '@/game/entities/vehicle-models';
+import { canvasTexture, paintCanvas } from '@/game/core/texture';
+import { createBusModel, createCarModel, createConvertibleModel, type VehicleModel } from '@/game/entities/vehicle-models';
 import type { VehicleKind } from './layout';
 import { VARIANTS, type Traffic } from './traffic';
 
@@ -11,10 +12,37 @@ import { VARIANTS, type Traffic } from './traffic';
  */
 const TURN_STEP = Math.PI / 24;
 
+/** Haz de los faros sobre el piso, delante de la trompa. */
+const BEAM = { width: 4, length: 7 } as const;
+const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+
+/** Trapecio tramado que se abre y se apaga con la distancia (fila 0 = junto a la trompa). */
+function beamCanvas(p: Palette) {
+  const w = BEAM.width * 16;
+  const h = BEAM.length * 16;
+  return paintCanvas(w, h, ({ px }) => {
+    for (let y = 0; y < h; y++) {
+      const t = (y + 0.5) / h;
+      const half = (0.65 + 0.35 * t) * (w / 2);
+      for (let x = 0; x < w; x++) {
+        const across = Math.abs(x + 0.5 - w / 2) / half;
+        if (across >= 1) continue;
+        const intensity = (1 - t) ** 1.2 * (1 - across * across * 0.6);
+        const threshold = ((BAYER4[(y % 4) * 4 + (x % 4)] ?? 0) + 0.5) / 16;
+        if (intensity * 0.95 > threshold) px(x, y, p.cream);
+      }
+    }
+  });
+}
+
 /** Un InstancedMesh por modelo; cada frame copia posición y rumbo de la simulación. */
 export class TrafficView {
   readonly meshes: THREE.InstancedMesh[] = [];
   private readonly slots: ({ mesh: THREE.InstancedMesh; index: number } | undefined)[] = [];
+  private readonly materials: THREE.MeshLambertMaterial[] = [];
+  private readonly beams: THREE.InstancedMesh;
+  private readonly beamMaterial: THREE.MeshBasicMaterial;
+  private readonly beamColor: THREE.Color;
   private readonly matrix = new THREE.Matrix4();
   private readonly position = new THREE.Vector3();
   private readonly snapped = new THREE.Vector3();
@@ -27,8 +55,8 @@ export class TrafficView {
     private readonly traffic: Traffic,
   ) {
     const models: Record<VehicleKind, VehicleModel[]> = {
-      auto: [p.pink, p.sky, p.amber, p.teal, p.cream].map((body) => createCarModel(p, body)),
-      colectivo: [createBusModel(p, p.teal, p.pink), createBusModel(p, p.cream, p.coral)],
+      auto: [...[p.pink, p.sky, p.amber, p.teal, p.cream].map((body) => createCarModel(p, body)), createConvertibleModel(p, p.coral)],
+      colectivo: [createBusModel(p, p.teal, p.pink), createBusModel(p, p.cream, p.coral), createBusModel(p, p.night, p.amber, { fileteado: true })],
     };
     for (const kind of ['auto', 'colectivo'] as const) {
       if (models[kind].length !== VARIANTS[kind]) throw new Error(`Faltan modelos de ${kind}`);
@@ -37,6 +65,7 @@ export class TrafficView {
         if (users.length === 0) {
           model.geometry.dispose();
           model.material.map?.dispose();
+          model.material.emissiveMap?.dispose();
           model.material.dispose();
           return;
         }
@@ -48,23 +77,53 @@ export class TrafficView {
         mesh.frustumCulled = false;
         mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
         this.meshes.push(mesh);
+        this.materials.push(model.material);
         users.forEach((vehicle, index) => {
           this.slots[traffic.vehicles.indexOf(vehicle)] = { mesh, index };
         });
       });
     }
+
+    this.beamColor = new THREE.Color(p.cream).lerp(new THREE.Color(p.amber), 0.5);
+    this.beamMaterial = new THREE.MeshBasicMaterial({
+      map: canvasTexture(beamCanvas(p)),
+      alphaTest: 0.5,
+      color: this.beamColor.clone(),
+      transparent: true,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const beamGeometry = new THREE.PlaneGeometry(BEAM.width, BEAM.length).rotateX(-Math.PI / 2).translate(0, 0.05, BEAM.length / 2);
+    this.beams = new THREE.InstancedMesh(beamGeometry, this.beamMaterial, traffic.vehicles.length);
+    this.beams.name = 'transito-luces-piso';
+    this.beams.frustumCulled = false;
+    this.beams.visible = false;
+    this.beams.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    this.meshes.push(this.beams);
   }
 
   update(iso: IsoCamera) {
     this.traffic.vehicles.forEach((vehicle, i) => {
-      const slot = this.slots[i];
-      if (!slot) return;
-      this.position.set(vehicle.sample.x, 0, vehicle.sample.z);
-      iso.snapToPixelGrid(this.position, this.snapped);
-      const yaw = Math.round(Math.atan2(vehicle.sample.dirX, vehicle.sample.dirZ) / TURN_STEP) * TURN_STEP;
+      const { x, z, dirX, dirZ } = vehicle.sample;
+      const yaw = Math.round(Math.atan2(dirX, dirZ) / TURN_STEP) * TURN_STEP;
       this.rotation.setFromAxisAngle(this.up, yaw);
-      slot.mesh.setMatrixAt(slot.index, this.matrix.compose(this.snapped, this.rotation, this.scale));
+      const slot = this.slots[i];
+      if (slot) {
+        this.position.set(x, 0, z);
+        iso.snapToPixelGrid(this.position, this.snapped);
+        slot.mesh.setMatrixAt(slot.index, this.matrix.compose(this.snapped, this.rotation, this.scale));
+      }
+      this.position.set(x + (dirX * vehicle.length) / 2, 0, z + (dirZ * vehicle.length) / 2);
+      iso.snapToPixelGrid(this.position, this.snapped);
+      this.beams.setMatrixAt(i, this.matrix.compose(this.snapped, this.rotation, this.scale));
     });
     for (const mesh of this.meshes) mesh.instanceMatrix.needsUpdate = true;
+  }
+
+  /** 0 de día, 1 de noche: faros, luces traseras y ventanillas prendidas, y el haz en el piso. */
+  setNight(amount: number) {
+    for (const material of this.materials) material.emissiveIntensity = amount * 1.4;
+    this.beams.visible = amount > 0.05;
+    this.beamMaterial.color.copy(this.beamColor).multiplyScalar(0.3 * amount);
   }
 }

@@ -186,6 +186,15 @@ Pedidos explícitos al cerrar el Hito 2, que mandan sobre el brief original:
   vuelven a la vista inicial.
 - **Mapa grande** con una tecla: toda la ciudad, zoom, navegar e índice de lugares. Manda sobre el "nunca rota" del brief. Próximo paso
   anunciado: mejorar el personaje después de probar el juego.
+- **Reloj** arriba a la derecha: la luz sigue la hora y se puede adelantar.
+- **El Obelisco como el real** (con fotos): en el centro de una plaza con más espacio,
+  las calles dándole la vuelta, el cartel "BA" de plantas y el mástil.
+- **"Todo lo que falta" para la ciudad**, menos el detalle propio de cada lugar (queda
+  para después): calle viva (tránsito en las transversales, peatones que cruzan,
+  paradas de colectivo, luces de noche, descapotable y colectivo fileteado),
+  personaje y NPCs variados con perros y palomas, guía al llegar, secretos,
+  costanera con playa, carrito de choripán, techos con vida, mural, lluvia y viento,
+  modo foto y sonido por zonas.
 
 ## Decisiones técnicas y hallazgos
 
@@ -553,6 +562,39 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
   emisión y dejan en el piso un círculo tramado con suma aditiva. Los carteles de neón
   y los semáforos ya eran sin luz y brillan solos.
 - La escena de prueba no tiene ciclo de día: sus verificaciones siguen con luz fija.
+
+### Calle viva
+
+- **Semáforos por fase** (`city/signals.ts`, puro con tests): cada cruce alterna
+  avenida y transversal, con un segundo en rojo para todos entre una y otra. Los
+  peatones que cruzan la avenida tienen paso solo dentro del rojo de la avenida. Los
+  semáforos del mobiliario guardan su fase y su cruce.
+- **Tránsito en las transversales:** un circuito de mano única baja por la calle
+  lateral del este, cruza la avenida por el cruce C, sube por la lateral del oeste y
+  vuelve a cruzar por A. Espera en la esquina antes de la vereda. Sus carriles van del
+  lado de enfrente de las fachadas que abren a esas calles: quien entra al estudio o al
+  taller no corta el paso. Donde la vereda de la avenida cruza la transversal hay una
+  senda (`TILE.CROSSWALK_X`, franjas a lo largo de x).
+- **Todos se esperan:** los vehículos frenan ante el jugador, los peatones y los
+  vehículos del otro circuito; los peatones, ante el jugador y los vehículos. Bocina
+  solo si lo frena alguien que se le cruza, no si igual espera el semáforo o al de
+  adelante. Un test corre 10 minutos de calle completa y verifica que nadie quede
+  trabado. Los puntos del carril que sondea cada vehículo se calculan una vez por
+  frame y se reusan con cada obstáculo.
+- **Peatones que cruzan** en A y C: una vuelta por las dos sendas de cada cruce, con
+  una "puerta" en cada cordón. Sin paso esperan con el frente a 0,4 u del cordón; si el
+  semáforo cambia con ellos en la calzada, terminan de cruzar esa mano.
+- **Paradas de colectivo** (dos por mano, sobre el carril del cordón): el colectivo
+  para con el refugio a la altura de su centro, espera 4 s y la gente sube de a uno
+  (`city/bus-stops.ts`, puro con tests). Con la parada libre llegan otros de a poco.
+  Refugio con techo, parantes del lado de la vereda sin vidrio (se ve a la gente desde
+  la vista inicial), banco y publicidad.
+- **Luces de los vehículos:** cada cara pinta un segundo atlas con lo que brilla
+  (faros crema, luces traseras rosas, ventanillas y cartel del colectivo ámbar) que va
+  como `emissiveMap`, apagado de día. Delante de cada trompa, un haz tramado en el piso
+  con suma aditiva, como los círculos de los faroles.
+- **Variantes nuevas:** descapotable coral con asientos a la vista y un colectivo
+  negro fileteado con volutas y filetes de colores.
 
 ### Verificación
 

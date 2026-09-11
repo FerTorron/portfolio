@@ -1,13 +1,15 @@
 import type { Rect } from '../collision';
-import { TRAFFIC, avenueToWorldX, seeded, type TrafficLane, type VehicleKind } from './layout';
-import { avenueLoop, emptySample, type LoopPath, type PathSample } from './paths';
-import { vehicleLight, type LightState } from './signals';
+import { BUS_STOPS, TRAFFIC, avenueToWorldX, seeded, type TrafficLane, type VehicleKind } from './layout';
+import { LoopPath, avenueLoop, emptySample, type PathSample } from './paths';
+import { signalState, type LightState, type SignalPhase } from './signals';
 
 /*
- * Tránsito de la 9 de Julio. Cada carril es un circuito cerrado: baja por la mano
- * oeste, pega la vuelta fuera del mapa, sube por la mano este y gira frente a la
- * costanera. Sin adelantamientos: cada vehículo sigue al de adelante, respeta los
- * semáforos y frena ante el jugador. Lógica pura, testeada en traffic.test.ts.
+ * Tránsito de Vice Aires. Cada carril de la 9 de Julio es un circuito cerrado: baja
+ * por la mano oeste, pega la vuelta fuera del mapa, sube por la mano este y gira
+ * frente a la costanera. Aparte hay un circuito de mano única por dos transversales
+ * y las calles laterales. Sin adelantamientos: cada vehículo sigue al de adelante,
+ * respeta los semáforos, espera a los peatones y al jugador, y los colectivos paran
+ * en sus paradas. Lógica pura, testeada en traffic.test.ts.
  */
 
 export const VEHICLE_DIMENSIONS: Record<VehicleKind, { length: number; width: number }> = {
@@ -15,8 +17,8 @@ export const VEHICLE_DIMENSIONS: Record<VehicleKind, { length: number; width: nu
   colectivo: { length: 15, width: 4 },
 };
 
-/** Variantes de color por tipo; traffic-view arma un modelo por cada una. */
-export const VARIANTS: Record<VehicleKind, number> = { auto: 5, colectivo: 2 };
+/** Variantes por tipo; traffic-view arma un modelo por cada una (descapotable y fileteado incluidos). */
+export const VARIANTS: Record<VehicleKind, number> = { auto: 6, colectivo: 3 };
 
 const ACCEL = 3.5;
 /** Frenado cómodo con el que se calcula la velocidad permitida. */
@@ -26,16 +28,21 @@ const MIN_GAP = 2.5;
 const STOP_MARGIN = 0.4;
 const LOOKAHEAD = 18;
 const PROBE_STEP = 0.5;
+const PROBE_COUNT = Math.floor(LOOKAHEAD / PROBE_STEP) + 1;
 /** Aire adelante de cada punto sondeado: mayor que PROBE_STEP para no dejar huecos. */
 const FRONT_CLEARANCE = 0.8;
 /** Aire a los costados: poco, así alguien parado en el cordón no frena el carril. */
 const SIDE_CLEARANCE = 0.3;
-/** Segundos frenado por el jugador antes de tocar bocina. */
+/** Segundos frenado por alguien antes de tocar bocina. */
 const HONK_AFTER = 0.9;
+/** Segundos que un colectivo queda en la parada y desde cuándo la gente sube. */
+const BUS_DWELL = 4;
+const BOARDING_AFTER = 1.5;
 
-export type LightFn = (timeSeconds: number, light: number) => LightState;
+export type TrafficGroup = 'avenida' | 'transversal';
+export type LightFn = (timeSeconds: number, light: number, phase: SignalPhase) => LightState;
 
-const cycleLights: LightFn = (time, light) => vehicleLight(time, TRAFFIC.lights[light]?.offset ?? 0);
+const cycleLights: LightFn = (time, light, phase) => signalState(phase, time, TRAFFIC.lights[light]?.offset ?? 0);
 
 interface MutableRect {
   minX: number;
@@ -45,18 +52,23 @@ interface MutableRect {
 }
 
 export interface Vehicle {
+  /** Índice del circuito. */
   readonly lane: number;
+  readonly group: TrafficGroup;
   readonly kind: VehicleKind;
   readonly variant: number;
   readonly length: number;
   readonly width: number;
   readonly maxSpeed: number;
-  /** Distancia del centro sobre el circuito del carril. */
+  /** Distancia del centro sobre el circuito. */
   distance: number;
   speed: number;
-  /** Tiempo detenido por un obstáculo en el carril y si ya tocó bocina en esta frenada. */
+  /** Tiempo detenido por alguien adelante y si ya tocó bocina en esta frenada. */
   blockedFor: number;
   honked: boolean;
+  /** Última parada atendida (-1 ninguna) y tiempo en la parada actual. */
+  servedStop: number;
+  dwell: number;
   readonly sample: PathSample;
   /** Caja alineada a los ejes que ocupa; es obstáculo para el jugador. */
   readonly rect: MutableRect;
@@ -65,6 +77,20 @@ export interface Vehicle {
 export interface StopLine {
   distance: number;
   light: number;
+  phase: SignalPhase;
+}
+
+export interface BusStopMark {
+  distance: number;
+  stop: number;
+}
+
+interface Circuit {
+  loop: LoopPath;
+  stops: StopLine[];
+  busStops: BusStopMark[];
+  vehicles: Vehicle[];
+  group: TrafficGroup;
 }
 
 const mod = (value: number, length: number) => ((value % length) + length) % length;
@@ -76,29 +102,66 @@ export function laneLoop(lane: TrafficLane) {
   return avenueLoop(lane.westX, lane.eastX, TRAFFIC.zStart, TRAFFIC.zEnd, avenueToWorldX);
 }
 
-/** Primera distancia del circuito en la que se cruza `z` avanzando en el sentido pedido. */
-function distanceCrossing(loop: LoopPath, z: number, towardsPositiveZ: boolean) {
+/** Circuito de mano única: transversal A hacia +x, lateral este, transversal C hacia -x y lateral oeste. */
+export function crossLoop() {
+  const { northZ, southZ, westX, eastX } = TRAFFIC.cross.path;
+  const r = 3;
+  return new LoopPath([
+    { kind: 'line', x0: westX + r, z0: northZ, x1: eastX - r, z1: northZ },
+    { kind: 'arc', cx: eastX - r, cz: northZ + r, r, a0: -Math.PI / 2, a1: 0 },
+    { kind: 'line', x0: eastX, z0: northZ + r, x1: eastX, z1: southZ - r },
+    { kind: 'arc', cx: eastX - r, cz: southZ - r, r, a0: 0, a1: Math.PI / 2 },
+    { kind: 'line', x0: eastX - r, z0: southZ, x1: westX + r, z1: southZ },
+    { kind: 'arc', cx: westX + r, cz: southZ - r, r, a0: Math.PI / 2, a1: Math.PI },
+    { kind: 'line', x0: westX, z0: southZ - r, x1: westX, z1: northZ + r },
+    { kind: 'arc', cx: westX + r, cz: northZ + r, r, a0: Math.PI, a1: (3 * Math.PI) / 2 },
+  ]);
+}
+
+/** Primera distancia del circuito en la que se cruza un valor de x o z avanzando en el sentido pedido. */
+export function distanceCrossing(loop: LoopPath, axis: 'x' | 'z', value: number, positive: boolean) {
   const previous = loop.sample(0, emptySample());
   const current = emptySample();
   for (let d = 0.25; d <= loop.length; d += 0.25) {
     loop.sample(d, current);
-    const crossed = towardsPositiveZ ? previous.z < z && current.z >= z : previous.z > z && current.z <= z;
-    if (crossed && Math.abs(current.dirZ) > 0.5 && Math.sign(current.dirZ) === (towardsPositiveZ ? 1 : -1)) return d;
+    const before = axis === 'x' ? previous.x : previous.z;
+    const now = axis === 'x' ? current.x : current.z;
+    const dir = axis === 'x' ? current.dirX : current.dirZ;
+    const crossed = positive ? before < value && now >= value : before > value && now <= value;
+    if (crossed && Math.abs(dir) > 0.5 && Math.sign(dir) === (positive ? 1 : -1)) return d;
     previous.x = current.x;
     previous.z = current.z;
   }
-  throw new Error(`El circuito nunca cruza z = ${z}`);
+  throw new Error(`El circuito nunca cruza ${axis} = ${value}`);
 }
 
 /**
- * Dónde tiene que quedar la trompa en cada semáforo, como distancia sobre el circuito.
- * Se busca sobre el recorrido real: frente a la plaza las rectas se curvan y miden más.
+ * Dónde tiene que quedar la trompa en cada semáforo de la avenida, como distancia
+ * sobre el circuito. Se busca sobre el recorrido real: frente a la plaza las rectas
+ * se curvan y miden más.
  */
 export function stopLines(_lane: TrafficLane, loop: LoopPath): StopLine[] {
   return TRAFFIC.lights.flatMap((light, index) => [
-    { distance: mod(distanceCrossing(loop, light.stopNorthbound, true), loop.length), light: index },
-    { distance: mod(distanceCrossing(loop, light.stopSouthbound, false), loop.length), light: index },
+    { distance: distanceCrossing(loop, 'z', light.stopNorthbound, true), light: index, phase: 'avenida' as const },
+    { distance: distanceCrossing(loop, 'z', light.stopSouthbound, false), light: index, phase: 'avenida' as const },
   ]);
+}
+
+export function crossStopLines(loop: LoopPath): StopLine[] {
+  return TRAFFIC.cross.stops.map((stop) => ({
+    distance: distanceCrossing(loop, 'x', stop.x, stop.towardsPositiveX),
+    light: stop.intersection,
+    phase: 'transversal' as const,
+  }));
+}
+
+/** Dónde queda la trompa de un colectivo con el refugio a la altura de su centro. */
+export function busStopMarks(loop: LoopPath): BusStopMark[] {
+  const half = VEHICLE_DIMENSIONS.colectivo.length / 2;
+  return BUS_STOPS.map((stop, index) => ({
+    distance: stop.side === 'west' ? distanceCrossing(loop, 'z', stop.z + half, true) : distanceCrossing(loop, 'z', stop.z - half, false),
+    stop: index,
+  }));
 }
 
 function place(vehicle: Vehicle, loop: LoopPath) {
@@ -116,52 +179,89 @@ function place(vehicle: Vehicle, loop: LoopPath) {
 export class Traffic {
   readonly vehicles: Vehicle[] = [];
   readonly rects: Rect[] = [];
+  /** Largo de cada circuito, por índice (el `lane` de cada vehículo). */
+  readonly loopLengths: number[] = [];
+  /** Por parada: hay un colectivo detenido hace rato y la gente está subiendo. */
+  readonly stopBoarding: boolean[] = BUS_STOPS.map(() => false);
   /** Bocinazos acumulados; quien los reproduce los resta. */
   honks = 0;
-  private readonly lanes: { loop: LoopPath; stops: StopLine[]; vehicles: Vehicle[] }[];
+  /** Multiplica la velocidad máxima: con lluvia se anda más despacio. */
+  speedFactor = 1;
+  private readonly circuits: Circuit[] = [];
+  private readonly groupRects: Record<TrafficGroup, Rect[]> = { avenida: [], transversal: [] };
   private readonly probe = emptySample();
+  private readonly probes = new Float64Array(PROBE_COUNT * 4);
+  private probesReady = false;
 
   constructor(
     lanes: readonly TrafficLane[] = TRAFFIC.lanes,
     private readonly lights: LightFn = cycleLights,
     seed = 5,
+    crossCount: number = TRAFFIC.cross.count,
   ) {
     const random = seeded(seed);
-    this.lanes = lanes.map((lane, laneIndex) => {
+    for (const lane of lanes) {
       const loop = laneLoop(lane);
-      const { length, width } = VEHICLE_DIMENSIONS[lane.kind];
-      const spacing = loop.length / lane.count;
-      const vehicles: Vehicle[] = [];
-      for (let i = 0; i < lane.count; i++) {
-        // El corrimiento nunca supera el hueco libre: el orden y la distancia mínima se mantienen.
-        const jitter = random() * Math.max(0, spacing - length - MIN_GAP) * 0.6;
-        const vehicle: Vehicle = {
-          lane: laneIndex,
-          kind: lane.kind,
-          variant: Math.floor(random() * VARIANTS[lane.kind]),
-          length,
-          width,
-          maxSpeed: lane.speed * (0.85 + random() * 0.25),
-          distance: i * spacing + jitter,
-          speed: 0,
-          blockedFor: 0,
-          honked: false,
-          sample: emptySample(),
-          rect: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 },
-        };
-        place(vehicle, loop);
-        vehicles.push(vehicle);
-        this.vehicles.push(vehicle);
-        this.rects.push(vehicle.rect);
-      }
-      return { loop, stops: stopLines(lane, loop), vehicles };
-    });
+      const busStops = lane.kind === 'colectivo' ? busStopMarks(loop) : [];
+      this.addCircuit('avenida', loop, stopLines(lane, loop), busStops, lane.kind, lane.count, lane.speed, random);
+    }
+    if (crossCount > 0) {
+      const loop = crossLoop();
+      this.addCircuit('transversal', loop, crossStopLines(loop), [], 'auto', crossCount, TRAFFIC.cross.speed, random);
+    }
   }
 
+  private addCircuit(
+    group: TrafficGroup,
+    loop: LoopPath,
+    stops: StopLine[],
+    busStops: BusStopMark[],
+    kind: VehicleKind,
+    count: number,
+    speed: number,
+    random: () => number,
+  ) {
+    const lane = this.circuits.length;
+    const { length, width } = VEHICLE_DIMENSIONS[kind];
+    const spacing = loop.length / count;
+    const vehicles: Vehicle[] = [];
+    for (let i = 0; i < count; i++) {
+      // El corrimiento nunca supera el hueco libre: el orden y la distancia mínima se mantienen.
+      const jitter = random() * Math.max(0, spacing - length - MIN_GAP) * 0.6;
+      const vehicle: Vehicle = {
+        lane,
+        group,
+        kind,
+        variant: Math.floor(random() * VARIANTS[kind]),
+        length,
+        width,
+        maxSpeed: speed * (0.85 + random() * 0.25),
+        distance: i * spacing + jitter,
+        speed: 0,
+        blockedFor: 0,
+        honked: false,
+        servedStop: -1,
+        dwell: 0,
+        sample: emptySample(),
+        rect: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 },
+      };
+      place(vehicle, loop);
+      vehicles.push(vehicle);
+      this.vehicles.push(vehicle);
+      this.rects.push(vehicle.rect);
+      this.groupRects[group].push(vehicle.rect);
+    }
+    this.circuits.push({ loop, stops, busStops, vehicles, group });
+    this.loopLengths.push(loop.length);
+  }
+
+  /** `blockers`: el jugador y los peatones. Entre avenida y transversal se esperan solos. */
   update(deltaSeconds: number, timeSeconds: number, blockers: readonly Rect[] = []) {
     const dt = Math.min(Math.max(deltaSeconds, 0), 0.1);
     if (dt === 0) return;
-    for (const { loop, stops, vehicles } of this.lanes) {
+    this.stopBoarding.fill(false);
+    for (const { loop, stops, busStops, vehicles, group } of this.circuits) {
+      const rivals = this.groupRects[group === 'avenida' ? 'transversal' : 'avenida'];
       for (let i = 0; i < vehicles.length; i++) {
         const vehicle = vehicles[i];
         const leader = vehicles[(i + 1) % vehicles.length];
@@ -180,7 +280,7 @@ export class Traffic {
         for (const stop of stops) {
           const toLine = wrapSigned(stop.distance - nose, loop.length);
           if (toLine < 0 || toLine > LOOKAHEAD * 3) continue;
-          const state = this.lights(timeSeconds, stop.light);
+          const state = this.lights(timeSeconds, stop.light, stop.phase);
           if (state === 'verde') continue;
           // En amarillo solo frena quien llega cómodo; en rojo, quien todavía puede.
           const deceleration = state === 'amarillo' ? BRAKE : EMERGENCY_BRAKE;
@@ -189,10 +289,39 @@ export class Traffic {
           hard = Math.min(hard, toLine);
         }
 
+        for (const mark of busStops) {
+          if (vehicle.servedStop === mark.stop) continue;
+          const toStop = wrapSigned(mark.distance - nose, loop.length);
+          if (toStop < -0.5 || toStop > LOOKAHEAD * 3) continue;
+          if (toStop <= 0.3) {
+            // Llegó (o se pasó apenas): queda clavado hasta cumplir la espera.
+            soft = Math.min(soft, 0);
+            hard = Math.min(hard, Math.max(0, toStop));
+            if (vehicle.speed < 0.1) {
+              vehicle.dwell += dt;
+              if (vehicle.dwell > BOARDING_AFTER) this.stopBoarding[mark.stop] = true;
+              if (vehicle.dwell >= BUS_DWELL) {
+                vehicle.servedStop = mark.stop;
+                vehicle.dwell = 0;
+              }
+            }
+          } else {
+            soft = Math.min(soft, toStop);
+            hard = Math.min(hard, toStop);
+          }
+        }
+
+        this.probesReady = false;
         const hit = this.blockerAhead(vehicle, nose, loop, blockers);
-        if (hit !== null) {
-          soft = Math.min(soft, hit - PROBE_STEP);
-          hard = Math.min(hard, hit);
+        const rival = this.blockerAhead(vehicle, nose, loop, rivals);
+        // Bocina solo si lo frena alguien que se le cruza, no si igual espera el semáforo o al de adelante.
+        const blockedByPerson = hit !== null && hit < hard && hit <= (rival ?? Infinity);
+        const nearest = Math.min(hit ?? Infinity, rival ?? Infinity);
+        if (nearest !== Infinity) {
+          soft = Math.min(soft, nearest - PROBE_STEP);
+          hard = Math.min(hard, nearest);
+        }
+        if (blockedByPerson) {
           if (vehicle.speed < 0.05) vehicle.blockedFor += dt;
           if (vehicle.blockedFor > HONK_AFTER && !vehicle.honked) {
             vehicle.honked = true;
@@ -203,7 +332,7 @@ export class Traffic {
           vehicle.honked = false;
         }
 
-        const target = Math.min(vehicle.maxSpeed, Math.sqrt(2 * BRAKE * Math.max(0, soft)));
+        const target = Math.min(vehicle.maxSpeed * this.speedFactor, Math.sqrt(2 * BRAKE * Math.max(0, soft)));
         vehicle.speed =
           target < vehicle.speed
             ? Math.max(target, vehicle.speed - EMERGENCY_BRAKE * dt)
@@ -226,16 +355,31 @@ export class Traffic {
     const range = vehicle.length / 2 + LOOKAHEAD + FRONT_CLEARANCE + halfWidth;
     const { x, z } = vehicle.sample;
     let nearest = Infinity;
+    const probes = this.probes;
     for (const b of blockers) {
       if (b.minX > x + range || b.maxX < x - range || b.minZ > z + range || b.maxZ < z - range) continue;
-      for (let s = 0; s <= LOOKAHEAD && s < nearest; s += PROBE_STEP) {
-        const p = loop.sample(nose + s, this.probe);
-        const dx = Math.min(Math.max(p.x, b.minX), b.maxX) - p.x;
-        const dz = Math.min(Math.max(p.z, b.minZ), b.maxZ) - p.z;
-        const along = dx * p.dirX + dz * p.dirZ;
-        const across = dx * p.dirZ - dz * p.dirX;
+      // Los puntos del carril se calculan una vez por vehículo y se reusan con cada obstáculo.
+      if (!this.probesReady) {
+        for (let i = 0; i < PROBE_COUNT; i++) {
+          const p = loop.sample(nose + i * PROBE_STEP, this.probe);
+          probes[i * 4] = p.x;
+          probes[i * 4 + 1] = p.z;
+          probes[i * 4 + 2] = p.dirX;
+          probes[i * 4 + 3] = p.dirZ;
+        }
+        this.probesReady = true;
+      }
+      for (let i = 0; i < PROBE_COUNT && i * PROBE_STEP < nearest; i++) {
+        const px = probes[i * 4] ?? 0;
+        const pz = probes[i * 4 + 1] ?? 0;
+        const dirX = probes[i * 4 + 2] ?? 0;
+        const dirZ = probes[i * 4 + 3] ?? 0;
+        const dx = Math.min(Math.max(px, b.minX), b.maxX) - px;
+        const dz = Math.min(Math.max(pz, b.minZ), b.maxZ) - pz;
+        const along = dx * dirX + dz * dirZ;
+        const across = dx * dirZ - dz * dirX;
         if (Math.abs(along) < FRONT_CLEARANCE && Math.abs(across) < halfWidth) {
-          nearest = s;
+          nearest = i * PROBE_STEP;
           break;
         }
       }

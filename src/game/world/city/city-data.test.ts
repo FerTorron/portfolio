@@ -20,7 +20,7 @@ import {
 import { emptySample } from './paths';
 import { routeLoop } from './pedestrians';
 import { buildCityData, isBlockedTile, tileAt, worldTileAt } from './tilemap';
-import { VEHICLE_DIMENSIONS, laneLoop } from './traffic';
+import { VEHICLE_DIMENSIONS, crossLoop, laneLoop } from './traffic';
 
 const city = buildCityData();
 const reachable = reachableCells(city.collision, PLAYER_FOOTPRINT, CITY_SPAWN.x, CITY_SPAWN.z);
@@ -82,6 +82,28 @@ describe('datos de la ciudad', () => {
           expect(Math.abs(sample.x - PLAZA.centerX) - half, where).toBeGreaterThan(islandHalfWidth(sample.z) + 0.5);
         }
       }
+    }
+  });
+
+  it('el circuito de las transversales va por calles y cruza las veredas por la senda', () => {
+    const sample = emptySample();
+    const loop = crossLoop();
+    const allowed = new Set<number>([...ROAD_TILES, TILE.STREET, TILE.CROSSWALK_X]);
+    for (let d = 0; d < loop.length; d += 0.5) {
+      loop.sample(d, sample);
+      const where = `transversal en (${sample.x.toFixed(1)}, ${sample.z.toFixed(1)})`;
+      expect(allowed.has(tile(sample.x, sample.z)), where).toBe(true);
+    }
+  });
+
+  it('las paradas de colectivo y los semáforos quedan en la vereda, junto al carril', () => {
+    for (const stop of city.props.busStops) {
+      for (let z = stop.z - 3; z <= stop.z + 3; z += 1) expect(tile(stop.x, z), `parada en (${stop.x}, ${z})`).toBe(TILE.SIDEWALK);
+      const curb = stop.side === 'west' ? stop.x + 1 : stop.x - 1;
+      expect(tile(curb, stop.z)).toBe(TILE.BUS_LANE);
+    }
+    for (const light of city.props.trafficLights) {
+      expect([TILE.SIDEWALK, TILE.CROSSWALK_X] as number[], `semáforo en (${light.x}, ${light.z})`).toContain(tile(light.x, light.z));
     }
   });
 

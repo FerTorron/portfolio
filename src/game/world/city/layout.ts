@@ -1,6 +1,7 @@
 import type { PaletteToken } from '@/game/core/palette';
 import type { Rect } from '../collision';
 import type { Zone } from '../zones';
+import type { SignalPhase } from './signals';
 
 /*
  * La ciudad de Vice Aires como datos puros (sin three ni DOM): la 9 de Julio con su
@@ -38,6 +39,8 @@ export const TILE = {
   PLAZA_STONE: 19,
   CURB: 20,
   FLOWERS: 21,
+  /** Senda peatonal sobre la vereda de una esquina: las franjas corren a lo largo de x. */
+  CROSSWALK_X: 22,
 } as const;
 
 export type TileId = (typeof TILE)[keyof typeof TILE];
@@ -145,7 +148,8 @@ const inPlaza = (z0: number, z1: number, margin = 0) =>
 const PLANTER_ZS = (() => {
   const zs: number[] = [];
   for (let z = 50; z < MAP.maxZ - EDGE_FADE; z += 20) {
-    if (!inCrossStreet(z, z + 6, 2) && !inPlaza(z, z + 6, 2)) zs.push(z);
+    // Con 3 u de margen el cantero no pisa el paso de los peatones que cruzan la avenida.
+    if (!inCrossStreet(z, z + 6, 3) && !inPlaza(z, z + 6, 2)) zs.push(z);
   }
   return zs;
 })();
@@ -188,6 +192,9 @@ export function buildRegions(): Region[] {
   for (const [zs, ze] of CROSS_STREETS) {
     // El cruce corta la avenida: asfalto también en el cantero y en las veredas.
     regions.push({ x0: wrx0, z0: zs, x1: erx1, z1: ze, tile: TILE.ASPHALT });
+    // Donde la vereda cruza la transversal: senda para los peatones, por acá pasan los autos.
+    regions.push({ x0: wsx0, z0: zs, x1: wsx1, z1: ze, tile: TILE.CROSSWALK_X });
+    regions.push({ x0: esx0, z0: zs, x1: esx1, z1: ze, tile: TILE.CROSSWALK_X });
     for (const [x0, x1] of [AVENUE.westRoad, AVENUE.eastRoad]) {
       regions.push({ x0, z0: zs - 4, x1, z1: zs, tile: TILE.CROSSWALK });
       regions.push({ x0, z0: ze, x1, z1: ze + 4, tile: TILE.CROSSWALK });
@@ -367,11 +374,33 @@ export function buildBuildings(): CityBuilding[] {
 
 // ── Props ───────────────────────────────────────────────────────────────────
 
+export interface TrafficLightProp {
+  x: number;
+  z: number;
+  flamingo: boolean;
+  /** Para quién es: los que andan por la avenida o los de la transversal. */
+  phase: SignalPhase;
+  intersection: number;
+}
+
+export type BusStopSide = 'west' | 'east';
+
+/** Paradas de colectivo sobre el carril del cordón, lejos de faroles, palmeras y cruces. */
+export const BUS_STOPS: readonly { side: BusStopSide; z: number }[] = [
+  { side: 'west', z: 90 },
+  { side: 'west', z: 234 },
+  { side: 'east', z: 112 },
+  { side: 'east', z: 200 },
+];
+
+export const busStopX = (side: BusStopSide) => (side === 'west' ? 49.5 : 90.5);
+
 export interface CityProps {
   palms: readonly (readonly [number, number])[];
   lamps: readonly (readonly [number, number])[];
   benches: readonly { x: number; z: number; along: 'x' | 'z' }[];
-  trafficLights: readonly { x: number; z: number; flamingo: boolean }[];
+  trafficLights: readonly TrafficLightProp[];
+  busStops: readonly { x: number; z: number; side: BusStopSide }[];
   newsstand: { x: number; z: number };
   phoneBooth: { x: number; z: number };
   avocadoCrates: readonly (readonly [number, number])[];
@@ -435,13 +464,22 @@ export function buildProps(): CityProps {
   lamps.push([62.5, 151.5], [77.5, 151.5], [62.5, 168.5], [77.5, 168.5]);
   for (let x = 12.5; x < 138; x += 16) lamps.push([x, 16.5]);
 
-  const trafficLights: { x: number; z: number; flamingo: boolean }[] = [];
+  const trafficLights: TrafficLightProp[] = [];
   CROSS_STREETS.forEach(([zs, ze], i) => {
     trafficLights.push(
-      { x: sidewalk(49.5, zs - 1.5)[0], z: zs - 1.5, flamingo: i === 1 },
-      { x: sidewalk(90.5, ze + 1.5)[0], z: ze + 1.5, flamingo: false },
+      { x: sidewalk(49.5, zs - 1.5)[0], z: zs - 1.5, flamingo: i === 1, phase: 'avenida', intersection: i },
+      { x: sidewalk(90.5, ze + 1.5)[0], z: ze + 1.5, flamingo: false, phase: 'avenida', intersection: i },
     );
   });
+  // Las transversales con tránsito: un semáforo en la esquina antes de cruzar la avenida.
+  for (const stop of TRAFFIC.cross.stops) {
+    const [zs, ze] = CROSS_STREETS[stop.intersection] ?? [0, 0];
+    trafficLights.push(
+      stop.towardsPositiveX
+        ? { x: AVENUE.westSidewalk[0] + 0.5, z: zs - 0.5, flamingo: false, phase: 'transversal', intersection: stop.intersection }
+        : { x: AVENUE.eastSidewalk[1] - 0.5, z: ze + 0.5, flamingo: false, phase: 'transversal', intersection: stop.intersection },
+    );
+  }
 
   const benches: { x: number; z: number; along: 'x' | 'z' }[] = [];
   for (let x = 20; x < 136; x += 24) if (x < 40 || x > 100) benches.push({ x, z: 21.5, along: 'x' });
@@ -452,6 +490,7 @@ export function buildProps(): CityProps {
     lamps,
     benches,
     trafficLights,
+    busStops: BUS_STOPS.map((stop) => ({ x: busStopX(stop.side), z: stop.z, side: stop.side })),
     newsstand: { x: 72, z: 154 },
     phoneBooth: { x: 74, z: 21.5 },
     avocadoCrates: [
@@ -503,11 +542,28 @@ export const TRAFFIC = {
   ] satisfies TrafficLane[],
   /** Semáforos: la trompa de un vehículo no pasa estas líneas en rojo. */
   lights: CROSS_STREETS.map(([zs, ze], i) => ({ stopNorthbound: zs - 5.2, stopSouthbound: ze + 5.2, offset: i * 6 })),
+  /**
+   * Circuito de mano única por las transversales A y C y las dos calles laterales:
+   * cruza la avenida dos veces. La trompa espera en la esquina antes de la vereda.
+   * Los carriles van del lado de enfrente de las fachadas que miran a la calle (+z):
+   * quien entra al estudio o al taller no le corta el paso a nadie.
+   */
+  cross: {
+    count: 5,
+    speed: 7,
+    path: { northZ: 64, southZ: 220, westX: 27, eastX: 113 },
+    stops: [
+      { x: AVENUE.westSidewalk[0] - 1, towardsPositiveX: true, intersection: 0 },
+      { x: AVENUE.eastSidewalk[1] + 1, towardsPositiveX: false, intersection: 2 },
+    ],
+  },
 } as const;
 
 export type PedestrianRoute =
   | { kind: 'rect'; x0: number; z0: number; x1: number; z1: number; count: number }
-  | { kind: 'ellipse'; cx: number; cz: number; rx: number; rz: number; count: number };
+  | { kind: 'ellipse'; cx: number; cz: number; rx: number; rz: number; count: number }
+  /** Cruzan la avenida por las sendas de un cruce y vuelven por la otra, esperando en los cordones. */
+  | { kind: 'crossing'; x0: number; x1: number; zNorth: number; zSouth: number; intersection: number; count: number };
 
 export const PEDESTRIAN_ROUTES: readonly PedestrianRoute[] = [
   { kind: 'rect', x0: 46, z0: 24, x1: 48, z1: 268, count: 7 },
@@ -517,6 +573,9 @@ export const PEDESTRIAN_ROUTES: readonly PedestrianRoute[] = [
   { kind: 'rect', x0: 6, z0: 18, x1: 136, z1: 20, count: 4 },
   // El paseo alrededor del Obelisco.
   { kind: 'ellipse', cx: PLAZA.centerX, cz: PLAZA.cz, rx: 8, rz: 10, count: 5 },
+  // Cruzan la avenida en A y en C (sobre las sendas, esquivando los postes de los semáforos).
+  { kind: 'crossing', x0: 46, x1: 94, zNorth: 55.5, zSouth: 68.5, intersection: 0, count: 3 },
+  { kind: 'crossing', x0: 46, x1: 94, zNorth: 211.5, zSouth: 224.5, intersection: 2, count: 3 },
 ];
 
 /** Textos de los carteles de la ciudad (la fuente pixel tiene que poder dibujarlos). */

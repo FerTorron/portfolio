@@ -116,6 +116,8 @@ export function propRects(props: CityProps): Rect[] {
   rects.push({ minX: props.phoneBooth.x - 0.7, maxX: props.phoneBooth.x + 0.7, minZ: props.phoneBooth.z - 0.45, maxZ: props.phoneBooth.z + 0.45 });
   rects.push(square(OBELISK.x, OBELISK.z, OBELISK.base / 2));
   rects.push(...lettersRects());
+  // Refugios de colectivo: el panel del fondo y los postes, junto al cordón.
+  for (const stop of props.busStops) rects.push({ minX: stop.x - 0.3, maxX: stop.x + 0.3, minZ: stop.z - 2.9, maxZ: stop.z + 2.9 });
   rects.push(square(props.plaza.flag.x, props.plaza.flag.z, 0.3));
   return rects;
 }

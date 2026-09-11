@@ -1,16 +1,16 @@
 import { describe, expect, it } from 'vitest';
 import type { Rect } from '../collision';
-import { PEDESTRIAN_ROUTES } from './layout';
+import { AVENUE, PEDESTRIAN_ROUTES } from './layout';
 import { PERSONAL_SPACE, Pedestrians, routeLoop } from './pedestrians';
 
 const DT = 1 / 30;
 const overlap = (a: Rect, b: Rect) => a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
 const lengths = PEDESTRIAN_ROUTES.map((route) => routeLoop(route).length);
 
-function run(crowd: Pedestrians, seconds: number, blockers: Rect[] = [], each?: () => void) {
+function run(crowd: Pedestrians, seconds: number, blockers: Rect[] = [], each?: (t: number) => void) {
   for (let t = 0; t < seconds; t += DT) {
-    crowd.update(DT, blockers);
-    each?.();
+    crowd.update(DT, t, blockers);
+    each?.(t);
   }
 }
 
@@ -51,6 +51,39 @@ describe('peatones', () => {
     expect(touches).toBe(0);
     const waiting = crowd.people.filter((p) => p.route === 0 && !p.moving && Math.abs(p.sample.x - 46) < 0.01 && p.sample.z > b.maxZ);
     expect(waiting.length).toBeGreaterThan(0);
+  });
+
+  it('sin paso esperan en el cordón y no quedan en la calzada', () => {
+    const crossings = PEDESTRIAN_ROUTES.flatMap((route, i) => (route.kind === 'crossing' ? [i] : []));
+    expect(crossings.length).toBeGreaterThan(0);
+    const inRoad = (x: number) => (x > AVENUE.westRoad[0] && x < AVENUE.westRoad[1]) || (x > AVENUE.eastRoad[0] && x < AVENUE.eastRoad[1]);
+    const crowd = new Pedestrians(PEDESTRIAN_ROUTES, 9, () => false);
+    let entered = 0;
+    let wasInRoad = crowd.people.map((p) => inRoad(p.sample.x));
+    run(crowd, 90, [], () => {
+      crowd.people.forEach((p, i) => {
+        const now = inRoad(p.sample.x) && crossings.includes(p.route);
+        if (now && !wasInRoad[i]) entered++;
+        wasInRoad[i] = inRoad(p.sample.x);
+      });
+    });
+    expect(entered).toBe(0);
+    const waiting = crowd.people.filter((p) => crossings.includes(p.route));
+    for (const p of waiting) {
+      expect(inRoad(p.sample.x), `peatón en (${p.sample.x.toFixed(1)}, ${p.sample.z})`).toBe(false);
+      expect(p.moving).toBe(false);
+    }
+  });
+
+  it('con paso cruzan la avenida', () => {
+    const crowd = new Pedestrians(PEDESTRIAN_ROUTES, 9, () => true);
+    const crossed = new Set<number>();
+    run(crowd, 60, [], () => {
+      crowd.people.forEach((p, i) => {
+        if (PEDESTRIAN_ROUTES[p.route]?.kind === 'crossing' && p.sample.x > AVENUE.median[0] && p.sample.x < AVENUE.median[1]) crossed.add(i);
+      });
+    });
+    expect(crossed.size).toBe(crowd.people.filter((p) => PEDESTRIAN_ROUTES[p.route]?.kind === 'crossing').length);
   });
 
   it('sin obstáculos todos caminan', () => {

@@ -9,7 +9,7 @@ import { CharacterSprite } from '@/game/entities/sprite';
 import { createCarModel } from '@/game/entities/vehicle-models';
 import * as art from './art';
 import { BA_LETTERS, CROSS_STREETS, FLOOR_HEIGHT, OBELISK, TRAFFIC, type CityBuilding, type CityProps } from './layout';
-import { vehicleLight } from './signals';
+import { signalState } from './signals';
 
 /*
  * Lo que hace reconocible a Vice Aires: el Obelisco, los carteles de cada lugar, el
@@ -147,6 +147,20 @@ function createStreetFurniture(props: CityProps, buildings: readonly CityBuildin
     parts.push(coloredBox(0.3, 6.5, 0.3, light.x, 0, light.z, p.night));
     parts.push(coloredBox(0.8, 2.2, 0.7, light.x, 6.5, light.z, p.line));
   }
+  // Refugios de colectivo: techo, parantes del lado de la vereda (sin vidrio, se ve a la gente), banco y publicidad.
+  for (const stop of props.busStops) {
+    const back = stop.side === 'west' ? -1 : 1;
+    const bx = stop.x + back * 0.4;
+    for (const dz of [-2.8, 0, 2.8]) parts.push(coloredBox(0.15, 3.6, 0.15, bx, 0, stop.z + dz, p.line));
+    parts.push(coloredBox(0.1, 0.15, 5.6, bx, 3.2, stop.z, p.cream));
+    parts.push(coloredBox(0.1, 0.15, 5.6, bx, 0.45, stop.z, p.cream));
+    parts.push(coloredBox(1.25, 0.2, 6, stop.x, 3.6, stop.z, p.teal));
+    parts.push(coloredBox(1.25, 0.1, 6, stop.x, 3.8, stop.z, p.cream));
+    parts.push(coloredBox(0.5, 0.12, 2.4, stop.x + back * 0.1, 0.8, stop.z + 1.4, p.peach));
+    for (const dz of [0.4, 2.4]) parts.push(coloredBox(0.1, 0.8, 0.1, stop.x + back * 0.1, 0, stop.z + dz, p.line));
+    parts.push(coloredBox(0.9, 2.2, 0.15, stop.x, 0.5, stop.z - 2.85, p.amber));
+    parts.push(coloredBox(0.7, 1.6, 0.17, stop.x, 0.8, stop.z - 2.85, p.pink));
+  }
   return mergedMesh(parts, 'mobiliario');
 }
 
@@ -250,9 +264,8 @@ function createSignalLights(props: CityProps, p: Palette) {
   const on = [new THREE.Color(p.pink), new THREE.Color(p.amber), new THREE.Color(p.teal)];
   const off = new THREE.Color(p.panel);
   const setState = (timeSeconds: number) => {
-    props.trafficLights.forEach((_light, i) => {
-      const intersection = Math.floor(i / 2);
-      const state = vehicleLight(timeSeconds, TRAFFIC.lights[intersection]?.offset ?? 0);
+    props.trafficLights.forEach((light, i) => {
+      const state = signalState(light.phase, timeSeconds, TRAFFIC.lights[light.intersection]?.offset ?? 0);
       const lit = state === 'rojo' ? 0 : state === 'amarillo' ? 1 : 2;
       for (let k = 0; k < 3; k++) mesh.setColorAt(i * 3 + k, k === lit ? (on[k] ?? off) : off);
     });

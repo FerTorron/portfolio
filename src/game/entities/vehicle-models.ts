@@ -10,14 +10,20 @@ import { canvasTexture, paintCanvas, type Painter } from '@/game/core/texture';
  * en un mismo atlas (un draw call por modelo). Largo sobre el eje local +z (la
  * trompa mira hacia +z), apoyados en y = 0. Medidas en múltiplos de 1/16 para que
  * cada cara tenga píxeles enteros.
+ *
+ * Cada cara pinta además un segundo atlas con lo que brilla de noche (faros, luces
+ * traseras, ventanillas del colectivo): es el emissiveMap del material, apagado de día.
  */
 
-type FacePainter = (painter: Painter, w: number, h: number) => void;
+/** `glow` pinta sobre el atlas de luces, con las mismas coordenadas de la cara. */
+type FacePainter = (painter: Painter, w: number, h: number, glow: Painter) => void;
 
 interface BoxSpec {
   w: number;
   h: number;
   l: number;
+  /** Corrimiento lateral del centro (0 si se omite). */
+  x?: number;
   y: number;
   z: number;
   faces: { px: FacePainter; nx: FacePainter; py: FacePainter; ny: FacePainter; pz: FacePainter; nz: FacePainter };
@@ -60,21 +66,23 @@ function buildModel(boxes: readonly BoxSpec[]): VehicleModel {
     regions.push(row);
   }
   const atlasH = cursorY;
-  const canvas = paintCanvas(atlasW, atlasH, (painter) => {
-    for (const row of regions) {
-      for (const r of row) {
-        const offset: Painter = {
-          ctx: painter.ctx,
-          px: (x, y, c) => painter.px(r.x + x, r.y + y, c),
-          rect: (x, y, w, h, c) => painter.rect(r.x + x, r.y + y, w, h, c),
-        };
-        r.paint(offset, r.w, r.h);
-      }
-    }
+  const offset = (painter: Painter, r: Region): Painter => ({
+    ctx: painter.ctx,
+    px: (x, y, c) => painter.px(r.x + x, r.y + y, c),
+    rect: (x, y, w, h, c) => painter.rect(r.x + x, r.y + y, w, h, c),
   });
+  let canvas: HTMLCanvasElement | undefined;
+  const glowCanvas = paintCanvas(atlasW, atlasH, (glow) => {
+    canvas = paintCanvas(atlasW, atlasH, (painter) => {
+      for (const row of regions) {
+        for (const r of row) r.paint(offset(painter, r), r.w, r.h, offset(glow, r));
+      }
+    });
+  });
+  if (!canvas) throw new Error('No se pudo pintar el vehículo');
 
   const parts = boxes.map((box, index) => {
-    const geometry = new THREE.BoxGeometry(box.w, box.h, box.l).translate(0, box.y + box.h / 2, box.z);
+    const geometry = new THREE.BoxGeometry(box.w, box.h, box.l).translate(box.x ?? 0, box.y + box.h / 2, box.z);
     const uv = geometry.getAttribute('uv');
     const row = regions[index] ?? [];
     for (let face = 0; face < 6; face++) {
@@ -93,7 +101,13 @@ function buildModel(boxes: readonly BoxSpec[]): VehicleModel {
   if (!geometry) throw new Error('No se pudo armar el vehículo');
   const width = Math.max(...boxes.map((b) => b.w));
   const length = Math.max(...boxes.map((b) => b.l));
-  return { geometry, material: new THREE.MeshLambertMaterial({ map: canvasTexture(canvas) }), length, width };
+  const material = new THREE.MeshLambertMaterial({
+    map: canvasTexture(canvas),
+    emissiveMap: canvasTexture(glowCanvas),
+    emissive: new THREE.Color(1, 1, 1),
+    emissiveIntensity: 0,
+  });
+  return { geometry, material, length, width };
 }
 
 const wheel = (painter: Painter, cx: number, bottom: number, r: number, p: Palette) => {
@@ -106,9 +120,11 @@ const wheel = (painter: Painter, cx: number, bottom: number, r: number, p: Palet
   }
 };
 
-/** Auto de dos volúmenes. `body` es un color de la paleta. */
-export function createCarModel(p: Palette, body: string): VehicleModel {
-  const lower: BoxSpec = {
+const plain = (color: string): FacePainter => (pt, w, h) => pt.rect(0, 0, w, h, color);
+
+/** Parte baja de un auto: laterales, trompa con faros y cola con luces. `top` pinta el techo de la caja. */
+function carLower(p: Palette, body: string, top: FacePainter): BoxSpec {
+  return {
     w: 3.25,
     h: 1.625,
     l: 7,
@@ -118,26 +134,35 @@ export function createCarModel(p: Palette, body: string): VehicleModel {
       // En +x la trompa (+z) queda a la izquierda de la imagen; en -x, a la derecha.
       px: (pt, w, h) => carSide(pt, w, h, p, body, true),
       nx: (pt, w, h) => carSide(pt, w, h, p, body, false),
-      py: (pt, w, h) => {
-        pt.rect(0, 0, w, h, body);
-        pt.rect(0, 0, w, 1, p.cream);
-      },
-      ny: (pt, w, h) => pt.rect(0, 0, w, h, p.night),
-      pz: (pt, w, h) => {
+      py: top,
+      ny: plain(p.night),
+      pz: (pt, w, h, glow) => {
         pt.rect(0, 0, w, h, body);
         pt.rect(3, 8, 8, 5, p.cream);
         pt.rect(w - 11, 8, 8, 5, p.cream);
         pt.rect(14, 10, w - 28, 3, p.line);
         pt.rect(0, h - 5, w, 5, p.line);
+        glow.rect(3, 8, 8, 5, p.cream);
+        glow.rect(w - 11, 8, 8, 5, p.cream);
       },
-      nz: (pt, w, h) => {
+      nz: (pt, w, h, glow) => {
         pt.rect(0, 0, w, h, body);
         pt.rect(3, 8, 8, 4, p.coral);
         pt.rect(w - 11, 8, 8, 4, p.coral);
         pt.rect(0, h - 5, w, 5, p.line);
+        glow.rect(3, 8, 8, 4, p.pink);
+        glow.rect(w - 11, 8, 8, 4, p.pink);
       },
     },
   };
+}
+
+/** Auto de dos volúmenes. `body` es un color de la paleta. */
+export function createCarModel(p: Palette, body: string): VehicleModel {
+  const lower = carLower(p, body, (pt, w, h) => {
+    pt.rect(0, 0, w, h, body);
+    pt.rect(0, 0, w, 1, p.cream);
+  });
   const cabin: BoxSpec = {
     w: 2.875,
     h: 1.25,
@@ -151,12 +176,53 @@ export function createCarModel(p: Palette, body: string): VehicleModel {
         pt.rect(0, 0, w, h, body);
         pt.rect(4, 4, w - 8, h - 8, p.cream);
       },
-      ny: (pt, w, h) => pt.rect(0, 0, w, h, p.night),
+      ny: plain(p.night),
       pz: (pt, w, h) => windshield(pt, w, h, p, body),
       nz: (pt, w, h) => windshield(pt, w, h, p, body),
     },
   };
   return buildModel([lower, cabin]);
+}
+
+/**
+ * Descapotable de Miami: sin techo, se ven los asientos desde arriba. En la cara de
+ * arriba la fila 0 de la imagen es la cola (-z) y la última, la trompa.
+ */
+export function createConvertibleModel(p: Palette, body: string): VehicleModel {
+  const lower = carLower(p, body, (pt, w, h) => {
+    pt.rect(0, 0, w, h, body);
+    pt.rect(0, 0, w, 1, p.cream);
+    // Habitáculo abierto entre el baúl y el capó.
+    pt.rect(4, 24, w - 8, 46, p.line);
+    pt.rect(6, 28, w - 12, 12, p.peach);
+    pt.rect(6, 50, 18, 12, p.peach);
+    pt.rect(w - 24, 50, 18, 12, p.peach);
+    pt.rect(9, 65, 10, 2, p.night);
+    pt.rect(0, 22, w, 2, p.cream);
+  });
+  const glass: FacePainter = (pt, w, h) => {
+    pt.rect(0, 0, w, h, p.cream);
+    pt.rect(2, 1, w - 4, h - 1, p.panel);
+    for (let i = 0; i < 4; i++) pt.px(5 + i, h - 2 - Math.floor(i / 2), p.sky);
+  };
+  const windshieldBox: BoxSpec = {
+    w: 2.875,
+    h: 0.5,
+    l: 0.125,
+    y: 1.625,
+    z: 0.95,
+    faces: { px: plain(p.cream), nx: plain(p.cream), py: plain(p.cream), ny: plain(p.night), pz: glass, nz: glass },
+  };
+  const headrest = (x: number): BoxSpec => ({
+    w: 0.625,
+    h: 0.375,
+    l: 0.25,
+    x,
+    y: 1.625,
+    z: -0.3,
+    faces: { px: plain(p.peach), nx: plain(p.peach), py: plain(p.peach), ny: plain(p.night), pz: plain(p.peach), nz: plain(p.orange) },
+  });
+  return buildModel([lower, windshieldBox, headrest(-0.7), headrest(0.7)]);
 }
 
 function carSide(pt: Painter, w: number, h: number, p: Palette, body: string, frontLeft: boolean) {
@@ -184,21 +250,44 @@ function windshield(pt: Painter, w: number, h: number, p: Palette, body: string)
   for (let i = 0; i < 8; i++) pt.px(6 + i, h - 4 - Math.floor(i / 2), p.sky);
 }
 
-/** Colectivo porteño en colores Miami, con franjas art decó. */
-export function createBusModel(p: Palette, body: string, stripe: string): VehicleModel {
-  const side = (pt: Painter, w: number, h: number, frontLeft: boolean) => {
+/** Voluta de fileteado porteño de 9×7 px; `mirror` la da vuelta para alternar. */
+const CURL = ['..####...', '.#....#..', '#..##..#.', '#.#..#.#.', '#..#..#..', '.#....#.#', '..####..#'];
+
+function curl(pt: Painter, x: number, y: number, color: string, accent: string, mirror: boolean) {
+  CURL.forEach((row, gy) => {
+    for (let gx = 0; gx < row.length; gx++) {
+      if (row[gx] !== '#') continue;
+      pt.px(mirror ? x + row.length - 1 - gx : x + gx, y + gy, gy === 3 && gx === 3 ? accent : color);
+    }
+  });
+}
+
+/**
+ * Colectivo porteño en colores Miami, con franjas art decó. Con `fileteado`, el clásico
+ * colectivo negro con volutas y filetes de colores.
+ */
+export function createBusModel(p: Palette, body: string, stripe: string, { fileteado = false } = {}): VehicleModel {
+  const side = (pt: Painter, w: number, h: number, glow: Painter, frontLeft: boolean) => {
     pt.rect(0, 0, w, h, body);
     pt.rect(0, 0, w, 6, p.cream);
-    // Banda de ventanillas
+    // Banda de ventanillas, con luz adentro de noche
     pt.rect(0, 14, w, 30, p.cream);
     for (let x = 8; x < w - 8; x += 28) {
       pt.rect(x, 16, 24, 26, p.panel);
       for (let i = 0; i < 8; i++) pt.px(x + 3 + i, 38 - i, p.sky);
+      glow.rect(x, 16, 24, 26, p.amber);
     }
     // Franjas art decó
     pt.rect(0, 52, w, 4, stripe);
     pt.rect(0, 58, w, 2, p.cream);
     pt.rect(0, 62, w, 2, stripe);
+    if (fileteado) {
+      pt.rect(0, 45, w, 1, p.teal);
+      for (let x = 6, i = 0; x < w - 12; x += 22, i++) {
+        curl(pt, x, 66, i % 2 === 0 ? p.amber : p.cream, p.pink, i % 2 === 1);
+      }
+      pt.rect(0, 75, w, 1, p.teal);
+    }
     // Puertas
     const doorA = frontLeft ? 14 : w - 34;
     const doorB = Math.round(w / 2) - 10;
@@ -217,32 +306,43 @@ export function createBusModel(p: Palette, body: string, stripe: string): Vehicl
     y: 0,
     z: 0,
     faces: {
-      px: (pt, w, h) => side(pt, w, h, true),
-      nx: (pt, w, h) => side(pt, w, h, false),
+      px: (pt, w, h, glow) => side(pt, w, h, glow, true),
+      nx: (pt, w, h, glow) => side(pt, w, h, glow, false),
       py: (pt, w, h) => {
         pt.rect(0, 0, w, h, p.cream);
         pt.rect(16, 60, w - 32, 60, p.sand);
         pt.rect(0, 0, 2, h, body);
         pt.rect(w - 2, 0, 2, h, body);
       },
-      ny: (pt, w, h) => pt.rect(0, 0, w, h, p.night),
-      pz: (pt, w, h) => {
+      ny: plain(p.night),
+      pz: (pt, w, h, glow) => {
         pt.rect(0, 0, w, h, body);
         pt.rect(2, 2, w - 4, 10, p.night);
         drawText(pt, '9 JULIO', 11, 4, p.amber);
+        drawText(glow, '9 JULIO', 11, 4, p.amber);
         pt.rect(3, 14, w - 6, 36, p.panel);
         for (let i = 0; i < 12; i++) pt.px(6 + i, 46 - i, p.sky);
         pt.rect(0, 52, w, 4, stripe);
+        if (fileteado) {
+          pt.rect(2, 12, w - 4, 1, p.amber);
+          curl(pt, 16, 57, p.cream, p.pink, false);
+          curl(pt, w - 25, 57, p.cream, p.pink, true);
+        }
         pt.rect(4, 62, 10, 6, p.cream);
         pt.rect(w - 14, 62, 10, 6, p.cream);
+        glow.rect(4, 62, 10, 6, p.cream);
+        glow.rect(w - 14, 62, 10, 6, p.cream);
         pt.rect(0, h - 10, w, 10, p.line);
       },
-      nz: (pt, w, h) => {
+      nz: (pt, w, h, glow) => {
         pt.rect(0, 0, w, h, body);
         pt.rect(6, 14, w - 12, 24, p.panel);
         pt.rect(0, 52, w, 4, stripe);
+        if (fileteado) curl(pt, Math.round(w / 2) - 4, 40, p.amber, p.pink, false);
         pt.rect(4, 62, 10, 6, p.coral);
         pt.rect(w - 14, 62, 10, 6, p.coral);
+        glow.rect(4, 62, 10, 6, p.pink);
+        glow.rect(w - 14, 62, 10, 6, p.pink);
         pt.rect(0, h - 10, w, 10, p.line);
       },
     },

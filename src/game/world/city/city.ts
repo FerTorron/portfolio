@@ -6,6 +6,8 @@ import type { MinimapData } from '../minimap';
 import { OcclusionCutout } from '../occlusion';
 import { BaseScene, type SceneWorld } from '../scene';
 import { daylightAt } from '../daylight';
+import { BusStopQueues } from './bus-stops';
+import { BusStopsView } from './bus-stops-view';
 import { addWindowGlow, createBuildingsMesh, createFacadeAtlas } from './facades';
 import { CityGround } from './ground';
 import { createLandmarks, type Landmarks } from './landmarks';
@@ -52,17 +54,21 @@ function cityWorld(): CityWorld {
 export class City extends BaseScene<CityWorld> {
   readonly traffic: Traffic;
   readonly crowd: Pedestrians;
+  readonly busStops: BusStopQueues;
   readonly cutout: OcclusionCutout;
   readonly minimap: MinimapData;
   private readonly ground: CityGround;
   private readonly landmarks: Landmarks;
   private readonly trafficView: TrafficView;
   private readonly crowdView: PedestriansView;
+  private readonly busStopsView: BusStopsView;
   private readonly windowGlow: { setNight(amount: number): void };
   private readonly edgeFade = new EdgeFade(MAP, EDGE_FADE);
   private readonly playerRect = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
   private lastViewYaw: number;
-  private readonly blockers: readonly Rect[] = [this.playerRect];
+  /** Los vehículos esperan al jugador y a los peatones; los peatones, al jugador y a los vehículos. */
+  private readonly trafficBlockers: readonly Rect[];
+  private readonly crowdBlockers: readonly Rect[];
   private readonly obstacleList: readonly Rect[];
 
   constructor(engine: Engine) {
@@ -90,8 +96,14 @@ export class City extends BaseScene<CityWorld> {
     this.crowdView = new PedestriansView(this.palette, this.crowd);
     for (const object of this.crowdView.objects) scene.add(object);
 
-    // Los rects se actualizan en el lugar: la lista se arma una sola vez.
+    this.busStops = new BusStopQueues(props.busStops.length);
+    this.busStopsView = new BusStopsView(this.palette, props.busStops, this.busStops, engine.iso);
+    for (const object of this.busStopsView.objects) scene.add(object);
+
+    // Los rects se actualizan en el lugar: las listas se arman una sola vez.
     this.obstacleList = [...this.traffic.rects, ...this.crowd.rects];
+    this.trafficBlockers = [this.playerRect, ...this.crowd.rects];
+    this.crowdBlockers = [this.playerRect, ...this.traffic.rects];
 
     // Del lado este el jugador queda tapado: se recortan los edificios y lo que hay en sus techos.
     // El Obelisco no: es angosto y el círculo le mordía el borde con el jugador al lado.
@@ -122,6 +134,7 @@ export class City extends BaseScene<CityWorld> {
     this.landmarks.update(this.time);
     if (iso.yawDeg !== this.lastViewYaw) {
       this.landmarks.setView(iso);
+      this.busStopsView.setView(iso);
       this.applyViewFacing(iso.yawDeg);
       this.lastViewYaw = iso.yawDeg;
     }
@@ -131,10 +144,12 @@ export class City extends BaseScene<CityWorld> {
     this.playerRect.maxX = x + PLAYER_FOOTPRINT.halfX;
     this.playerRect.minZ = z - PLAYER_FOOTPRINT.halfZ;
     this.playerRect.maxZ = z + PLAYER_FOOTPRINT.halfZ;
-    this.traffic.update(deltaSeconds, this.time, this.blockers);
-    this.crowd.update(deltaSeconds, this.blockers);
+    this.traffic.update(deltaSeconds, this.time, this.trafficBlockers);
+    this.crowd.update(deltaSeconds, this.time, this.crowdBlockers);
+    this.busStops.update(deltaSeconds, this.traffic.stopBoarding);
     this.trafficView.update(iso);
     this.crowdView.update(iso);
+    this.busStopsView.update();
   }
 
   protected override obstacles() {
@@ -161,6 +176,7 @@ export class City extends BaseScene<CityWorld> {
     this.applyFog();
     this.windowGlow.setNight(day.night);
     this.landmarks.setNight(day.night);
+    this.trafficView.setNight(day.night);
     return day;
   }
 
@@ -179,5 +195,6 @@ export class City extends BaseScene<CityWorld> {
     // applyLight también corre desde el panel de debug; en el constructor ya existe todo.
     this.landmarks?.setSunAzimuth(azimuthDeg);
     this.crowdView?.setSunAzimuth(azimuthDeg);
+    this.busStopsView?.setSunAzimuth(azimuthDeg);
   }
 }

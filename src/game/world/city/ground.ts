@@ -140,6 +140,11 @@ const PAINTERS: Partial<Record<number, TilePainter>> = {
     r(1, 0, 6, 16, p.cream);
     r(9, 0, 6, 16, p.cream);
   },
+  [TILE.CROSSWALK_X]: (d, r, p) => {
+    asphalt(d, r, p);
+    r(0, 1, 16, 6, p.cream);
+    r(0, 9, 16, 6, p.cream);
+  },
   [TILE.STOP_LINE]: (d, r, p) => {
     asphalt(d, r, p);
     r(0, 5, 16, 6, p.cream);

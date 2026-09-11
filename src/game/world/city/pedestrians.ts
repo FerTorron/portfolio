@@ -1,11 +1,15 @@
 import type { Rect } from '../collision';
-import { PEDESTRIAN_ROUTES, avenueToWorldX, seeded, type PedestrianRoute } from './layout';
+import { AVENUE, PEDESTRIAN_ROUTES, TRAFFIC, avenueToWorldX, seeded, type PedestrianRoute } from './layout';
 import { ellipseLoop, emptySample, rectLoop, type LoopPath, type PathSample } from './paths';
+import { pedestriansMayCross } from './signals';
+import { distanceCrossing } from './traffic';
 
 /*
- * Peatones dando vueltas por veredas, cantero y costanera. Todos giran en el mismo
- * sentido, así cada lado de la vuelta es una mano: nunca se cruzan de frente. Se
- * frenan detrás de otro peatón y ante el jugador. Lógica pura.
+ * Peatones dando vueltas por veredas, cantero, plaza y costanera. Todos giran en el
+ * mismo sentido, así cada lado de la vuelta es una mano: nunca se cruzan de frente.
+ * Se frenan detrás de otro peatón y ante el jugador. Los que cruzan la avenida
+ * esperan en cada cordón hasta que el semáforo les da paso; si cambia con ellos en la
+ * calle, terminan de cruzar esa mano. Lógica pura.
  */
 
 export const PEDESTRIAN_HALF = 0.3;
@@ -15,6 +19,11 @@ const LOOK = 1.5;
 const PROBE_STEP = 0.25;
 /** Aire extra con el que se detecta al jugador adelante. */
 const COURTESY = 0.25;
+/** A cuánto del cordón queda el frente de quien espera. */
+const GATE_MARGIN = 0.4;
+
+export type WalkFn = (timeSeconds: number, intersection: number) => boolean;
+const cycleWalk: WalkFn = (time, intersection) => pedestriansMayCross(time, TRAFFIC.lights[intersection]?.offset ?? 0);
 
 interface MutableRect {
   minX: number;
@@ -37,13 +46,33 @@ export interface Pedestrian {
   readonly rect: MutableRect;
 }
 
+export interface CrossingGate {
+  distance: number;
+  intersection: number;
+}
+
 const mod = (value: number, length: number) => ((value % length) + length) % length;
 
 /** Las vueltas por las veredas se abren con la plaza del Obelisco, igual que el piso. */
-export const routeLoop = (route: PedestrianRoute) =>
-  route.kind === 'ellipse'
-    ? ellipseLoop(route.cx, route.cz, route.rx, route.rz)
-    : rectLoop(route.x0, route.z0, route.x1, route.z1, avenueToWorldX);
+export function routeLoop(route: PedestrianRoute): LoopPath {
+  if (route.kind === 'ellipse') return ellipseLoop(route.cx, route.cz, route.rx, route.rz);
+  if (route.kind === 'crossing') return rectLoop(route.x0, route.zNorth, route.x1, route.zSouth);
+  return rectLoop(route.x0, route.z0, route.x1, route.z1, avenueToWorldX);
+}
+
+/** Cordones de las dos manos de la avenida, en el sentido en que se los pisa. */
+export function crossingGates(route: PedestrianRoute, loop: LoopPath): CrossingGate[] {
+  if (route.kind !== 'crossing') return [];
+  const [westRoad0, westRoad1] = AVENUE.westRoad;
+  const [eastRoad0, eastRoad1] = AVENUE.eastRoad;
+  return [
+    // Ida por la senda norte (hacia +x) y vuelta por la sur (hacia -x).
+    { distance: distanceCrossing(loop, 'x', westRoad0, true), intersection: route.intersection },
+    { distance: distanceCrossing(loop, 'x', eastRoad0, true), intersection: route.intersection },
+    { distance: distanceCrossing(loop, 'x', eastRoad1, false), intersection: route.intersection },
+    { distance: distanceCrossing(loop, 'x', westRoad1, false), intersection: route.intersection },
+  ];
+}
 
 function place(person: Pedestrian, loop: LoopPath) {
   const s = loop.sample(person.distance, person.sample);
@@ -56,10 +85,14 @@ function place(person: Pedestrian, loop: LoopPath) {
 export class Pedestrians {
   readonly people: Pedestrian[] = [];
   readonly rects: Rect[] = [];
-  private readonly routes: { loop: LoopPath; people: Pedestrian[] }[];
+  private readonly routes: { loop: LoopPath; people: Pedestrian[]; gates: CrossingGate[] }[];
   private readonly probe = emptySample();
 
-  constructor(routes: readonly PedestrianRoute[] = PEDESTRIAN_ROUTES, seed = 9) {
+  constructor(
+    routes: readonly PedestrianRoute[] = PEDESTRIAN_ROUTES,
+    seed = 9,
+    private readonly walk: WalkFn = cycleWalk,
+  ) {
     const random = seeded(seed);
     this.routes = routes.map((route, routeIndex) => {
       const loop = routeLoop(route);
@@ -82,14 +115,14 @@ export class Pedestrians {
         this.people.push(person);
         this.rects.push(person.rect);
       }
-      return { loop, people };
+      return { loop, people, gates: crossingGates(route, loop) };
     });
   }
 
-  update(deltaSeconds: number, blockers: readonly Rect[] = []) {
+  update(deltaSeconds: number, timeSeconds: number, blockers: readonly Rect[] = []) {
     const dt = Math.min(Math.max(deltaSeconds, 0), 0.1);
     if (dt === 0) return;
-    for (const { loop, people } of this.routes) {
+    for (const { loop, people, gates } of this.routes) {
       for (let i = 0; i < people.length; i++) {
         const person = people[i];
         const leader = people[(i + 1) % people.length];
@@ -99,6 +132,15 @@ export class Pedestrians {
         if (leader !== person) room = mod(leader.distance - person.distance, loop.length) - PERSONAL_SPACE;
         const hit = this.blockerAhead(person, loop, blockers);
         if (hit !== null) room = Math.min(room, hit);
+
+        for (const gate of gates) {
+          if (this.walk(timeSeconds, gate.intersection)) continue;
+          const front = person.distance + PEDESTRIAN_HALF;
+          const toGate = mod(gate.distance - front + loop.length / 2, loop.length) - loop.length / 2;
+          // Con el frente ya sobre la calle, termina de cruzar esa mano.
+          if (toGate < 0 || toGate > 3) continue;
+          room = Math.min(room, toGate - GATE_MARGIN);
+        }
 
         const target = room > 0.3 ? person.maxSpeed : 0;
         person.speed = target < person.speed ? target : Math.min(target, person.speed + ACCEL * dt);

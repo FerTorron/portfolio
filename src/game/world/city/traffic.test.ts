@@ -1,11 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { Rect } from '../collision';
-import { TRAFFIC } from './layout';
+import { BUS_STOPS, TRAFFIC } from './layout';
 import { Traffic, laneLoop, stopLines, wrapSigned, type Vehicle } from './traffic';
 
 const DT = 1 / 30;
 const overlap = (a: Rect, b: Rect) => a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
-const loops = TRAFFIC.lanes.map((lane) => {
+const mod = (value: number, length: number) => ((value % length) + length) % length;
+const avenueLoops = TRAFFIC.lanes.map((lane) => {
   const loop = laneLoop(lane);
   return { loop, stops: stopLines(lane, loop) };
 });
@@ -17,21 +18,19 @@ function run(traffic: Traffic, seconds: number, blockers: Rect[] = [], each?: ()
   }
 }
 
-const lengthOf = (v: Vehicle) => loops[v.lane]?.loop.length ?? 1;
-
 describe('tránsito', () => {
-  it('los vehículos de un carril nunca se pisan', () => {
+  it('los vehículos de un circuito nunca se pisan', () => {
     const traffic = new Traffic();
+    const byLane = new Map<number, Vehicle[]>();
+    for (const v of traffic.vehicles) byLane.set(v.lane, [...(byLane.get(v.lane) ?? []), v]);
     let minGap = Infinity;
     run(traffic, 180, [], () => {
-      for (let lane = 0; lane < TRAFFIC.lanes.length; lane++) {
-        const inLane = traffic.vehicles.filter((v) => v.lane === lane);
-        inLane.forEach((v, i) => {
-          const leader = inLane[(i + 1) % inLane.length];
+      for (const [lane, list] of byLane) {
+        const length = traffic.loopLengths[lane] ?? 1;
+        list.forEach((v, i) => {
+          const leader = list[(i + 1) % list.length];
           if (!leader || leader === v) return;
-          const length = lengthOf(v);
-          const gap = (((leader.distance - v.distance) % length) + length) % length - (leader.length + v.length) / 2;
-          minGap = Math.min(minGap, gap);
+          minGap = Math.min(minGap, mod(leader.distance - v.distance, length) - (leader.length + v.length) / 2);
         });
       }
     });
@@ -41,7 +40,7 @@ describe('tránsito', () => {
   it('con el semáforo en rojo nadie cruza la línea y todos terminan detenidos', () => {
     const traffic = new Traffic(TRAFFIC.lanes, () => 'rojo');
     const toLines = (v: Vehicle) => {
-      const lane = loops[v.lane];
+      const lane = avenueLoops[v.lane];
       if (!lane) return [];
       return lane.stops.map((s) => wrapSigned(s.distance - (v.distance + v.length / 2), lane.loop.length));
     };
@@ -65,9 +64,9 @@ describe('tránsito', () => {
     const traffic = new Traffic();
     // Un lugar libre del carril 0 (sube por x = 52,5) entre dos cruces.
     let blocker: Rect | null = null;
-    for (let z = 90; z < 120 && !blocker; z += 1) {
+    for (let z = 70; z < 85 && !blocker; z += 1) {
       const candidate = { minX: 52.1, maxX: 52.9, minZ: z, maxZ: z + 0.8 };
-      const expanded = { minX: candidate.minX - 3, maxX: candidate.maxX + 3, minZ: candidate.minZ - 6, maxZ: candidate.maxZ + 6 };
+      const expanded = { minX: candidate.minX - 3, maxX: candidate.maxX + 3, minZ: candidate.minZ - 9, maxZ: candidate.maxZ + 9 };
       if (!traffic.vehicles.some((v) => overlap(v.rect, expanded))) blocker = candidate;
     }
     expect(blocker).not.toBeNull();
@@ -90,12 +89,35 @@ describe('tránsito', () => {
     let last = traffic.vehicles.map((v) => v.distance);
     run(traffic, 240, [], () => {
       traffic.vehicles.forEach((v, i) => {
-        const length = lengthOf(v);
-        travelled[i] = (travelled[i] ?? 0) + ((((v.distance - (last[i] ?? 0)) % length) + length) % length);
+        const length = traffic.loopLengths[v.lane] ?? 1;
+        travelled[i] = (travelled[i] ?? 0) + mod(v.distance - (last[i] ?? 0), length);
       });
       last = traffic.vehicles.map((v) => v.distance);
     });
-    expect(Math.min(...travelled)).toBeGreaterThan(400);
+    expect(Math.min(...travelled)).toBeGreaterThan(300);
+  });
+
+  it('la avenida y la transversal no se chocan en los cruces', () => {
+    const traffic = new Traffic();
+    let crashes = 0;
+    run(traffic, 240, [], () => {
+      for (const a of traffic.vehicles) {
+        if (a.group !== 'transversal') continue;
+        for (const b of traffic.vehicles) if (b.group === 'avenida' && overlap(a.rect, b.rect)) crashes++;
+      }
+    });
+    expect(crashes).toBe(0);
+  });
+
+  it('los colectivos paran en todas las paradas', () => {
+    const traffic = new Traffic();
+    const boarded = BUS_STOPS.map(() => false);
+    run(traffic, 300, [], () => {
+      traffic.stopBoarding.forEach((boarding, i) => {
+        if (boarding) boarded[i] = true;
+      });
+    });
+    expect(boarded).toEqual(BUS_STOPS.map(() => true));
   });
 
   it('la caja de cada vehículo en recta mide lo que el modelo', () => {
