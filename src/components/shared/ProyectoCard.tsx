@@ -21,8 +21,10 @@ export default function ProyectoCard({ proyecto }: Props) {
         <h3 className="font-display text-4xl uppercase">{proyecto.titulo}</h3>
       </header>
       <p className="text-peach">{proyecto.resumen}</p>
-      {/* HTML generado en build desde el markdown del repo: contenido propio, no de usuarios. */}
-      <div dangerouslySetInnerHTML={{ __html: proyecto.html }} />
+      {proyecto.html && (
+        // HTML generado en build desde el markdown del repo: contenido propio, no de usuarios.
+        <div className="contenido-md" dangerouslySetInnerHTML={{ __html: proyecto.html }} />
+      )}
       <ul className="flex flex-wrap gap-2 font-mono text-xs">
         {proyecto.stack.map((tech) => (
           <li key={tech} className="border border-line px-2 py-1">

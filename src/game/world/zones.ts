@@ -1,5 +1,4 @@
 import type { Ubicacion } from '@/lib/ubicaciones';
-import { footprintRect, type CollisionGrid, type Footprint } from './collision';
 
 /** Punto del mapa donde se entra a una sección del portfolio. */
 export interface Zone {
@@ -11,6 +10,12 @@ export interface Zone {
 export const ZONE_ENTER_RADIUS = 1.5;
 /** Mayor que el de entrada: parado sobre el borde, el prompt no titila. */
 export const ZONE_EXIT_RADIUS = 1.8;
+/**
+ * Distancia mínima entre dos zonas. Con menos, se puede estar dentro del anillo de
+ * una sin haber salido todavía del radio de salida de la otra, y el prompt muestra
+ * el lugar equivocado.
+ */
+export const MIN_ZONE_SEPARATION = ZONE_ENTER_RADIUS + ZONE_EXIT_RADIUS;
 
 export class ZoneTracker {
   private currentZone: Zone | null = null;
@@ -42,21 +47,4 @@ export class ZoneTracker {
     this.currentZone = best;
     return best;
   }
-}
-
-/** Una zona sirve si alguna posición legal de los pies queda dentro de su radio de entrada. */
-export function isZoneReachable(
-  zone: Zone,
-  grid: CollisionGrid,
-  footprint: Footprint,
-  radius = ZONE_ENTER_RADIUS,
-  step = 0.1,
-) {
-  for (let dx = -radius; dx <= radius; dx += step) {
-    for (let dz = -radius; dz <= radius; dz += step) {
-      if (Math.hypot(dx, dz) > radius) continue;
-      if (!grid.overlaps(footprintRect(zone.x + dx, zone.z + dz, footprint))) return true;
-    }
-  }
-  return false;
 }

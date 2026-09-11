@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CollisionGrid, footprintRect, moveAndSlide } from './collision';
+import { CollisionGrid, footprintRect, moveAndSlide, reachableCells } from './collision';
 
 const FEET = { halfX: 0.4, halfZ: 0.25 };
 
@@ -30,6 +30,30 @@ describe('CollisionGrid', () => {
     g.setBlockedCell(5, 5);
     expect(g.overlaps({ minX: 4, minZ: 5, maxX: 5, maxZ: 6 })).toBe(false);
     expect(g.overlaps({ minX: 4, minZ: 5, maxX: 5.001, maxZ: 6 })).toBe(true);
+  });
+});
+
+describe('reachableCells', () => {
+  it('no entra a un recinto cerrado aunque adentro haya celdas libres', () => {
+    const g = grid();
+    // Paredes alrededor de la celda (7, 7)
+    for (const [c, r] of [
+      [6, 6], [7, 6], [8, 6],
+      [6, 7], [8, 7],
+      [6, 8], [7, 8], [8, 8],
+    ] as const) {
+      g.setBlockedCell(c, r);
+    }
+    const reachable = reachableCells(g, FEET, 1.5, 1.5);
+    expect(reachable.has('7,7')).toBe(false);
+    expect(reachable.has('9,9')).toBe(true);
+  });
+
+  it('pasa por un pasillo de una celda de ancho', () => {
+    const g = grid();
+    g.blockRect({ minX: 0, minZ: 5, maxX: 4, maxZ: 6 });
+    g.blockRect({ minX: 5, minZ: 5, maxX: 10, maxZ: 6 });
+    expect(reachableCells(g, FEET, 1.5, 1.5).has('2,8')).toBe(true);
   });
 });
 

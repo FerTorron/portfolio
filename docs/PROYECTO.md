@@ -166,6 +166,23 @@ el elegido por el usuario. Un solo spritesheet, infinitas variantes. Sprites de
 - En mobile el juego es opcional con controles táctiles; la experiencia por
   defecto ahí va a ser la versión lectura.
 
+## Dirección de Fer para la ciudad (2026-09-11)
+
+Pedidos explícitos al cerrar el Hito 2, que mandan sobre el brief original:
+
+- **Forma de trabajo:** hacer los Hitos 3, 4 y 5 de punta a punta sin frenar a pedir
+  aprobación, y volver con el proyecto terminado. No pushear ni deployar.
+- **La 9 de Julio literal:** calles bien anchas, locales de cada lado, el Obelisco
+  grande en el medio y adelante.
+- **La calle viva:** autos y colectivos circulando, NPCs caminando.
+- **Torre Reclee:** con el logo de Reclee en pixel art.
+- **El Lavadero (Mi Lavadero, SaaS):** un lavadero de autos literal, portón abierto
+  con un auto adentro y un NPC lavándolo.
+- **pip:** no un kiosco sino una tienda que vende solo paltas (el logo y los
+  personajes de pip son paltas).
+- **TocApp:** es para negocios; su local es un comercio con marquesina.
+- **Tamaños:** revisar proporciones (el personaje se ve grande y la palmera chica).
+
 ## Decisiones técnicas y hallazgos
 
 Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el render.
@@ -311,8 +328,22 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
   una zona (medido: 0 renders caminando, 1 al entrar, 1 al salir).
 - **Zonas** (`world/zones.ts`): `ZoneTracker` con radio de entrada 1,5 y de salida
   1,8 (histéresis; medido: 1 cambio en 20 idas y vueltas sobre el borde). Los
-  puntos de zona van sobre celdas libres, a 1,5 u de la fachada; tests de
-  alcanzabilidad contra la grilla de colisión.
+  puntos de zona van sobre celdas libres, a 1,5 u de la fachada.
+- **Separación entre zonas:** más de 3,3 u (entrada + salida,
+  `MIN_ZONE_SEPARATION`). Con menos, se puede estar parado en el anillo de una zona
+  sin haber salido del radio de otra, y el prompt muestra el lugar equivocado.
+- **Alcanzabilidad real:** `reachableCells` (`world/collision.ts`) recorre la
+  grilla desde el spawn; los tests exigen que cada zona se alcance caminando, no
+  solo que tenga una posición legal cerca.
+- **Links del contenido:** `z.url()` acepta cualquier protocolo (incluso
+  `javascript:`). Proyectos solo aceptan `http(s)`; lugares también `mailto:`.
+  Solo los `http(s)` abren en pestaña nueva.
+- **Cierre por fondo:** un click que empieza o termina dentro de la tarjeta
+  (seleccionar texto y soltar afuera) también llega con el `<dialog>` como target.
+  Se cierra solo si el `pointerdown` y el `click` caen fuera del rectángulo.
+- **Foco al cerrar:** el botón del prompt se oculta (`invisible`) pero no se
+  desmonta mientras el overlay está abierto, así el `<dialog>` le devuelve el foco
+  si se abrió con un click.
 - **Marcadores** (`world/markers.ts`): anillo de 48 px en el piso y flecha de 16 px
   flotante, sin iluminación, en dos `InstancedMesh` (+4 draw calls). El vaivén sube
   de a píxeles internos enteros y la posición pasa por `snapToPixelGrid`.

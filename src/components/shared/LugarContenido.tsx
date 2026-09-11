@@ -20,9 +20,10 @@ export default function LugarContenido({ ubicacion, contenido, titleId }: Props)
   return (
     <section className="flex flex-col gap-6">
       <header className="flex flex-col gap-2">
-        <p className="font-mono text-xs uppercase tracking-widest text-coral">{lugar.seccion}</p>
-        <h2 id={titleId} tabIndex={-1} className="font-display text-5xl uppercase leading-none outline-none">
-          {lugar.nombre}
+        {/* La sección va dentro del título: al enfocarlo, un lector de pantalla la anuncia. */}
+        <h2 id={titleId} tabIndex={-1} className="flex flex-col gap-2 outline-none">
+          <span className="font-mono text-xs uppercase tracking-widest text-coral">{lugar.seccion}</span>
+          <span className="font-display text-5xl uppercase leading-none">{lugar.nombre}</span>
         </h2>
         <p className="text-lg">{lugar.bajada}</p>
       </header>
@@ -54,8 +55,8 @@ export default function LugarContenido({ ubicacion, contenido, titleId }: Props)
             <li key={link.url}>
               <a
                 href={link.url}
-                target="_blank"
-                rel="noreferrer"
+                // Pestaña nueva solo para la web: un mailto: abriría una pestaña en blanco.
+                {...(/^https?:/.test(link.url) ? { target: '_blank', rel: 'noreferrer' } : {})}
                 className="underline decoration-pink decoration-2 underline-offset-4"
               >
                 {link.etiqueta}

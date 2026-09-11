@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef } from 'react';
+import { useEffect, useId, useRef, type MouseEvent } from 'react';
 import { useStore } from 'zustand';
 import LugarContenido from '@/components/shared/LugarContenido';
 import type { ContenidoData } from '@/lib/contenido';
@@ -44,13 +44,27 @@ export default function ZoneOverlay({ store, contenido }: Props) {
 
   const cerrar = () => store.getState().cerrarZona();
 
+  // Un click que empieza o termina adentro (por ejemplo, al seleccionar texto) también
+  // llega con el <dialog> como target: solo cierra si empezó y terminó fuera de la tarjeta.
+  const pressedOnBackdrop = useRef(false);
+  const isOnBackdrop = (event: MouseEvent<HTMLDialogElement>) => {
+    if (event.target !== event.currentTarget) return false;
+    const rect = event.currentTarget.getBoundingClientRect();
+    return (
+      event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom
+    );
+  };
+
   return (
     <dialog
       ref={dialogRef}
       aria-labelledby={titleId}
-      // Un click en el fondo llega con el propio <dialog> como target; adentro, con sus hijos.
+      onPointerDown={(event) => {
+        pressedOnBackdrop.current = isOnBackdrop(event);
+      }}
       onClick={(event) => {
-        if (event.target === event.currentTarget) cerrar();
+        if (pressedOnBackdrop.current && isOnBackdrop(event)) cerrar();
+        pressedOnBackdrop.current = false;
       }}
       className="pointer-events-auto m-auto max-h-[calc(100dvh-2rem)] w-[min(56rem,calc(100vw-2rem))] overflow-hidden border-4 border-night bg-cream p-0 text-night shadow-[8px_8px_0_var(--night)] backdrop:bg-night/70"
     >

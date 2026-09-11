@@ -1,9 +1,9 @@
 import { describe, expect, it } from 'vitest';
 import { PLAYER_FOOTPRINT } from '@/game/entities/player';
 import { UBICACIONES } from '@/lib/ubicaciones';
-import { footprintRect } from './collision';
+import { footprintRect, reachableCells } from './collision';
 import { PLAYER_SPAWN, ZONES, createCollision } from './test-layout';
-import { ZONE_ENTER_RADIUS, ZONE_EXIT_RADIUS, ZoneTracker, isZoneReachable, type Zone } from './zones';
+import { MIN_ZONE_SEPARATION, ZONE_EXIT_RADIUS, ZoneTracker, type Zone } from './zones';
 
 const ZONAS_DE_PRUEBA: readonly Zone[] = [
   { ubicacion: 'obelisco', x: 0, z: 0 },
@@ -51,6 +51,7 @@ describe('ZoneTracker', () => {
 
 describe('zonas de la escena de prueba', () => {
   const grid = createCollision();
+  const reachable = reachableCells(grid, PLAYER_FOOTPRINT, PLAYER_SPAWN.x, PLAYER_SPAWN.z);
 
   it('hay exactamente una zona por ubicación', () => {
     for (const ubicacion of UBICACIONES) {
@@ -58,16 +59,20 @@ describe('zonas de la escena de prueba', () => {
     }
   });
 
-  it.each(ZONES.map((z) => [z.ubicacion, z] as const))('%s está sobre celdas libres y es alcanzable', (_, zone) => {
-    expect(grid.overlaps(footprintRect(zone.x, zone.z, { halfX: 0.05, halfZ: 0.05 }))).toBe(false);
-    expect(isZoneReachable(zone, grid, PLAYER_FOOTPRINT)).toBe(true);
-  });
+  it.each(ZONES.map((z) => [z.ubicacion, z] as const))(
+    '%s está sobre celdas libres y se llega caminando desde el spawn',
+    (_, zone) => {
+      expect(grid.overlaps(footprintRect(zone.x, zone.z, { halfX: 0.05, halfZ: 0.05 }))).toBe(false);
+      const cell = grid.cellAt(zone.x, zone.z);
+      expect(reachable.has(`${cell.col},${cell.row}`)).toBe(true);
+    },
+  );
 
-  it('los radios de entrada de dos zonas no se superponen', () => {
+  it('dos zonas están lo bastante lejos para que la histéresis no las confunda', () => {
     for (const a of ZONES) {
       for (const b of ZONES) {
         if (a === b) continue;
-        expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(ZONE_ENTER_RADIUS * 2);
+        expect(Math.hypot(a.x - b.x, a.z - b.z)).toBeGreaterThan(MIN_ZONE_SEPARATION);
       }
     }
   });

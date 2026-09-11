@@ -112,6 +112,47 @@ export class CollisionGrid {
   }
 }
 
+/**
+ * Celdas a las que se llega caminando desde (startX, startZ), recorriendo centros de
+ * celdas vecinas en 4 direcciones. Asume una caja de pies que entra en una celda:
+ * así, pasar entre dos centros libres vecinos solo toca esas dos celdas.
+ * Devuelve claves `col,row`.
+ */
+export function reachableCells(grid: CollisionGrid, footprint: Footprint, startX: number, startZ: number) {
+  if (footprint.halfX * 2 > grid.cellSize || footprint.halfZ * 2 > grid.cellSize) {
+    throw new Error('reachableCells asume una caja de pies que entra en una celda');
+  }
+  const key = (col: number, row: number) => `${col},${row}`;
+  const isFree = (col: number, row: number) =>
+    !grid.overlaps(
+      footprintRect(grid.originX + (col + 0.5) * grid.cellSize, grid.originZ + (row + 0.5) * grid.cellSize, footprint),
+    );
+
+  const visited = new Set<string>();
+  const start = grid.cellAt(startX, startZ);
+  if (!isFree(start.col, start.row)) return visited;
+
+  const queue = [start];
+  visited.add(key(start.col, start.row));
+  for (let i = 0; i < queue.length; i++) {
+    const cell = queue[i];
+    if (!cell) continue;
+    for (const [dc, dr] of [
+      [1, 0],
+      [-1, 0],
+      [0, 1],
+      [0, -1],
+    ] as const) {
+      const col = cell.col + dc;
+      const row = cell.row + dr;
+      if (visited.has(key(col, row)) || !isFree(col, row)) continue;
+      visited.add(key(col, row));
+      queue.push({ col, row });
+    }
+  }
+  return visited;
+}
+
 export function footprintRect(x: number, z: number, footprint: Footprint): Rect {
   return {
     minX: x - footprint.halfX,
