@@ -4,10 +4,11 @@ import { readPalette } from '@/game/core/palette';
 import type { GameStore } from '@/game/state/store';
 import { hexToRgb, renderMinimap, type MinimapData, type MinimapStyle } from '@/game/world/minimap';
 
-/** Posición del jugador que el motor actualiza cada frame sin pasar por React. */
+/** Posición del jugador y giro de la cámara, que el motor actualiza cada frame sin pasar por React. */
 export interface PlayerTracker {
   x: number;
   z: number;
+  yaw: number;
 }
 
 interface Props {
@@ -45,17 +46,19 @@ export default function Minimap({ data, tracker, store }: Props) {
     let lastX = Number.NaN;
     let lastZ = Number.NaN;
     let lastBlink = -1;
+    let lastYaw = Number.NaN;
     const draw = () => {
       frame = requestAnimationFrame(draw);
       const blink = Math.floor(performance.now() / 450) % 2;
       const still = Math.abs(tracker.x - lastX) < REDRAW_STEP && Math.abs(tracker.z - lastZ) < REDRAW_STEP;
-      if (still && blink === lastBlink) return;
+      if (still && blink === lastBlink && tracker.yaw === lastYaw) return;
       if (!still) {
         lastX = tracker.x;
         lastZ = tracker.z;
       }
       lastBlink = blink;
-      renderMinimap(image.data, SIZE, data, lastX, lastZ, style, visited, blink === 1);
+      lastYaw = tracker.yaw;
+      renderMinimap(image.data, SIZE, data, lastX, lastZ, style, visited, blink === 1, lastYaw);
       ctx.putImageData(image, 0, 0);
     };
     draw();

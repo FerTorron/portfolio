@@ -29,10 +29,11 @@ export interface MinimapStyle {
   pinVisited: Rgb;
 }
 
-const YAW = (CAMERA_YAW * Math.PI) / 180;
-/** Derecha y abajo de la pantalla, proyectadas sobre el piso. */
-const RIGHT = { x: Math.cos(YAW), z: -Math.sin(YAW) };
-const DOWN = { x: Math.sin(YAW), z: Math.cos(YAW) };
+/** Derecha y abajo de la pantalla, proyectadas sobre el piso, para un giro de cámara. */
+function screenAxes(yawDeg: number) {
+  const yaw = (yawDeg * Math.PI) / 180;
+  return { rx: Math.cos(yaw), rz: -Math.sin(yaw), dx: Math.sin(yaw), dz: Math.cos(yaw) };
+}
 const RIM = 2;
 
 const PIN = ['.ooo.', 'o###o', 'o###o', 'o###o', '.ooo.'];
@@ -46,15 +47,15 @@ export function hexToRgb(hex: string): Rgb {
   return [(value >> 16) & 255, (value >> 8) & 255, value & 255];
 }
 
-export const worldToMinimap = (dx: number, dz: number) => ({
-  u: dx * RIGHT.x + dz * RIGHT.z,
-  v: dx * DOWN.x + dz * DOWN.z,
-});
+export function worldToMinimap(dx: number, dz: number, yawDeg = CAMERA_YAW) {
+  const a = screenAxes(yawDeg);
+  return { u: dx * a.rx + dz * a.rz, v: dx * a.dx + dz * a.dz };
+}
 
-export const minimapToWorld = (u: number, v: number) => ({
-  dx: u * RIGHT.x + v * DOWN.x,
-  dz: u * RIGHT.z + v * DOWN.z,
-});
+export function minimapToWorld(u: number, v: number, yawDeg = CAMERA_YAW) {
+  const a = screenAxes(yawDeg);
+  return { dx: u * a.rx + v * a.dx, dz: u * a.rz + v * a.dz };
+}
 
 function put(pixels: Uint8ClampedArray, i: number, rgb: Rgb) {
   pixels[i] = rgb[0];
@@ -89,9 +90,11 @@ export function renderMinimap(
   style: MinimapStyle,
   visited: ReadonlySet<string>,
   alt: boolean,
+  yawDeg = CAMERA_YAW,
 ) {
   const center = size / 2;
   const inner = center - RIM;
+  const axes = screenAxes(yawDeg);
   for (let v = 0; v < size; v++) {
     for (let u = 0; u < size; u++) {
       const i = (v * size + u) * 4;
@@ -106,9 +109,8 @@ export function renderMinimap(
         put(pixels, i, style.rim);
         continue;
       }
-      const { dx, dz } = minimapToWorld(du, dv);
-      const col = Math.floor(focusX + dx) - data.originX;
-      const row = Math.floor(focusZ + dz) - data.originZ;
+      const col = Math.floor(focusX + du * axes.rx + dv * axes.dx) - data.originX;
+      const row = Math.floor(focusZ + du * axes.rz + dv * axes.dz) - data.originZ;
       if (col < 0 || row < 0 || col >= data.width || row >= data.depth) {
         put(pixels, i, style.outside);
         continue;
@@ -121,7 +123,7 @@ export function renderMinimap(
   // Los lugares fuera de alcance quedan pegados al borde, señalando hacia dónde están.
   const limit = inner - 3;
   for (const pin of data.pins) {
-    let { u, v } = worldToMinimap(pin.x - focusX, pin.z - focusZ);
+    let { u, v } = worldToMinimap(pin.x - focusX, pin.z - focusZ, yawDeg);
     const distance = Math.hypot(u, v);
     if (distance > limit) {
       u *= limit / distance;

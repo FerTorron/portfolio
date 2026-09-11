@@ -151,8 +151,11 @@ export function laneDashRows(): number[] {
 
 export type UpperStyle = 'balcon' | 'deco' | 'liso';
 export type GroundStyle = 'local' | 'puerta' | 'garage' | 'liso' | 'abierto';
-/** Cara con la fachada principal. Desde la cámara solo se ven las caras +x y +z. */
-export type Facing = '+x' | '+z';
+/**
+ * Cara con la fachada principal. Con la vista inicial solo se ven las caras +x y +z;
+ * girando la cámara, todas.
+ */
+export type Facing = '+x' | '+z' | '-x' | '-z';
 export type Landmark = 'torre-reclee' | 'lavadero' | 'palteria' | 'tocapp' | 'estudio' | 'taller';
 
 export interface CityBuilding {
@@ -210,7 +213,15 @@ const FILLER_WALLS: readonly PaletteToken[] = ['peach', 'sand', 'coral', 'sky', 
  * `lowAfterStreets`: el primer edificio de cada manzana después de un cruce es de una
  * planta, para no tapar las fachadas que miran a esa calle desde el otro lado.
  */
-function fillerRow(prefix: string, x0: number, x1: number, minFloors: number, maxFloors: number, seed: number, lowAfterStreets = false) {
+function fillerRow(
+  prefix: string,
+  x0: number,
+  x1: number,
+  minFloors: number,
+  maxFloors: number,
+  seed: number,
+  { lowAfterStreets = false, front = '+x' }: { lowAfterStreets?: boolean; front?: Facing } = {},
+) {
   const random = seeded(seed);
   const buildings: CityBuilding[] = [];
   BLOCK_SEGMENTS.forEach(([zs, ze], segment) => {
@@ -228,7 +239,7 @@ function fillerRow(prefix: string, x0: number, x1: number, minFloors: number, ma
         wall: FILLER_WALLS[Math.floor(random() * FILLER_WALLS.length)] ?? 'peach',
         upper: random() < 0.5 ? 'balcon' : 'deco',
         ground: random() < 0.6 ? 'local' : 'puerta',
-        front: '+x',
+        front,
         filler: true,
       });
       z += size;
@@ -253,11 +264,12 @@ export function buildBuildings(): CityBuilding[] {
     [222, 250, 3, 'peach', 'balcon', 'local'],
   ]);
   /*
-   * La cámara ve las caras +x y +z: los locales del lado este abren a los cruces. La
-   * manzana siguiente a cada cruce arranca con una planta baja, si no la tapa.
-   * El estudio tiene 3 pisos para no tapar la cabina de la costanera.
+   * Los locales comunes del lado este miran a la avenida (se ven girando la cámara).
+   * Los lugares abren a los cruces, visibles con la vista inicial; la manzana siguiente
+   * a cada cruce arranca con una planta baja, si no los tapa. El estudio tiene 3 pisos
+   * para no tapar la cabina de la costanera.
    */
-  const east = row('este', 96, 110, '+x', [
+  const east = row('este', 96, 110, '-x', [
     [22, 40, 3, 'sky', 'balcon', 'local'],
     [40, 58, 3, 'violet', 'deco', 'local', { landmark: 'estudio', front: '+z' }],
     [66, 84, 1, 'amber', 'liso', 'local'],
@@ -272,7 +284,7 @@ export function buildBuildings(): CityBuilding[] {
     [222, 234, 1, 'cream', 'liso', 'local'],
     [234, 250, 3, 'peach', 'balcon', 'local'],
   ]);
-  return [...fillerRow('relleno-oeste', 4, 24, 3, 6, 7), ...west, ...east, ...fillerRow('relleno-este', 116, 140, 2, 3, 11, true)];
+  return [...fillerRow('relleno-oeste', 4, 24, 3, 6, 7), ...west, ...east, ...fillerRow('relleno-este', 116, 140, 2, 3, 11, { lowAfterStreets: true, front: '-x' })];
 }
 
 // ── Props ───────────────────────────────────────────────────────────────────

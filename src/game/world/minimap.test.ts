@@ -33,6 +33,23 @@ describe('minimapa', () => {
     expect(right.v).toBeCloseTo(0);
   });
 
+  it('gira con la cámara', () => {
+    // Con la cámara del otro lado (225°), caminar hacia +x/+z es subir en pantalla.
+    const up = worldToMinimap(1, 1, 225);
+    expect(up.u).toBeCloseTo(0);
+    expect(up.v).toBeLessThan(0);
+
+    const size = 48;
+    const data = flatMap(64, 64, [10, 20, 30]);
+    for (let z = 43; z <= 45; z++) for (let x = 43; x <= 45; x++) data.colors.set([200, 0, 0], (z * 64 + x) * 3);
+    const pixels = new Uint8Array(size * size * 4);
+    const clamped = new Uint8ClampedArray(pixels.buffer);
+    renderMinimap(clamped, size, data, 32.5, 32.5, STYLE, new Set(), false, 225);
+    const target = worldToMinimap(44.5 - 32.5, 44.5 - 32.5, 225);
+    expect(target.v).toBeLessThan(0);
+    expect(pixelAt(clamped, size, Math.floor(size / 2 + target.u), Math.floor(size / 2 + target.v))).toEqual([200, 0, 0, 255]);
+  });
+
   it('las dos transformaciones son inversas', () => {
     const { u, v } = worldToMinimap(3.5, -7.25);
     const back = minimapToWorld(u, v);

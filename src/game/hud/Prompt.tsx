@@ -16,8 +16,8 @@ export default function Prompt({ store, contenido }: Props) {
   const lugar = cercana ? contenido.lugares.find((l) => l.ubicacion === cercana) : undefined;
 
   return (
-    // Con controles táctiles sube: abajo quedan el joystick y el botón E.
-    <div aria-live="polite" className="absolute inset-x-0 bottom-8 flex justify-center px-4 pointer-coarse:bottom-36">
+    // Con controles táctiles sube: abajo quedan el joystick y los botones Girar y E.
+    <div aria-live="polite" className="absolute inset-x-0 bottom-8 flex justify-center px-4 pointer-coarse:bottom-52">
       {lugar && (
         <button
           type="button"

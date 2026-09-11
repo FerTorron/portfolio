@@ -6,6 +6,7 @@ interface Props {
   /** Dirección que lee el motor cada frame; se escribe sin pasar por React. */
   axis: Axis;
   onInteract: () => void;
+  onRotate: () => void;
 }
 
 function useCoarsePointer() {
@@ -20,7 +21,7 @@ function useCoarsePointer() {
 }
 
 /** Joystick abajo a la izquierda y botón E abajo a la derecha, solo con pantalla táctil. */
-export default function TouchControls({ axis, onInteract }: Props) {
+export default function TouchControls({ axis, onInteract, onRotate }: Props) {
   const coarse = useCoarsePointer();
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const pointer = useRef<number | null>(null);
@@ -74,6 +75,14 @@ export default function TouchControls({ axis, onInteract }: Props) {
           style={{ transform: `translate(${knob.x}px, ${knob.y}px)` }}
         />
       </div>
+      <button
+        type="button"
+        onClick={onRotate}
+        aria-label="Girar la cámara"
+        className="pointer-events-auto absolute bottom-32 right-8 grid size-14 touch-none select-none place-items-center rounded-full border-4 border-night bg-cream font-mono text-xs font-bold text-night shadow-[3px_3px_0_var(--night)]"
+      >
+        Girar
+      </button>
       <button
         type="button"
         onClick={onInteract}

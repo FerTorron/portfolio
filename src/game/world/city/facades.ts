@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { Palette, PaletteToken } from '@/game/core/palette';
 import { canvasTexture, paintCanvas, type Painter } from '@/game/core/texture';
-import { FLOOR_HEIGHT, type CityBuilding, type GroundStyle, type UpperStyle } from './layout';
+import { FLOOR_HEIGHT, type CityBuilding, type Facing, type GroundStyle, type UpperStyle } from './layout';
 
 /*
  * Fachadas híbridas porteño-miamenses: arriba balcones de hierro, ventanas art decó
@@ -374,19 +374,19 @@ export function createBuildingsMesh(buildings: readonly CityBuilding[], atlas: T
     const height = b.floors * FLOOR_HEIGHT;
     const dx = b.x1 - b.x0;
     const dz = b.z1 - b.z0;
-    const roleX: FaceRole = b.front === '+x' ? 'front' : 'visible';
-    const roleZ: FaceRole = b.front === '+z' ? 'front' : 'visible';
+    // La cámara gira de a 90°: cualquier cara puede quedar a la vista.
+    const role = (face: Facing): FaceRole => (b.front === face ? 'front' : 'visible');
 
     // +x: la derecha vista desde afuera va hacia -z
     if (b.ground === 'abierto' && b.front === '+x') {
-      addWall(builder, { ...b, floors: b.floors }, new THREE.Vector3(b.x1, 0, b.z1), new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0), dz, roleX);
+      addWall(builder, { ...b, floors: b.floors }, new THREE.Vector3(b.x1, 0, b.z1), new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0), dz, role('+x'));
       addOpenGroundInterior(builder, b);
     } else {
-      addWall(builder, b, new THREE.Vector3(b.x1, 0, b.z1), new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0), dz, roleX);
+      addWall(builder, b, new THREE.Vector3(b.x1, 0, b.z1), new THREE.Vector3(0, 0, -1), new THREE.Vector3(1, 0, 0), dz, role('+x'));
     }
-    addWall(builder, b, new THREE.Vector3(b.x0, 0, b.z1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), dx, roleZ);
-    addWall(builder, b, new THREE.Vector3(b.x0, 0, b.z0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0), dz, 'back');
-    addWall(builder, b, new THREE.Vector3(b.x1, 0, b.z0), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, -1), dx, 'back');
+    addWall(builder, b, new THREE.Vector3(b.x0, 0, b.z1), new THREE.Vector3(1, 0, 0), new THREE.Vector3(0, 0, 1), dx, role('+z'));
+    addWall(builder, b, new THREE.Vector3(b.x0, 0, b.z0), new THREE.Vector3(0, 0, 1), new THREE.Vector3(-1, 0, 0), dz, role('-x'));
+    addWall(builder, b, new THREE.Vector3(b.x1, 0, b.z0), new THREE.Vector3(-1, 0, 0), new THREE.Vector3(0, 0, -1), dx, role('-z'));
     addRoof(builder, b.x0, b.z0, b.x1, b.z1, height);
   }
   const mesh = new THREE.Mesh(builder.build(), new THREE.MeshLambertMaterial({ map: atlas }));

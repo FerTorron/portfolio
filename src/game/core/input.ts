@@ -12,8 +12,8 @@ const RIGHT = ['KeyD', 'ArrowRight'];
 const MOVEMENT = new Set([...UP, ...DOWN, ...LEFT, ...RIGHT]);
 const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 const INTERACT = 'KeyE';
-export type Shortcut = 'KeyC' | 'KeyM';
-const SHORTCUTS: readonly Shortcut[] = ['KeyC', 'KeyM'];
+export type Shortcut = 'KeyC' | 'KeyM' | 'KeyQ' | 'KeyR';
+const SHORTCUTS: readonly Shortcut[] = ['KeyC', 'KeyM', 'KeyQ', 'KeyR'];
 const asShortcut = (code: string) => SHORTCUTS.find((shortcut) => shortcut === code);
 const TEXT_INPUT_TYPES = new Set(['text', 'number', 'search', 'email', 'password', 'url', 'tel']);
 
@@ -33,7 +33,7 @@ const belongsToFocusedElement = (event: KeyboardEvent) => {
 export class KeyboardInput {
   /** Se llama al apretar E (sin repetición automática). */
   onInteract: (() => void) | null = null;
-  /** Atajos sin repetición automática: C (personaje) y M (sonido). */
+  /** Atajos sin repetición automática: C (personaje), M (sonido), Q y R (girar la cámara). */
   onShortcut: ((shortcut: Shortcut) => void) | null = null;
 
   private readonly pressed = new Set<string>();

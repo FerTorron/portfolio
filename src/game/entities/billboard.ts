@@ -28,7 +28,10 @@ export class Billboard {
   private readonly texture: THREE.CanvasTexture;
   private readonly frames: number;
   private readonly shadowYawDelta = { value: 0 };
-  private readonly cameraYaw: number;
+  /** Posición sin redondear: la grilla cambia con cada giro de la cámara. */
+  private readonly base: THREE.Vector3;
+  private cameraYaw = 0;
+  private sunYaw = 0;
 
   constructor(options: BillboardOptions) {
     this.frames = options.frames ?? 1;
@@ -48,16 +51,14 @@ export class Billboard {
 
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.name = options.name ?? 'cartel';
-    this.cameraYaw = options.iso.yawDeg * DEG;
-    this.mesh.rotation.y = this.cameraYaw;
-    this.mesh.position.set(options.x, options.y, options.z);
-    options.iso.snapToPixelGrid(this.mesh.position);
+    this.base = new THREE.Vector3(options.x, options.y, options.z);
     this.mesh.receiveShadow = options.lit;
     if (options.castShadow) {
       material.shadowSide = THREE.DoubleSide;
       this.mesh.castShadow = true;
       this.mesh.customDepthMaterial = createSunFacingDepthMaterial(this.shadowYawDelta);
     }
+    this.setView(options.iso);
     this.setFrame(0);
   }
 
@@ -65,12 +66,28 @@ export class Billboard {
     this.texture.offset.x = (frame % this.frames) / this.frames;
   }
 
-  setSunAzimuth(azimuthDeg: number) {
-    this.shadowYawDelta.value = sunFacingYaw(azimuthDeg) - this.cameraYaw;
+  /** Mira a la cámara y se redondea a la grilla de su orientación actual. */
+  setView(iso: IsoCamera) {
+    this.cameraYaw = iso.yawDeg * DEG;
+    this.mesh.rotation.y = this.cameraYaw;
+    iso.snapToPixelGrid(this.base, this.mesh.position);
+    this.updateShadowYaw();
   }
 
-  /** Mitad del ancho proyectado sobre un eje del mundo: cuánto hay que separarlo de una pared. */
+  setSunAzimuth(azimuthDeg: number) {
+    this.sunYaw = sunFacingYaw(azimuthDeg);
+    this.updateShadowYaw();
+  }
+
+  /**
+   * Mitad del ancho proyectado sobre un eje del mundo: cuánto hay que separarlo de una
+   * pared. Vale para los cuatro giros de la cámara: el plano siempre queda a 45° de la pared.
+   */
   static wallClearance(canvas: HTMLCanvasElement, frames = 1) {
     return (canvas.width / frames / PPU / 2) * Math.SQRT1_2 + 0.15;
+  }
+
+  private updateShadowYaw() {
+    this.shadowYawDelta.value = this.sunYaw - this.cameraYaw;
   }
 }

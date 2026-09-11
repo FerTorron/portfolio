@@ -82,6 +82,8 @@ export interface GameScene {
   readonly minimap?: MinimapData;
   update(deltaSeconds: number, axis: Axis): void;
   resetPlayer(): void;
+  /** Gira la vista 90°: 1 hacia la derecha (R), -1 hacia la izquierda (Q). */
+  rotateView(direction: 1 | -1): void;
   applyRender(): void;
   applyCamera(): void;
   applyPlayer(): void;
@@ -97,6 +99,8 @@ export interface GameScene {
 }
 
 const DEG = Math.PI / 180;
+/** Duración del giro de 90°. Mientras gira los bordes vibran; quieta, la vista vuelve a ser pixel perfect. */
+const TURN_SECONDS = 0.35;
 /**
  * Cuánto se adelanta el sprite hacia la cámara para no meterse en las paredes.
  * Medido: sin sesgo se mete en el muro; desde 0.1 no. Con 0.5 o más queda
@@ -152,6 +156,10 @@ export abstract class BaseScene<W extends SceneWorld = SceneWorld> implements Ga
   private readonly fog: THREE.Fog;
   private phase = 0;
   private orbitYaw = CAMERA_YAW;
+  /** Giro de destino: siempre 45° más un múltiplo de 90°, así los carteles y sprites quedan 1:1. */
+  private viewYaw = CAMERA_YAW;
+  private turnFrom = CAMERA_YAW;
+  private turnElapsed = TURN_SECONDS;
   private readonly axisRight = new THREE.Vector3();
   private readonly axisUp = new THREE.Vector3();
 
@@ -212,9 +220,19 @@ export abstract class BaseScene<W extends SceneWorld = SceneWorld> implements Ga
 
     // Los ángulos se actualizan antes que el jugador: su sprite se redondea con la base de la cámara.
     if (mode === 'orbita') {
-      // Rotar la cámara hace vibrar los bordes aunque haya snap: el juego nunca rota.
+      // Órbita continua del panel de debug: con el ángulo cambiando los bordes vibran aunque haya snap.
       this.orbitYaw = (this.orbitYaw + deltaSeconds * speed * 8) % 360;
       iso.setAngles(CAMERA_PITCH, this.orbitYaw);
+    } else if (this.turnElapsed < TURN_SECONDS) {
+      this.turnElapsed = Math.min(TURN_SECONDS, this.turnElapsed + deltaSeconds);
+      const t = this.turnElapsed / TURN_SECONDS;
+      const eased = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
+      if (t >= 1) {
+        this.viewYaw = ((this.viewYaw % 360) + 360) % 360;
+        iso.setAngles(CAMERA_PITCH, this.viewYaw);
+      } else {
+        iso.setAngles(CAMERA_PITCH, this.turnFrom + (this.viewYaw - this.turnFrom) * eased);
+      }
     }
 
     this.updateWorld(deltaSeconds);
@@ -245,6 +263,14 @@ export abstract class BaseScene<W extends SceneWorld = SceneWorld> implements Ga
     this.player.teleport(this.world.spawn.x, this.world.spawn.z, this.engine.iso);
   }
 
+  rotateView(direction: 1 | -1) {
+    if (this.settings.camera.mode === 'orbita') return;
+    // Tocar de nuevo a mitad de un giro suma otro: arranca desde el ángulo actual.
+    this.turnFrom = this.engine.iso.yawDeg;
+    this.viewYaw += 90 * direction;
+    this.turnElapsed = 0;
+  }
+
   applyRender() {
     const { internalHeight, pixelated, normalEdge, depthEdge } = this.settings.render;
     const engine = this.engine;
@@ -258,8 +284,10 @@ export abstract class BaseScene<W extends SceneWorld = SceneWorld> implements Ga
     const iso = this.engine.iso;
     iso.snap = this.settings.camera.snap;
     if (this.settings.camera.mode !== 'orbita') {
-      this.orbitYaw = CAMERA_YAW;
-      iso.setAngles(CAMERA_PITCH, CAMERA_YAW);
+      this.viewYaw = ((this.viewYaw % 360) + 360) % 360;
+      this.turnElapsed = TURN_SECONDS;
+      this.orbitYaw = this.viewYaw;
+      iso.setAngles(CAMERA_PITCH, this.viewYaw);
       this.player.syncSprite(iso);
     }
   }

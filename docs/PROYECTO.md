@@ -182,6 +182,9 @@ Pedidos explícitos al cerrar el Hito 2, que mandan sobre el brief original:
   personajes de pip son paltas).
 - **TocApp:** es para negocios; su local es un comercio con marquesina.
 - **Tamaños:** revisar proporciones (el personaje se ve grande y la palmera chica).
+- **Girar la cámara** (pedido después del Hito 5): de a 90° con teclas, 4 giros
+  vuelven a la vista inicial. Manda sobre el "nunca rota" del brief. Próximo paso
+  anunciado: mejorar el personaje después de probar el juego.
 
 ## Decisiones técnicas y hallazgos
 
@@ -253,8 +256,9 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
 - **"1 píxel de sprite = 1 píxel interno"** se cumple exacto solo en planos
   enfrentados a la cámara (medido: palmera de 29 px de ancho → 29 px). El alto se
   comprime por cos 35° y el piso por sen 35°; es propio de la técnica.
-- **Rotar la cámara siempre hace vibrar los bordes**, haya snap o no. El juego
-  nunca rota; la órbita del panel es solo para mirar la escena.
+- **Rotar la cámara hace vibrar los bordes mientras gira**, haya snap o no. Por eso
+  el juego solo gira de a 90° con una animación corta y siempre queda quieto en
+  45° + k·90° (ver "Giro de cámara"). La órbita continua del panel es para mirar.
 - **Palmeras:** cada plano del cruce lleva su cara trasera explícita (con U
   espejada) en vez de `DoubleSide`, así las normales pueden apuntar hacia arriba
   en las dos caras y ningún plano queda negro.
@@ -458,6 +462,25 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
   ancho; con el ancho queda a escala 2 y muestra 24.
 - **Build:** el chunk del juego (three incluido) pasa los 500 kB y Vite avisa. Es
   esperable y solo baja en `/vice-aires`.
+
+### Giro de cámara
+
+- **Controles:** R gira 90° a la derecha, Q a la izquierda (E ya es entrar); botones
+  en el HUD y "Girar" en pantallas táctiles. Con un overlay abierto no gira. Tocar de
+  nuevo a mitad de un giro encadena otro.
+- **Animación de 0,35 s** con easing en `BaseScene.update`; al terminar el ángulo
+  queda exacto en 45°, 135°, 225° o 315°. En esos cuatro ángulos los planos que miran
+  a la cámara quedan a 45° de las paredes: `Billboard.wallClearance` sirve igual y
+  sprites y carteles siguen 1:1 (medido: 100% de bloques uniformes en los cuatro).
+- **Lo que depende del giro:** los carteles guardan su posición sin redondear y se
+  vuelven a alinear a la grilla nueva (`Billboard.setView`, `Landmarks.setView`); el
+  jugador, los peatones, las flechas de zona y el recorte ya se calculaban con el
+  ángulo actual; el minimapa recibe el giro y rota con la vista. Los controles de
+  movimiento siguen siendo relativos a la pantalla.
+- **Fachadas en las cuatro caras:** la cara `front` de cada edificio lleva locales y
+  balcones y las demás paredes con ventanas. Los locales comunes del lado este miran a
+  la avenida (`-x`) y el relleno del este a su calle lateral; los lugares del este
+  siguen abriendo a los cruces para verse con la vista inicial.
 
 ### Verificación
 

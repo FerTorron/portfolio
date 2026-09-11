@@ -19,6 +19,8 @@ export interface Landmarks {
   objects: THREE.Object3D[];
   update(timeSeconds: number): void;
   setSunAzimuth(azimuthDeg: number): void;
+  /** Carteles y lavador miran a la cámara después de cada giro. */
+  setView(iso: IsoCamera): void;
 }
 
 const byLandmark = (buildings: readonly CityBuilding[], id: CityBuilding['landmark']) => {
@@ -218,8 +220,8 @@ export function createLandmarks(p: Palette, iso: IsoCamera, buildings: readonly 
     swap: { skin: p.coral, shirt: p.sky, hair: p.night },
     depthBias: 0.25,
   });
-  washer.object.position.set(lavadero.x1 - 1.5, 0, lavaderoZ + 2.8);
-  iso.snapToPixelGrid(washer.object.position);
+  const washerBase = new THREE.Vector3(lavadero.x1 - 1.5, 0, lavaderoZ + 2.8);
+  iso.snapToPixelGrid(washerBase, washer.object.position);
   washer.setCameraYaw(iso.yawDeg);
   washer.object.name = 'lavador';
   objects.push(washer.object);
@@ -269,6 +271,11 @@ export function createLandmarks(p: Palette, iso: IsoCamera, buildings: readonly 
     setSunAzimuth(azimuthDeg) {
       for (const board of billboards) board.setSunAzimuth(azimuthDeg);
       washer.setSunAzimuth(azimuthDeg);
+    },
+    setView(view) {
+      for (const board of billboards) board.setView(view);
+      view.snapToPixelGrid(washerBase, washer.object.position);
+      washer.setCameraYaw(view.yawDeg);
     },
   };
 }

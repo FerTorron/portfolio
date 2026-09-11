@@ -57,6 +57,7 @@ export class City extends BaseScene<CityWorld> {
   private readonly trafficView: TrafficView;
   private readonly crowdView: PedestriansView;
   private readonly playerRect = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
+  private lastViewYaw: number;
   private readonly blockers: readonly Rect[] = [this.playerRect];
   private readonly obstacleList: readonly Rect[];
 
@@ -73,6 +74,7 @@ export class City extends BaseScene<CityWorld> {
     scene.add(createCityPalms(this.palette, props.palms));
 
     this.landmarks = createLandmarks(this.palette, engine.iso, buildings, props);
+    this.lastViewYaw = engine.iso.yawDeg;
     for (const object of this.landmarks.objects) scene.add(object);
 
     this.traffic = new Traffic();
@@ -102,6 +104,10 @@ export class City extends BaseScene<CityWorld> {
     const iso = this.engine.iso;
     this.ground.update(this.time);
     this.landmarks.update(this.time);
+    if (iso.yawDeg !== this.lastViewYaw) {
+      this.landmarks.setView(iso);
+      this.lastViewYaw = iso.yawDeg;
+    }
 
     const { x, z } = this.player.position;
     this.playerRect.minX = x - PLAYER_FOOTPRINT.halfX;

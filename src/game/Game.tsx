@@ -3,6 +3,7 @@ import type { ContenidoData } from '@/lib/contenido';
 import { UBICACIONES } from '@/lib/ubicaciones';
 import { GameAudio } from './audio/audio';
 import type { DebugPanel } from './core/debug';
+import { CAMERA_YAW } from './core/camera';
 import { Engine } from './core/engine';
 import { KeyboardInput, type Axis } from './core/input';
 import { readPalette } from './core/palette';
@@ -34,13 +35,14 @@ const HONK_COOLDOWN = 2.5;
 export default function Game({ data }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [store] = useState(() => createGameStore());
-  const [tracker] = useState<PlayerTracker>(() => ({ x: 0, z: 0 }));
+  const [tracker] = useState<PlayerTracker>(() => ({ x: 0, z: 0, yaw: CAMERA_YAW }));
   const [touchAxis] = useState<Axis>(() => ({ x: 0, y: 0 }));
   const [minimap, setMinimap] = useState<MinimapData | null>(null);
   const [modo, setModo] = useState<'eligiendo' | 'jugando'>(() => (prefiereLectura() ? 'eligiendo' : 'jugando'));
   const [listo, setListo] = useState(false);
   const [failed, setFailed] = useState(false);
   const interactRef = useRef<() => void>(() => {});
+  const rotateRef = useRef<(direction: 1 | -1) => void>(() => {});
 
   useEffect(() => {
     const host = hostRef.current;
@@ -93,6 +95,7 @@ export default function Game({ data }: Props) {
         const { x, z } = scene.player.position;
         tracker.x = x;
         tracker.z = z;
+        tracker.yaw = running.iso.yawDeg;
         // El store solo notifica si la zona cambió: React no se entera de cada frame.
         store.getState().setZonaCercana(scene.zones.update(x, z)?.ubicacion ?? null);
 
@@ -117,9 +120,19 @@ export default function Game({ data }: Props) {
       };
       input.onInteract = interact;
       interactRef.current = interact;
+      // Q y R (o el botón Girar) giran la vista 90°; con un overlay abierto no.
+      const rotate = (direction: 1 | -1) => {
+        const state = store.getState();
+        if (state.zonaAbierta || state.selectorAbierto) return;
+        scene.rotateView(direction);
+        audio?.play('girar');
+      };
+      rotateRef.current = rotate;
       input.onShortcut = (shortcut) => {
         const state = store.getState();
         if (shortcut === 'KeyM') state.alternarSonido();
+        else if (shortcut === 'KeyQ') rotate(-1);
+        else if (shortcut === 'KeyR') rotate(1);
         else if (state.selectorAbierto) state.cerrarSelector();
         else state.abrirSelector();
       };
@@ -160,6 +173,7 @@ export default function Game({ data }: Props) {
         panel?.destroy();
         input.dispose();
         interactRef.current = () => {};
+        rotateRef.current = () => {};
         audio?.dispose();
         scene.dispose?.();
         running.dispose();
@@ -213,6 +227,7 @@ export default function Game({ data }: Props) {
         tracker={tracker}
         touchAxis={touchAxis}
         onInteract={() => interactRef.current()}
+        onRotate={(direction) => rotateRef.current(direction)}
       />
       <LoadingScreen visible={!listo} />
     </div>

@@ -7,7 +7,7 @@ import { arpeggio, blip, cityAmbience, footstep, horn, wavDataUri } from './synt
  * o toque; hasta entonces el ambiente queda esperando.
  */
 
-export type Efecto = 'paso' | 'zona' | 'abrir' | 'cerrar' | 'respeto' | 'respetoTotal' | 'bocina';
+export type Efecto = 'paso' | 'zona' | 'abrir' | 'cerrar' | 'respeto' | 'respetoTotal' | 'bocina' | 'girar';
 
 const C5 = 523.25;
 const D5 = 587.33;
@@ -29,6 +29,7 @@ export class GameAudio {
       respeto: [howl(arpeggio(D5, [0, 4, 7, 12], 0.08), 0.34)],
       respetoTotal: [howl(arpeggio(C5, [0, 4, 7, 12, 16, 19, 24], 0.1), 0.4)],
       bocina: [howl(horn(), 0.22)],
+      girar: [howl(blip(420, 640, 0.09), 0.14)],
     };
     Howler.mute(muted);
     this.ambience.play();
