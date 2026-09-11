@@ -8,17 +8,25 @@ import {
   CITY_SPAWN,
   CITY_ZONES,
   MAP,
+  OBELISK,
   PEDESTRIAN_ROUTES,
+  PLAZA,
   SIGN_TEXTS,
   TILE,
   TRAFFIC,
+  islandHalfWidth,
+  lettersRects,
 } from './layout';
-import { avenueLoop, emptySample, rectLoop } from './paths';
-import { buildCityData, isBlockedTile, tileAt } from './tilemap';
+import { emptySample } from './paths';
+import { routeLoop } from './pedestrians';
+import { buildCityData, isBlockedTile, tileAt, worldTileAt } from './tilemap';
+import { VEHICLE_DIMENSIONS, laneLoop } from './traffic';
 
 const city = buildCityData();
 const reachable = reachableCells(city.collision, PLAYER_FOOTPRINT, CITY_SPAWN.x, CITY_SPAWN.z);
 const ROAD_TILES = new Set<number>([TILE.ASPHALT, TILE.DASH_Z, TILE.CROSSWALK, TILE.BUS_LANE, TILE.STOP_LINE]);
+const ISLAND_TILES = new Set<number>([TILE.LAWN, TILE.FLOWERS, TILE.PLAZA_STONE, TILE.PAVER]);
+const tile = (x: number, z: number) => worldTileAt(city.tiles, city.plaza, x, z);
 
 describe('datos de la ciudad', () => {
   it('el spawn es caminable', () => {
@@ -54,21 +62,25 @@ describe('datos de la ciudad', () => {
           const key = `${x},${z}`;
           expect(occupied.get(key), `${b.id} pisa a ${occupied.get(key)} en ${key}`).toBeUndefined();
           occupied.set(key, b.id);
-          expect(tileAt(city.tiles, x, z), `${b.id} sobre un tile que no es edificio en ${key}`).toBe(TILE.BUILDING);
+          expect(tile(x + 0.5, z + 0.5), `${b.id} sobre un tile que no es edificio en ${key}`).toBe(TILE.BUILDING);
         }
       }
     }
   });
 
-  it('los carriles de tránsito van sobre la calzada', () => {
+  it('los carriles van sobre la calzada y rodean la isla del Obelisco', () => {
     const sample = emptySample();
     for (const lane of TRAFFIC.lanes) {
-      const loop = avenueLoop(lane.westX, lane.eastX, TRAFFIC.zStart, TRAFFIC.zEnd);
+      const loop = laneLoop(lane);
+      const half = VEHICLE_DIMENSIONS[lane.kind].width / 2;
       for (let d = 0; d < loop.length; d += 0.5) {
         loop.sample(d, sample);
         if (sample.z >= MAP.maxZ) continue; // el giro de abajo pasa fuera del mapa
-        const tile = tileAt(city.tiles, sample.x, sample.z);
-        expect(ROAD_TILES.has(tile), `carril ${lane.westX} en (${sample.x.toFixed(1)}, ${sample.z.toFixed(1)}): tile ${tile}`).toBe(true);
+        const where = `carril ${lane.westX} en (${sample.x.toFixed(1)}, ${sample.z.toFixed(1)})`;
+        expect(ROAD_TILES.has(tile(sample.x, sample.z)), where).toBe(true);
+        if (sample.z > PLAZA.cz - PLAZA.halfLength && sample.z < PLAZA.cz + PLAZA.halfLength) {
+          expect(Math.abs(sample.x - PLAZA.centerX) - half, where).toBeGreaterThan(islandHalfWidth(sample.z) + 0.5);
+        }
       }
     }
   });
@@ -76,19 +88,38 @@ describe('datos de la ciudad', () => {
   it('los recorridos de peatones no chocan con nada', () => {
     const sample = emptySample();
     const feet = { halfX: 0.4, halfZ: 0.4 };
-    for (const route of PEDESTRIAN_ROUTES) {
-      const loop = rectLoop(route.x0, route.z0, route.x1, route.z1);
+    PEDESTRIAN_ROUTES.forEach((route, i) => {
+      const loop = routeLoop(route);
       for (let d = 0; d < loop.length; d += 0.5) {
         loop.sample(d, sample);
         const blocked = city.collision.overlaps(footprintRect(sample.x, sample.z, feet));
-        expect(blocked, `ruta ${route.x0},${route.z0} bloqueada en (${sample.x}, ${sample.z})`).toBe(false);
+        expect(blocked, `ruta ${i} bloqueada en (${sample.x.toFixed(2)}, ${sample.z.toFixed(2)})`).toBe(false);
       }
-    }
+    });
+  });
+
+  it('el Obelisco, las letras, el mástil y los bancos quedan dentro de la isla', () => {
+    const letters = lettersRects();
+    const points: [string, number, number][] = [
+      ['obelisco', OBELISK.x, OBELISK.z],
+      ...letters.map((r) => ['letras', (r.minX + r.maxX) / 2, (r.minZ + r.maxZ) / 2] as [string, number, number]),
+      ['mástil', city.props.plaza.flag.x, city.props.plaza.flag.z],
+      ['kiosco', city.props.newsstand.x, city.props.newsstand.z],
+      ...city.props.benches.filter((b) => b.z > 100).map((b) => ['banco', b.x, b.z] as [string, number, number]),
+    ];
+    for (const [name, x, z] of points) expect(ISLAND_TILES.has(tile(x, z)), `${name} en (${x}, ${z})`).toBe(true);
+  });
+
+  it('frente a la plaza las veredas siguen hasta los edificios', () => {
+    const torre = city.buildings.find((b) => b.landmark === 'torre-reclee');
+    expect(torre).toBeDefined();
+    if (!torre) return;
+    for (let x = torre.x1 + 0.5; x < torre.x1 + 6; x += 1) expect(tile(x, 160)).toBe(TILE.SIDEWALK);
   });
 
   it('el agua y los edificios bloquean; la vereda no', () => {
     expect(isBlockedTile(tileAt(city.tiles, -10, 100))).toBe(true);
-    expect(isBlockedTile(tileAt(city.tiles, 47, 100))).toBe(false);
+    expect(isBlockedTile(tile(47, 100))).toBe(false);
   });
 
   it('la fuente pixel puede dibujar todos los carteles', () => {

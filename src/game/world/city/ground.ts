@@ -1,7 +1,8 @@
 import * as THREE from 'three';
 import type { Palette } from '@/game/core/palette';
 import { canvasTexture, paintCanvas, type Painter } from '@/game/core/texture';
-import { TILE } from './layout';
+import { fadeEdgeWeights } from '../edge-fade';
+import { EDGE_FADE, MEDIAN_HALF, PLAZA, PLAZA_DEFORM_X, TILE } from './layout';
 import type { TileGrid } from './tilemap';
 
 /*
@@ -10,6 +11,11 @@ import type { TileGrid } from './tilemap';
  * con la posición dentro de la celda. Como la coordenada local nunca sale de
  * [0, 1), un tile no puede sangrar en el vecino, algo inevitable con un atlas y UVs
  * por vértice en escorzo.
+ *
+ * Frente a la Plaza de la República el piso se deforma píxel a píxel: dentro de la
+ * isla se lee su propia grilla y afuera se lee la avenida recta corrida hacia el
+ * centro (misma lógica que `worldTileAt` en tilemap.ts). El corrimiento no escala:
+ * los texels siguen midiendo lo mismo.
  */
 
 const TILE_PX = 16;
@@ -49,6 +55,23 @@ const asphalt: TilePainter = (d, r, p) => {
     d(x, y, p.panel);
   }
   d(9, 6, p.violet);
+};
+
+const lawn: TilePainter = (d, r, p) => {
+  r(0, 0, 16, 16, p.teal);
+  for (const [x, y] of [
+    [2, 2],
+    [9, 1],
+    [5, 6],
+    [13, 5],
+    [1, 10],
+    [8, 11],
+    [12, 14],
+    [4, 14],
+  ] as const) {
+    d(x, y, p.sky);
+    d(x + 1, y + 1, p.line);
+  }
 };
 
 const PAINTERS: Partial<Record<number, TilePainter>> = {
@@ -154,6 +177,32 @@ const PAINTERS: Partial<Record<number, TilePainter>> = {
     }
   },
   [TILE.BUILDING]: (_d, r, p) => r(0, 0, 16, 16, p.line),
+  [TILE.LAWN]: lawn,
+  [TILE.FLOWERS]: (d, r, p) => {
+    lawn(d, r, p);
+    for (const [x, y, c] of [
+      [3, 4, p.pink],
+      [10, 3, p.amber],
+      [6, 10, p.cream],
+      [13, 11, p.pink],
+    ] as const) {
+      d(x, y, c);
+      d(x + 1, y, c);
+      d(x, y + 1, c);
+    }
+  },
+  // Losas grandes de la explanada del Obelisco.
+  [TILE.PLAZA_STONE]: (d, r, p) => {
+    r(0, 0, 16, 16, p.sand);
+    r(0, 0, 16, 1, p.peach);
+    r(0, 0, 1, 16, p.peach);
+    r(1, 1, 7, 1, p.cream);
+    d(11, 9, p.peach);
+  },
+  [TILE.CURB]: (_d, r, p) => {
+    r(0, 0, 16, 16, p.cream);
+    r(0, 12, 16, 4, p.peach);
+  },
 };
 
 function paintAtlas(p: Palette) {
@@ -180,6 +229,10 @@ uniform sampler2D uTileAtlas;
 uniform sampler2D uTileIds;
 uniform vec2 uGridOrigin;
 uniform vec2 uGridSize;
+uniform sampler2D uPlazaIds;
+uniform vec2 uPlazaOrigin;
+uniform vec2 uPlazaSize;
+uniform vec4 uFadeEdges;
 uniform float uWaterFrame;
 varying vec2 vTileWorld;
 
@@ -190,30 +243,69 @@ float bayer4(vec2 texel) {
   const mat4 m = mat4(0.0, 12.0, 3.0, 15.0, 8.0, 4.0, 11.0, 7.0, 2.0, 14.0, 1.0, 13.0, 10.0, 6.0, 9.0, 5.0);
   return (m[x][y] + 0.5) / 16.0;
 }
+
+float gridTile(sampler2D ids, vec2 cell, vec2 size, float outside) {
+  if (any(lessThan(cell, vec2(0.0))) || any(greaterThanEqual(cell, size))) return outside;
+  return floor(texture2D(ids, (cell + 0.5) / size).r * 255.0 + 0.5);
+}
 `;
 
+const f = (n: number) => (Number.isInteger(n) ? `${n}.0` : `${n}`);
+
 const TILE_LOOKUP = /* glsl */ `
-vec2 tileGrid = vTileWorld - uGridOrigin;
+vec2 lookupWorld = vTileWorld;
+float plazaTile = -1.0;
+float plazaT = (vTileWorld.y - ${f(PLAZA.cz)}) / ${f(PLAZA.halfLength)};
+if (abs(plazaT) < 1.0 && vTileWorld.x > ${f(PLAZA_DEFORM_X[0])} && vTileWorld.x < ${f(PLAZA_DEFORM_X[1])}) {
+  float plazaShift = ${f(PLAZA.spread)} * 0.5 * (1.0 + cos(3.14159265 * plazaT));
+  float plazaDx = vTileWorld.x - ${f(PLAZA.centerX)};
+  float islandHalf = ${f(MEDIAN_HALF)} + plazaShift;
+  if (abs(plazaDx) < islandHalf) {
+    plazaTile = islandHalf - abs(plazaDx) < ${f(PLAZA.curb)}
+      ? ${f(TILE.CURB)}
+      : gridTile(uPlazaIds, floor(vTileWorld - uPlazaOrigin), uPlazaSize, ${f(TILE.PLAZA_STONE)});
+  } else {
+    lookupWorld.x -= sign(plazaDx) * plazaShift;
+  }
+}
+vec2 tileGrid = lookupWorld - uGridOrigin;
 vec2 tileCell = floor(tileGrid);
 vec2 tileLocal = tileGrid - tileCell;
-float tileId = ${TILE.WATER}.0;
-if (all(greaterThanEqual(tileCell, vec2(0.0))) && all(lessThan(tileCell, uGridSize))) {
-  tileId = floor(texture2D(uTileIds, (tileCell + 0.5) / uGridSize).r * 255.0 + 0.5);
+float tileId = plazaTile >= 0.0 ? plazaTile : gridTile(uTileIds, tileCell, uGridSize, ${f(TILE.WATER)});
+
+// Borde lejano del mapa (según hacia dónde mira la cámara): se desvanece contra el cielo.
+vec2 fromMin = vTileWorld - uGridOrigin;
+vec2 fromMax = uGridOrigin + uGridSize - vTileWorld;
+float farEdge = 1e4;
+if (uFadeEdges.x > 0.5) farEdge = min(farEdge, fromMin.x);
+if (uFadeEdges.y > 0.5) farEdge = min(farEdge, fromMax.x);
+if (uFadeEdges.z > 0.5) farEdge = min(farEdge, fromMin.y);
+if (uFadeEdges.w > 0.5) farEdge = min(farEdge, fromMax.y);
+float fadeWidth = tileId == ${f(TILE.WATER)} ? ${f(WATER_FADE)} : ${f(EDGE_FADE)};
+if (farEdge < fadeWidth && farEdge / fadeWidth < bayer4(floor(vTileWorld * ${f(TILE_PX)}))) discard;
+
+if (tileId == ${f(TILE.WATER)}) {
+  tileId = uWaterFrame < 0.5 ? ${f(TILE.WATER)} : (uWaterFrame < 1.5 ? ${f(TILE.WATER_2)} : ${f(TILE.WATER_3)});
 }
-if (tileId == ${TILE.WATER}.0) {
-  tileId = uWaterFrame < 0.5 ? ${TILE.WATER}.0 : (uWaterFrame < 1.5 ? ${TILE.WATER_2}.0 : ${TILE.WATER_3}.0);
-  // El agua del borde exterior se desvanece contra el cielo, en píxeles de textura fijos al mundo.
-  float edge = min(tileGrid.x, tileGrid.y);
-  if (edge < ${WATER_FADE}.0 && edge / ${WATER_FADE}.0 < bayer4(floor(vTileWorld * ${TILE_PX}.0))) discard;
-}
-vec2 atlasCell = vec2(mod(tileId, ${ATLAS_COLS}.0), floor(tileId / ${ATLAS_COLS}.0));
-vec2 tileTexel = min(floor(tileLocal * ${TILE_PX}.0), vec2(${TILE_PX - 1}.0));
+vec2 atlasCell = vec2(mod(tileId, ${f(ATLAS_COLS)}), floor(tileId / ${f(ATLAS_COLS)}));
+vec2 tileTexel = min(floor(tileLocal * ${f(TILE_PX)}), vec2(${f(TILE_PX - 1)}));
 vec2 atlasUv = vec2(
-  (atlasCell.x * ${TILE_PX}.0 + tileTexel.x + 0.5) / ${ATLAS_COLS * TILE_PX}.0,
-  1.0 - (atlasCell.y * ${TILE_PX}.0 + tileTexel.y + 0.5) / ${ATLAS_ROWS * TILE_PX}.0
+  (atlasCell.x * ${f(TILE_PX)} + tileTexel.x + 0.5) / ${f(ATLAS_COLS * TILE_PX)},
+  1.0 - (atlasCell.y * ${f(TILE_PX)} + tileTexel.y + 0.5) / ${f(ATLAS_ROWS * TILE_PX)}
 );
 diffuseColor *= texture2D(uTileAtlas, atlasUv);
 `;
+
+function idsTexture(grid: TileGrid) {
+  const ids = new THREE.DataTexture(grid.tiles, grid.width, grid.depth, THREE.RedFormat, THREE.UnsignedByteType);
+  ids.magFilter = THREE.NearestFilter;
+  ids.minFilter = THREE.NearestFilter;
+  ids.generateMipmaps = false;
+  // Ancho que no es múltiplo de 4: sin esto WebGL desalinea las filas.
+  ids.unpackAlignment = 1;
+  ids.needsUpdate = true;
+  return ids;
+}
 
 export class CityGround {
   readonly mesh: THREE.Mesh;
@@ -222,23 +314,23 @@ export class CityGround {
     uTileIds: { value: THREE.DataTexture };
     uGridOrigin: { value: THREE.Vector2 };
     uGridSize: { value: THREE.Vector2 };
+    uPlazaIds: { value: THREE.DataTexture };
+    uPlazaOrigin: { value: THREE.Vector2 };
+    uPlazaSize: { value: THREE.Vector2 };
+    uFadeEdges: { value: THREE.Vector4 };
     uWaterFrame: { value: number };
   };
 
-  constructor(grid: TileGrid, p: Palette) {
-    const ids = new THREE.DataTexture(grid.tiles, grid.width, grid.depth, THREE.RedFormat, THREE.UnsignedByteType);
-    ids.magFilter = THREE.NearestFilter;
-    ids.minFilter = THREE.NearestFilter;
-    ids.generateMipmaps = false;
-    // Ancho que no es múltiplo de 4: sin esto WebGL desalinea las filas.
-    ids.unpackAlignment = 1;
-    ids.needsUpdate = true;
-
+  constructor(grid: TileGrid, plaza: TileGrid, p: Palette) {
     this.uniforms = {
       uTileAtlas: { value: canvasTexture(paintAtlas(p)) },
-      uTileIds: { value: ids },
+      uTileIds: { value: idsTexture(grid) },
       uGridOrigin: { value: new THREE.Vector2(grid.originX, grid.originZ) },
       uGridSize: { value: new THREE.Vector2(grid.width, grid.depth) },
+      uPlazaIds: { value: idsTexture(plaza) },
+      uPlazaOrigin: { value: new THREE.Vector2(plaza.originX, plaza.originZ) },
+      uPlazaSize: { value: new THREE.Vector2(plaza.width, plaza.depth) },
+      uFadeEdges: { value: new THREE.Vector4() },
       uWaterFrame: { value: 0 },
     };
 
@@ -265,8 +357,14 @@ export class CityGround {
     this.uniforms.uWaterFrame.value = Math.floor(timeSeconds * 2.5) % 3;
   }
 
+  /** Qué bordes del mapa se desvanecen: los que quedan al fondo de la vista. */
+  setFadeFacing(yawDeg: number) {
+    this.uniforms.uFadeEdges.value.fromArray(fadeEdgeWeights(yawDeg));
+  }
+
   dispose() {
     this.uniforms.uTileAtlas.value.dispose();
     this.uniforms.uTileIds.value.dispose();
+    this.uniforms.uPlazaIds.value.dispose();
   }
 }

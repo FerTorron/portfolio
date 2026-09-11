@@ -464,6 +464,34 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
 - **Build:** el chunk del juego (three incluido) pasa los 500 kB y Vite avisa. Es
   esperable y solo baja en `/vice-aires`.
 
+### Plaza de la República
+
+- **Como la real:** el cantero se abre en una isla ovalada de 22 × 44 u alrededor del
+  Obelisco y las calzadas la rodean en curva. Todo lo que está afuera del cantero se
+  corre hasta 6 u hacia los costados con una curva de coseno entre z 138 y 182
+  (`plazaShift` en layout.ts); los edificios de ese tramo retroceden lo mismo y la
+  vereda sigue hasta sus fachadas.
+- **Una sola deformación para todo:** el shader del piso, `worldTileAt` (colisión,
+  minimapa y tests), los carriles (`avenueLoop` con `avenueToWorldX`) y los recorridos
+  de peatones parten de la avenida recta y aplican el mismo corrimiento. El
+  corrimiento no escala: los texels miden lo mismo y la curva sale píxel a píxel.
+- **La isla tiene su propia grilla** en coordenadas reales (`buildPlazaGrid`):
+  explanada de losas, césped con flores en las puntas, un camino al medio, un anillo
+  de baldosas alrededor del Obelisco y el cordón dibujado analíticamente.
+- **Monumentos:** las letras "BA" de seto (cada píxel de la fuente es un cubo)
+  corren en diagonal, de frente a la cámara inicial, con colisión en cuadrados a lo
+  largo de la diagonal; mástil con la bandera animada (billboard con corrimiento hacia
+  la derecha de la pantalla), bancos, kiosco de diarios, faroles y un paseo elíptico
+  con peatones.
+- **Props corridos pero centrados en su celda:** un farol corrido 3,2 u tocaba dos
+  celdas y cortaba el recorrido de peatones de al lado.
+- **Cómo se miden las paradas de semáforo:** buscando sobre el recorrido real, porque
+  las rectas curvadas miden más.
+- **Mapa más largo y bordes que se desvanecen:** el mapa llega a z 290 y los bordes
+  que quedan al fondo de la vista (según el giro) se desvanecen contra el cielo con
+  una trama: el piso en coordenadas de mundo y edificios, palmeras, mobiliario y
+  vehículos en píxeles de pantalla (`world/edge-fade.ts`).
+
 ### Giro de cámara
 
 - **Controles:** R gira 90°, siempre hacia el mismo lado: 4 toques vuelven a la vista

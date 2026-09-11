@@ -2,7 +2,7 @@ import { PALETTE_TOKENS, type Palette, type PaletteToken } from '@/game/core/pal
 import { hexToRgb, type MinimapData, type Rgb } from '../minimap';
 import type { Zone } from '../zones';
 import { OBELISK, TILE } from './layout';
-import type { CityData } from './tilemap';
+import { worldTileAt, type CityData } from './tilemap';
 
 const TILE_TOKENS: Partial<Record<number, PaletteToken>> = {
   [TILE.WATER]: 'sky',
@@ -22,11 +22,15 @@ const TILE_TOKENS: Partial<Record<number, PaletteToken>> = {
   [TILE.PLAZA]: 'teal',
   [TILE.PLANTER]: 'teal',
   [TILE.BUILDING]: 'line',
+  [TILE.LAWN]: 'teal',
+  [TILE.FLOWERS]: 'teal',
+  [TILE.PLAZA_STONE]: 'sand',
+  [TILE.CURB]: 'cream',
 };
 
 /** Colores del minimapa a partir de los tiles y los edificios: techos en coral, lugares en ámbar. */
 export function buildMinimapData(data: CityData, zones: readonly Zone[], p: Palette): MinimapData {
-  const { width, depth, originX, originZ, tiles } = data.tiles;
+  const { width, depth, originX, originZ } = data.tiles;
   const rgb = new Map<PaletteToken, Rgb>(PALETTE_TOKENS.map((token) => [token, hexToRgb(p[token])]));
   const colors = new Uint8Array(width * depth * 3);
   const paint = (x: number, z: number, token: PaletteToken) => {
@@ -36,9 +40,12 @@ export function buildMinimapData(data: CityData, zones: readonly Zone[], p: Pale
     colors.set(rgb.get(token) ?? [0, 0, 0], (row * width + col) * 3);
   };
 
+  // Lo que se ve en el mundo, con la plaza del Obelisco y las calzadas que la rodean.
   for (let row = 0; row < depth; row++) {
     for (let col = 0; col < width; col++) {
-      paint(col + originX, row + originZ, TILE_TOKENS[tiles[row * width + col] ?? TILE.WATER] ?? 'line');
+      const x = col + originX;
+      const z = row + originZ;
+      paint(x, z, TILE_TOKENS[worldTileAt(data.tiles, data.plaza, x + 0.5, z + 0.5)] ?? 'line');
     }
   }
   for (const b of data.buildings) {

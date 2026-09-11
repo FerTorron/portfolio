@@ -9,7 +9,8 @@ import { daylightAt } from '../daylight';
 import { addWindowGlow, createBuildingsMesh, createFacadeAtlas } from './facades';
 import { CityGround } from './ground';
 import { createLandmarks, type Landmarks } from './landmarks';
-import { CITY_SPAWN, CITY_ZONES, MAP } from './layout';
+import { EdgeFade } from '../edge-fade';
+import { CITY_SPAWN, CITY_ZONES, EDGE_FADE, MAP } from './layout';
 import { buildMinimapData } from './minimap-data';
 import { createCityPalms } from './palm';
 import { Pedestrians } from './pedestrians';
@@ -58,6 +59,7 @@ export class City extends BaseScene<CityWorld> {
   private readonly trafficView: TrafficView;
   private readonly crowdView: PedestriansView;
   private readonly windowGlow: { setNight(amount: number): void };
+  private readonly edgeFade = new EdgeFade(MAP, EDGE_FADE);
   private readonly playerRect = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
   private lastViewYaw: number;
   private readonly blockers: readonly Rect[] = [this.playerRect];
@@ -66,14 +68,15 @@ export class City extends BaseScene<CityWorld> {
   constructor(engine: Engine) {
     super(engine, cityWorld());
     const scene = engine.scene;
-    const { tiles, buildings, props } = this.world.data;
+    const { tiles, plaza, buildings, props } = this.world.data;
     this.minimap = buildMinimapData(this.world.data, CITY_ZONES, this.palette);
 
-    this.ground = new CityGround(tiles, this.palette);
+    this.ground = new CityGround(tiles, plaza, this.palette);
     scene.add(this.ground.mesh);
     const buildingsMesh = createBuildingsMesh(buildings, createFacadeAtlas(this.palette));
     scene.add(buildingsMesh);
-    scene.add(createCityPalms(this.palette, props.palms));
+    const palms = createCityPalms(this.palette, props.palms);
+    scene.add(palms);
 
     this.landmarks = createLandmarks(this.palette, engine.iso, buildings, props);
     this.lastViewYaw = engine.iso.yawDeg;
@@ -98,6 +101,16 @@ export class City extends BaseScene<CityWorld> {
     const furniture = scene.getObjectByName('mobiliario');
     if (furniture instanceof THREE.Mesh) this.cutout.attach(furniture);
 
+    // Los bordes lejanos del mapa se desvanecen contra el cielo: piso, edificios y lo que se mueve cerca.
+    this.edgeFade.attach(buildingsMesh.material);
+    this.edgeFade.attach(palms.material);
+    for (const name of ['mobiliario', 'faroles-lampara', 'faroles-luz-piso', 'luces-semaforo']) {
+      const object = scene.getObjectByName(name);
+      if (object instanceof THREE.Mesh) this.edgeFade.attach(object.material);
+    }
+    for (const mesh of this.trafficView.meshes) this.edgeFade.attach(mesh.material);
+    this.applyViewFacing(engine.iso.yawDeg);
+
     this.finishSetup();
     this.trafficView.update(engine.iso);
     this.crowdView.update(engine.iso);
@@ -109,6 +122,7 @@ export class City extends BaseScene<CityWorld> {
     this.landmarks.update(this.time);
     if (iso.yawDeg !== this.lastViewYaw) {
       this.landmarks.setView(iso);
+      this.applyViewFacing(iso.yawDeg);
       this.lastViewYaw = iso.yawDeg;
     }
 
@@ -125,6 +139,11 @@ export class City extends BaseScene<CityWorld> {
 
   protected override obstacles() {
     return this.obstacleList;
+  }
+
+  private applyViewFacing(yawDeg: number) {
+    this.ground.setFadeFacing(yawDeg);
+    this.edgeFade.setYaw(yawDeg);
   }
 
   setTimeOfDay(hours: number) {

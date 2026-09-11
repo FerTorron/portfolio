@@ -52,6 +52,25 @@ describe('avenueLoop', () => {
   });
 });
 
+describe('recorridos deformados', () => {
+  const bulge = (x: number, z: number) => (z > 100 && z < 140 ? x - 6 * 0.5 * (1 + Math.cos((Math.PI * (z - 120)) / 20)) : x);
+
+  it('la avenida sigue la curva sin saltos y vuelve a su carril', () => {
+    const loop = avenueLoop(52.5, 87.5, 44, 244, bulge);
+    const { maxJump, maxTurn } = assertContinuous(loop);
+    expect(maxJump).toBeLessThanOrEqual(0.25 + 1e-6);
+    expect(maxTurn).toBeLessThan(0.12);
+    expect(loop.sample(120 - 44, emptySample()).x).toBeCloseTo(46.5, 1);
+    expect(loop.sample(10, emptySample()).x).toBeCloseTo(52.5);
+    expect(loop.length).toBeGreaterThan(2 * 200 + 2 * Math.PI * 17.5);
+  });
+
+  it('una vuelta rectangular también', () => {
+    const loop = rectLoop(46, 20, 48, 200, bulge);
+    expect(assertContinuous(loop).maxJump).toBeLessThanOrEqual(0.25 + 1e-6);
+  });
+});
+
 describe('rectLoop', () => {
   it('recorre el perímetro sin saltos', () => {
     const loop = rectLoop(0, 0, 2, 10);

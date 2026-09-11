@@ -1,6 +1,6 @@
 import type { Rect } from '../collision';
-import { PEDESTRIAN_ROUTES, seeded, type PedestrianRoute } from './layout';
-import { emptySample, rectLoop, type LoopPath, type PathSample } from './paths';
+import { PEDESTRIAN_ROUTES, avenueToWorldX, seeded, type PedestrianRoute } from './layout';
+import { ellipseLoop, emptySample, rectLoop, type LoopPath, type PathSample } from './paths';
 
 /*
  * Peatones dando vueltas por veredas, cantero y costanera. Todos giran en el mismo
@@ -39,7 +39,11 @@ export interface Pedestrian {
 
 const mod = (value: number, length: number) => ((value % length) + length) % length;
 
-export const routeLoop = (route: PedestrianRoute) => rectLoop(route.x0, route.z0, route.x1, route.z1);
+/** Las vueltas por las veredas se abren con la plaza del Obelisco, igual que el piso. */
+export const routeLoop = (route: PedestrianRoute) =>
+  route.kind === 'ellipse'
+    ? ellipseLoop(route.cx, route.cz, route.rx, route.rz)
+    : rectLoop(route.x0, route.z0, route.x1, route.z1, avenueToWorldX);
 
 function place(person: Pedestrian, loop: LoopPath) {
   const s = loop.sample(person.distance, person.sample);

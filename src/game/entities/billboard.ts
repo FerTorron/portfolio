@@ -17,6 +17,8 @@ export interface BillboardOptions {
   lit: boolean;
   castShadow: boolean;
   name?: string;
+  /** Corrimiento hacia la derecha de la pantalla, en unidades (una bandera colgada de su mástil). */
+  offsetRight?: number;
 }
 
 /**
@@ -30,6 +32,8 @@ export class Billboard {
   private readonly shadowYawDelta = { value: 0 };
   /** Posición sin redondear: la grilla cambia con cada giro de la cámara. */
   private readonly base: THREE.Vector3;
+  private readonly anchor = new THREE.Vector3();
+  private readonly offsetRight: number;
   private cameraYaw = 0;
   private sunYaw = 0;
 
@@ -52,6 +56,7 @@ export class Billboard {
     this.mesh = new THREE.Mesh(geometry, material);
     this.mesh.name = options.name ?? 'cartel';
     this.base = new THREE.Vector3(options.x, options.y, options.z);
+    this.offsetRight = options.offsetRight ?? 0;
     this.mesh.receiveShadow = options.lit;
     if (options.castShadow) {
       material.shadowSide = THREE.DoubleSide;
@@ -70,7 +75,13 @@ export class Billboard {
   setView(iso: IsoCamera) {
     this.cameraYaw = iso.yawDeg * DEG;
     this.mesh.rotation.y = this.cameraYaw;
-    iso.snapToPixelGrid(this.base, this.mesh.position);
+    // Derecha de la pantalla proyectada en el piso: (cos, -sin).
+    this.anchor.set(
+      this.base.x + Math.cos(this.cameraYaw) * this.offsetRight,
+      this.base.y,
+      this.base.z - Math.sin(this.cameraYaw) * this.offsetRight,
+    );
+    iso.snapToPixelGrid(this.anchor, this.mesh.position);
     this.updateShadowYaw();
   }
 

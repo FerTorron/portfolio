@@ -2,12 +2,13 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import type { IsoCamera } from '@/game/core/camera';
 import type { Palette } from '@/game/core/palette';
+import { glyphFor } from '@/game/core/pixel-font';
 import { canvasTexture, paintCanvas } from '@/game/core/texture';
 import { Billboard } from '@/game/entities/billboard';
 import { CharacterSprite } from '@/game/entities/sprite';
 import { createCarModel } from '@/game/entities/vehicle-models';
 import * as art from './art';
-import { CROSS_STREETS, FLOOR_HEIGHT, OBELISK, TRAFFIC, type CityBuilding, type CityProps } from './layout';
+import { BA_LETTERS, CROSS_STREETS, FLOOR_HEIGHT, OBELISK, TRAFFIC, type CityBuilding, type CityProps } from './layout';
 import { vehicleLight } from './signals';
 
 /*
@@ -149,6 +150,40 @@ function createStreetFurniture(props: CityProps, buildings: readonly CityBuildin
   return mergedMesh(parts, 'mobiliario');
 }
 
+/**
+ * Plaza de la República: las letras "BA" de seto (cada píxel de la fuente es un cubo)
+ * sobre su cantero y el mástil de la bandera.
+ */
+function createPlazaMonuments(props: CityProps, p: Palette) {
+  const parts: THREE.BufferGeometry[] = [];
+  const { x, z, pixel } = props.plaza.letters;
+  const letterWidth = 5 * pixel;
+  const total = letterWidth * 2 + BA_LETTERS.gap;
+  const hedgeDark = `#${new THREE.Color(p.teal).lerp(new THREE.Color(p.line), 0.35).getHexString()}`;
+  // Se arman sobre el eje x local y después se giran a la diagonal que mira a la cámara.
+  const letterParts: THREE.BufferGeometry[] = [coloredBox(total + 0.4, 0.35, 1.2, 0, 0, 0, p.cream)];
+  [glyphFor('B'), glyphFor('A')].forEach((glyph, g) => {
+    const x0 = -total / 2 + g * (letterWidth + BA_LETTERS.gap);
+    glyph.forEach((rowPixels, r) => {
+      for (let c = 0; c < rowPixels.length; c++) {
+        if (rowPixels[c] !== '#') continue;
+        const shade = (r * 7 + c * 3 + g) % 3 === 0 ? hedgeDark : p.teal;
+        letterParts.push(coloredBox(pixel, pixel, 1, x0 + (c + 0.5) * pixel, 0.35 + (6 - r) * pixel, 0, shade));
+      }
+    });
+  });
+  const letters = mergeGeometries(letterParts);
+  for (const part of letterParts) part.dispose();
+  if (!letters) throw new Error('No se pudieron armar las letras BA');
+  parts.push(letters.rotateY(BA_LETTERS.angle).translate(x, 0, z));
+
+  const { flag } = props.plaza;
+  parts.push(coloredBox(1.2, 0.5, 1.2, flag.x, 0, flag.z, p.cream));
+  parts.push(coloredBox(0.25, 14, 0.25, flag.x, 0.5, flag.z, p.cream));
+  parts.push(coloredBox(0.5, 0.4, 0.5, flag.x, 14.5, flag.z, p.amber));
+  return mergedMesh(parts, 'plaza-monumentos');
+}
+
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 
 /**
@@ -239,7 +274,23 @@ export function createLandmarks(p: Palette, iso: IsoCamera, buildings: readonly 
     return board;
   };
 
-  objects.push(createObelisk(p), createStreetFurniture(props, buildings, p));
+  objects.push(createObelisk(p), createStreetFurniture(props, buildings, p), createPlazaMonuments(props, p));
+  const flagCanvas = art.argentineFlag(p);
+  add(
+    {
+      canvas: flagCanvas,
+      frames: 3,
+      iso,
+      x: props.plaza.flag.x,
+      y: 11.4,
+      z: props.plaza.flag.z,
+      offsetRight: art.FLAG_FRAME.width / 16 / 2,
+      lit: true,
+      castShadow: true,
+      name: 'bandera',
+    },
+    3,
+  );
   const lamps = createLampLights(props, p);
   objects.push(...lamps.objects);
   const signals = createSignalLights(props, p);

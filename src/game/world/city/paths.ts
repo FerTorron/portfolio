@@ -17,6 +17,9 @@ export interface PathSample {
   dirZ: number;
 }
 
+/** Corrimiento de x según z (la avenida que se abre frente a la plaza). */
+export type DeformX = (x: number, z: number) => number;
+
 const segmentLength = (s: Segment) =>
   s.kind === 'line' ? Math.hypot(s.x1 - s.x0, s.z1 - s.z0) : Math.abs(s.a1 - s.a0) * s.r;
 
@@ -37,16 +40,17 @@ export class LoopPath {
   /** Posición y dirección a `distance` unidades del inicio (da vueltas). */
   sample(distance: number, out: PathSample): PathSample {
     const d = ((distance % this.length) + this.length) % this.length;
-    let index = this.segments.length - 1;
-    for (let i = 1; i < this.starts.length; i++) {
-      if ((this.starts[i] ?? Infinity) > d) {
-        index = i - 1;
-        break;
-      }
+    // Búsqueda binaria: los recorridos curvos tienen cientos de tramos y se sondean mucho por frame.
+    let lo = 0;
+    let hi = this.starts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if ((this.starts[mid] ?? Infinity) <= d) lo = mid;
+      else hi = mid - 1;
     }
-    const segment = this.segments[index];
+    const segment = this.segments[lo];
     if (!segment) throw new Error('Segmento inexistente');
-    const local = d - (this.starts[index] ?? 0);
+    const local = d - (this.starts[lo] ?? 0);
 
     if (segment.kind === 'line') {
       const len = segmentLength(segment) || 1;
@@ -68,27 +72,67 @@ export class LoopPath {
 
 export const emptySample = (): PathSample => ({ x: 0, z: 0, dirX: 0, dirZ: 1 });
 
+/** Tramo recto a lo largo de z en x fija, deformado de a una unidad y con los tramos alineados unidos. */
+function zLine(x: number, from: number, to: number, deformX?: DeformX): Segment[] {
+  if (!deformX) return [{ kind: 'line', x0: x, z0: from, x1: x, z1: to }];
+  const segments: Segment[] = [];
+  const step = to > from ? 1 : -1;
+  let z = from;
+  let px = deformX(x, from);
+  while (z !== to) {
+    const next = step > 0 ? Math.min(to, z + 1) : Math.max(to, z - 1);
+    const nx = deformX(x, next);
+    const last = segments[segments.length - 1];
+    if (last && last.kind === 'line' && last.x0 === last.x1 && px === nx && last.x1 === px) {
+      last.z1 = next;
+    } else {
+      segments.push({ kind: 'line', x0: px, z0: z, x1: nx, z1: next });
+    }
+    z = next;
+    px = nx;
+  }
+  return segments;
+}
+
 /**
  * Circuito de una avenida con cantero central: sube por `westX` hacia +z, gira en
  * `zEnd` y baja por `eastX` hacia -z, gira en `zStart` y vuelve. Mano derecha.
+ * Con `deformX`, los tramos rectos siguen la curva de la plaza.
  */
-export function avenueLoop(westX: number, eastX: number, zStart: number, zEnd: number) {
+export function avenueLoop(westX: number, eastX: number, zStart: number, zEnd: number, deformX?: DeformX) {
   const r = (eastX - westX) / 2;
   const cx = westX + r;
   return new LoopPath([
-    { kind: 'line', x0: westX, z0: zStart, x1: westX, z1: zEnd },
+    ...zLine(westX, zStart, zEnd, deformX),
     { kind: 'arc', cx, cz: zEnd, r, a0: Math.PI, a1: 0 },
-    { kind: 'line', x0: eastX, z0: zEnd, x1: eastX, z1: zStart },
+    ...zLine(eastX, zEnd, zStart, deformX),
     { kind: 'arc', cx, cz: zStart, r, a0: 0, a1: -Math.PI },
   ]);
 }
 
 /** Vuelta rectangular (sentido horario en el plano XZ visto desde arriba con z hacia abajo). */
-export function rectLoop(x0: number, z0: number, x1: number, z1: number) {
+export function rectLoop(x0: number, z0: number, x1: number, z1: number, deformX?: DeformX) {
   return new LoopPath([
     { kind: 'line', x0, z0, x1, z1: z0 },
-    { kind: 'line', x0: x1, z0, x1, z1 },
+    ...zLine(x1, z0, z1, deformX),
     { kind: 'line', x0: x1, z0: z1, x1: x0, z1 },
-    { kind: 'line', x0, z0: z1, x1: x0, z1: z0 },
+    ...zLine(x0, z1, z0, deformX),
   ]);
+}
+
+/** Vuelta elíptica aproximada con tramos rectos. */
+export function ellipseLoop(cx: number, cz: number, rx: number, rz: number, steps = 48) {
+  const segments: Segment[] = [];
+  for (let i = 0; i < steps; i++) {
+    const a0 = (i / steps) * Math.PI * 2;
+    const a1 = ((i + 1) / steps) * Math.PI * 2;
+    segments.push({
+      kind: 'line',
+      x0: cx + rx * Math.cos(a0),
+      z0: cz + rz * Math.sin(a0),
+      x1: cx + rx * Math.cos(a1),
+      z1: cz + rz * Math.sin(a1),
+    });
+  }
+  return new LoopPath(segments);
 }

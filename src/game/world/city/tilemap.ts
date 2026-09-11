@@ -2,18 +2,25 @@ import { CollisionGrid, type Rect } from '../collision';
 import {
   AVENUE,
   MAP,
+  MEDIAN_HALF,
   OBELISK,
+  PLAZA,
+  PLAZA_DEFORM_X,
+  PLAZA_GRID,
   TILE,
   buildBuildings,
   buildProps,
   buildRegions,
   laneDashRows,
+  lettersRects,
+  plazaShift,
+  plazaTileFor,
   type CityBuilding,
   type CityProps,
   type TileId,
 } from './layout';
 
-/** Grilla de tiles de 1 unidad. Fila = z, columna = x, desde MAP.minX/minZ. */
+/** Grilla de tiles de 1 unidad. Fila = z, columna = x, desde el origen. */
 export interface TileGrid {
   width: number;
   depth: number;
@@ -26,6 +33,7 @@ const BLOCKED_TILES = new Set<number>([TILE.WATER, TILE.WATER_2, TILE.WATER_3, T
 
 export const isBlockedTile = (id: number) => BLOCKED_TILES.has(id);
 
+/** La avenida recta: frente a la plaza, el shader y `worldTileAt` la deforman. */
 export function buildTileGrid(): TileGrid {
   const width = MAP.maxX - MAP.minX;
   const depth = MAP.maxZ - MAP.minZ;
@@ -43,6 +51,16 @@ export function buildTileGrid(): TileGrid {
   return grid;
 }
 
+/** La isla de la plaza en coordenadas reales. */
+export function buildPlazaGrid(): TileGrid {
+  const { width, depth, originX, originZ } = PLAZA_GRID;
+  const tiles = new Uint8Array(width * depth);
+  for (let row = 0; row < depth; row++) {
+    for (let col = 0; col < width; col++) tiles[row * width + col] = plazaTileFor(originX + col + 0.5, originZ + row + 0.5);
+  }
+  return { width, depth, originX, originZ, tiles };
+}
+
 function setTile(grid: TileGrid, x: number, z: number, tile: TileId) {
   const col = Math.floor(x) - grid.originX;
   const row = Math.floor(z) - grid.originZ;
@@ -50,11 +68,27 @@ function setTile(grid: TileGrid, x: number, z: number, tile: TileId) {
   grid.tiles[row * grid.width + col] = tile;
 }
 
-export function tileAt(grid: TileGrid, x: number, z: number): number {
+export function tileAt(grid: TileGrid, x: number, z: number, outside: number = TILE.WATER): number {
   const col = Math.floor(x) - grid.originX;
   const row = Math.floor(z) - grid.originZ;
-  if (col < 0 || row < 0 || col >= grid.width || row >= grid.depth) return TILE.WATER;
-  return grid.tiles[row * grid.width + col] ?? TILE.WATER;
+  if (col < 0 || row < 0 || col >= grid.width || row >= grid.depth) return outside;
+  return grid.tiles[row * grid.width + col] ?? outside;
+}
+
+/**
+ * Tile que se ve en un punto del mundo. Es la misma lógica que el shader del piso
+ * (ground.ts): dentro de la isla manda su grilla; afuera, frente a la plaza, se lee
+ * la avenida recta corrida hacia el centro.
+ */
+export function worldTileAt(tiles: TileGrid, plaza: TileGrid, x: number, z: number): number {
+  const shift = plazaShift(z);
+  if (shift > 0 && x > PLAZA_DEFORM_X[0] && x < PLAZA_DEFORM_X[1]) {
+    const dx = x - PLAZA.centerX;
+    const half = MEDIAN_HALF + shift;
+    if (Math.abs(dx) < half) return half - Math.abs(dx) < PLAZA.curb ? TILE.CURB : tileAt(plaza, x, z, TILE.PLAZA_STONE);
+    return tileAt(tiles, x - Math.sign(dx) * shift, z);
+  }
+  return tileAt(tiles, x, z);
 }
 
 const square = (x: number, z: number, half: number): Rect => ({
@@ -64,7 +98,7 @@ const square = (x: number, z: number, half: number): Rect => ({
   maxZ: z + half,
 });
 
-/** Obstáculos fijos que no son tiles: troncos, faroles, bancos, kiosco, cabina, Obelisco. */
+/** Obstáculos fijos que no son tiles: troncos, faroles, bancos, kiosco, cabina, Obelisco, letras y mástil. */
 export function propRects(props: CityProps): Rect[] {
   const rects: Rect[] = [];
   for (const [x, z] of props.palms) rects.push(square(x, z, 0.4));
@@ -81,11 +115,14 @@ export function propRects(props: CityProps): Rect[] {
   rects.push({ minX: props.newsstand.x - 1.5, maxX: props.newsstand.x + 1.5, minZ: props.newsstand.z - 1.25, maxZ: props.newsstand.z + 1.25 });
   rects.push({ minX: props.phoneBooth.x - 0.7, maxX: props.phoneBooth.x + 0.7, minZ: props.phoneBooth.z - 0.45, maxZ: props.phoneBooth.z + 0.45 });
   rects.push(square(OBELISK.x, OBELISK.z, OBELISK.base / 2));
+  rects.push(...lettersRects());
+  rects.push(square(props.plaza.flag.x, props.plaza.flag.z, 0.3));
   return rects;
 }
 
 export interface CityData {
   tiles: TileGrid;
+  plaza: TileGrid;
   buildings: CityBuilding[];
   props: CityProps;
   collision: CollisionGrid;
@@ -93,15 +130,17 @@ export interface CityData {
 
 export function buildCityData(): CityData {
   const tiles = buildTileGrid();
+  const plaza = buildPlazaGrid();
   const buildings = buildBuildings();
   const props = buildProps();
   const collision = new CollisionGrid(tiles.width, tiles.depth, tiles.originX, tiles.originZ, 1);
   for (let row = 0; row < tiles.depth; row++) {
     for (let col = 0; col < tiles.width; col++) {
-      if (isBlockedTile(tiles.tiles[row * tiles.width + col] ?? TILE.WATER)) collision.setBlockedCell(col, row);
+      const tile = worldTileAt(tiles, plaza, tiles.originX + col + 0.5, tiles.originZ + row + 0.5);
+      if (isBlockedTile(tile)) collision.setBlockedCell(col, row);
     }
   }
   for (const b of buildings) collision.blockRect({ minX: b.x0, maxX: b.x1, minZ: b.z0, maxZ: b.z1 });
   for (const rect of propRects(props)) collision.blockRect(rect);
-  return { tiles, buildings, props, collision };
+  return { tiles, plaza, buildings, props, collision };
 }

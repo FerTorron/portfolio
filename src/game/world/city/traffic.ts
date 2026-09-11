@@ -1,5 +1,5 @@
 import type { Rect } from '../collision';
-import { TRAFFIC, seeded, type TrafficLane, type VehicleKind } from './layout';
+import { TRAFFIC, avenueToWorldX, seeded, type TrafficLane, type VehicleKind } from './layout';
 import { avenueLoop, emptySample, type LoopPath, type PathSample } from './paths';
 import { vehicleLight, type LightState } from './signals';
 
@@ -71,17 +71,33 @@ const mod = (value: number, length: number) => ((value % length) + length) % len
 /** Distancia con signo sobre un circuito, entre -length/2 y length/2. */
 export const wrapSigned = (value: number, length: number) => mod(value + length / 2, length) - length / 2;
 
+/** Los carriles rodean la plaza del Obelisco: se abren con la misma curva que el piso. */
 export function laneLoop(lane: TrafficLane) {
-  return avenueLoop(lane.westX, lane.eastX, TRAFFIC.zStart, TRAFFIC.zEnd);
+  return avenueLoop(lane.westX, lane.eastX, TRAFFIC.zStart, TRAFFIC.zEnd, avenueToWorldX);
 }
 
-/** Dónde tiene que quedar la trompa en cada semáforo, como distancia sobre el circuito. */
-export function stopLines(lane: TrafficLane, loop: LoopPath): StopLine[] {
-  const straight = TRAFFIC.zEnd - TRAFFIC.zStart;
-  const turn = Math.PI * ((lane.eastX - lane.westX) / 2);
+/** Primera distancia del circuito en la que se cruza `z` avanzando en el sentido pedido. */
+function distanceCrossing(loop: LoopPath, z: number, towardsPositiveZ: boolean) {
+  const previous = loop.sample(0, emptySample());
+  const current = emptySample();
+  for (let d = 0.25; d <= loop.length; d += 0.25) {
+    loop.sample(d, current);
+    const crossed = towardsPositiveZ ? previous.z < z && current.z >= z : previous.z > z && current.z <= z;
+    if (crossed && Math.abs(current.dirZ) > 0.5 && Math.sign(current.dirZ) === (towardsPositiveZ ? 1 : -1)) return d;
+    previous.x = current.x;
+    previous.z = current.z;
+  }
+  throw new Error(`El circuito nunca cruza z = ${z}`);
+}
+
+/**
+ * Dónde tiene que quedar la trompa en cada semáforo, como distancia sobre el circuito.
+ * Se busca sobre el recorrido real: frente a la plaza las rectas se curvan y miden más.
+ */
+export function stopLines(_lane: TrafficLane, loop: LoopPath): StopLine[] {
   return TRAFFIC.lights.flatMap((light, index) => [
-    { distance: mod(light.stopNorthbound - TRAFFIC.zStart, loop.length), light: index },
-    { distance: mod(straight + turn + (TRAFFIC.zEnd - light.stopSouthbound), loop.length), light: index },
+    { distance: mod(distanceCrossing(loop, light.stopNorthbound, true), loop.length), light: index },
+    { distance: mod(distanceCrossing(loop, light.stopSouthbound, false), loop.length), light: index },
   ]);
 }
 

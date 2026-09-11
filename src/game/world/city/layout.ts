@@ -1,16 +1,20 @@
 import type { PaletteToken } from '@/game/core/palette';
+import type { Rect } from '../collision';
 import type { Zone } from '../zones';
 
 /*
  * La ciudad de Vice Aires como datos puros (sin three ni DOM): la 9 de Julio con su
- * cantero central, veredas, locales de cada lado, cruces, costanera y playa. Todo
- * en unidades de mundo: el personaje mide 3,7 u de alto y un piso de edificio 6 u.
+ * cantero central, veredas, locales de cada lado, cruces, la Plaza de la República
+ * con el Obelisco, costanera y playa. Todo en unidades de mundo: el personaje mide
+ * 3 u de alto y un piso de edificio 6 u.
  *
- * Orientación: la cámara mira hacia -x/-z, así que la costa (z chico) y el agua
- * del oeste (x negativo) quedan arriba en pantalla.
+ * Orientación: con la vista inicial la cámara mira hacia -x/-z, así que la costa
+ * (z chico) y el agua del oeste (x negativo) quedan arriba en pantalla.
  */
 
-export const MAP = { minX: -40, minZ: -40, maxX: 140, maxZ: 250 } as const;
+export const MAP = { minX: -40, minZ: -40, maxX: 140, maxZ: 290 } as const;
+/** Unidades junto a un borde lejano del mapa en las que el mundo se desvanece contra el cielo. */
+export const EDGE_FADE = 16;
 
 export const TILE = {
   WATER: 0,
@@ -30,6 +34,10 @@ export const TILE = {
   PAVER: 14,
   WATER_2: 16,
   WATER_3: 17,
+  LAWN: 18,
+  PLAZA_STONE: 19,
+  CURB: 20,
+  FLOWERS: 21,
 } as const;
 
 export type TileId = (typeof TILE)[keyof typeof TILE];
@@ -73,21 +81,71 @@ export const CROSS_STREETS: readonly (readonly [number, number])[] = [
   [214, 222],
 ];
 
+// ── Plaza de la República ───────────────────────────────────────────────────
+
 /**
- * 20 u con la punta: a 360 px internos ocupa 262 px, así entra entero en pantalla
- * desde el spawn. Base angosta para la proporción de obelisco.
+ * El cantero se abre en una isla ovalada alrededor del Obelisco y todo lo que está
+ * afuera (calzadas y veredas) se corre `spread` unidades hacia los costados, con una
+ * curva suave entre `cz - halfLength` y `cz + halfLength`. Los edificios de ese tramo
+ * retroceden lo mismo. Pensado sobre la avenida recta: el piso, los carriles y los
+ * recorridos se deforman con las mismas funciones.
  */
-export const OBELISK = { x: 70, z: 160, base: 3.5, top: 2.25, height: 17.5, tip: 2.5 } as const;
-export const OBELISK_PLAZA: readonly [number, number] = [150, 172];
+export const PLAZA = { centerX: AVENUE.centerX, cz: 160, halfLength: 22, spread: 6, curb: 0.25 } as const;
+export const MEDIAN_HALF = (AVENUE.median[1] - AVENUE.median[0]) / 2;
+/** Entre estas x se deforma el piso: de fachada a fachada, contando el retiro de los edificios. */
+export const PLAZA_DEFORM_X: readonly [number, number] = [AVENUE.westSidewalk[0] - PLAZA.spread, AVENUE.eastSidewalk[1] + PLAZA.spread];
+/** Tramos de las filas que retroceden: coinciden con cortes entre edificios. */
+export const PLAZA_SETBACK_Z = { west: [136, 182], east: [136, 184] } as const;
+/** Grilla propia de la isla, en coordenadas reales. */
+export const PLAZA_GRID = { originX: 58, originZ: PLAZA.cz - PLAZA.halfLength, width: 24, depth: PLAZA.halfLength * 2 } as const;
+
+/** 0 fuera de la plaza, 1 a la altura del Obelisco, con una curva de coseno entre medio. */
+export function plazaBulge(z: number) {
+  const t = (z - PLAZA.cz) / PLAZA.halfLength;
+  return Math.abs(t) >= 1 ? 0 : 0.5 * (1 + Math.cos(Math.PI * t));
+}
+
+export const plazaShift = (z: number) => PLAZA.spread * plazaBulge(z);
+export const islandHalfWidth = (z: number) => MEDIAN_HALF + plazaShift(z);
+
+/** De la avenida recta al mundo, para calzadas y veredas: se corre hacia afuera frente a la plaza. */
+export function avenueToWorldX(x: number, z: number) {
+  const shift = plazaShift(z);
+  if (shift === 0 || x < AVENUE.westSidewalk[0] || x > AVENUE.eastSidewalk[1]) return x;
+  if (x > AVENUE.median[0] && x < AVENUE.median[1]) return x;
+  return x < PLAZA.centerX ? x - shift : x + shift;
+}
+
+/** Tile de la isla en una celda (coordenadas del centro de la celda). */
+export function plazaTileFor(x: number, z: number): TileId {
+  const dx = x - PLAZA.centerX;
+  const dz = z - PLAZA.cz;
+  if (Math.hypot(dx, dz) < 4) return TILE.PAVER;
+  if (Math.abs(dz) > 11.5) {
+    // Césped en las dos puntas con un camino al medio y canteros de flores.
+    if (Math.abs(dx) < 1.5) return TILE.PAVER;
+    const hash = (Math.imul(Math.floor(x), 73856093) ^ Math.imul(Math.floor(z), 19349663)) >>> 0;
+    return hash % 9 === 0 ? TILE.FLOWERS : TILE.LAWN;
+  }
+  return TILE.PLAZA_STONE;
+}
+
+/**
+ * Obelisco de 20 u con la punta: a 360 px internos ocupa 262 px y entra entero en
+ * pantalla desde el spawn. Base angosta para la proporción de obelisco.
+ */
+export const OBELISK = { x: PLAZA.centerX, z: PLAZA.cz, base: 3.5, top: 2.25, height: 17.5, tip: 2.5 } as const;
 
 const inCrossStreet = (z0: number, z1: number, margin = 0) =>
   CROSS_STREETS.some(([s, e]) => z0 < e + margin && z1 > s - margin);
 
+const inPlaza = (z0: number, z1: number, margin = 0) =>
+  z0 < PLAZA.cz + PLAZA.halfLength + margin && z1 > PLAZA.cz - PLAZA.halfLength - margin;
+
 const PLANTER_ZS = (() => {
   const zs: number[] = [];
-  for (let z = 50; z < 246; z += 20) {
-    const overlapsPlaza = z < OBELISK_PLAZA[1] && z + 6 > OBELISK_PLAZA[0];
-    if (!inCrossStreet(z, z + 6, 2) && !overlapsPlaza) zs.push(z);
+  for (let z = 50; z < MAP.maxZ - EDGE_FADE; z += 20) {
+    if (!inCrossStreet(z, z + 6, 2) && !inPlaza(z, z + 6, 2)) zs.push(z);
   }
   return zs;
 })();
@@ -116,12 +174,14 @@ export function buildRegions(): Region[] {
     // Veredas y calzadas de la 9 de Julio
     { x0: wsx0, z0: 22, x1: wsx1, z1: MAP.maxZ, tile: TILE.SIDEWALK },
     { x0: esx0, z0: 22, x1: esx1, z1: MAP.maxZ, tile: TILE.SIDEWALK },
+    // Donde los edificios retroceden frente a la plaza la vereda sigue hasta la fachada.
+    { x0: wsx0 - PLAZA.spread, z0: PLAZA_SETBACK_Z.west[0], x1: wsx0, z1: PLAZA_SETBACK_Z.west[1], tile: TILE.SIDEWALK },
+    { x0: esx1, z0: PLAZA_SETBACK_Z.east[0], x1: esx1 + PLAZA.spread, z1: PLAZA_SETBACK_Z.east[1], tile: TILE.SIDEWALK },
     { x0: wrx0, z0: AVENUE.turnaround[0], x1: erx1, z1: MAP.maxZ, tile: TILE.ASPHALT },
     { x0: AVENUE.westBusLane[0], z0: AVENUE.medianTipZ, x1: AVENUE.westBusLane[1], z1: MAP.maxZ, tile: TILE.BUS_LANE },
     { x0: AVENUE.eastBusLane[0], z0: AVENUE.medianTipZ, x1: AVENUE.eastBusLane[1], z1: MAP.maxZ, tile: TILE.BUS_LANE },
-    // Cantero central y plaza del Obelisco
+    // Cantero central (frente a la plaza lo reemplaza la grilla de la isla)
     { x0: mx0, z0: AVENUE.medianTipZ, x1: mx1, z1: MAP.maxZ, tile: TILE.PLAZA },
-    { x0: mx0, z0: OBELISK_PLAZA[0], x1: mx1, z1: OBELISK_PLAZA[1], tile: TILE.PAVER },
   );
   for (const z of PLANTER_ZS) regions.push({ x0: 67, z0: z, x1: 73, z1: z + 6, tile: TILE.PLANTER });
 
@@ -204,7 +264,7 @@ const BLOCK_SEGMENTS: readonly (readonly [number, number])[] = [
   [22, 58],
   [66, 128],
   [136, 214],
-  [222, 250],
+  [222, MAP.maxZ],
 ];
 
 const FILLER_WALLS: readonly PaletteToken[] = ['peach', 'sand', 'coral', 'sky', 'cream', 'amber'];
@@ -248,6 +308,15 @@ function fillerRow(
   return buildings;
 }
 
+/** Los edificios frente a la plaza retroceden lo mismo que se corren las veredas. */
+function plazaSetback(b: CityBuilding): CityBuilding {
+  const [ws, we] = PLAZA_SETBACK_Z.west;
+  const [es, ee] = PLAZA_SETBACK_Z.east;
+  if (b.x1 === AVENUE.westSidewalk[0] && b.z0 >= ws && b.z1 <= we) return { ...b, x1: b.x1 - PLAZA.spread };
+  if (b.x0 === AVENUE.eastSidewalk[1] && b.z0 >= es && b.z1 <= ee) return { ...b, x0: b.x0 + PLAZA.spread };
+  return b;
+}
+
 export function buildBuildings(): CityBuilding[] {
   const west = row('oeste', 30, 44, '+x', [
     [22, 38, 4, 'peach', 'balcon', 'local'],
@@ -261,7 +330,9 @@ export function buildBuildings(): CityBuilding[] {
     [170, 182, 3, 'coral', 'balcon', 'puerta'],
     [182, 202, 2, 'sky', 'liso', 'abierto', { landmark: 'lavadero' }],
     [202, 214, 4, 'sky', 'balcon', 'local'],
-    [222, 250, 3, 'peach', 'balcon', 'local'],
+    [222, 246, 3, 'peach', 'balcon', 'local'],
+    [246, 266, 5, 'coral', 'deco', 'local'],
+    [266, 290, 4, 'sky', 'balcon', 'puerta'],
   ]);
   /*
    * Los locales comunes del lado este miran a la avenida (se ven girando la cámara).
@@ -283,8 +354,15 @@ export function buildBuildings(): CityBuilding[] {
     [198, 214, 1, 'line', 'liso', 'garage', { landmark: 'taller', front: '+z' }],
     [222, 234, 1, 'cream', 'liso', 'local'],
     [234, 250, 3, 'peach', 'balcon', 'local'],
+    [250, 270, 2, 'sand', 'liso', 'local'],
+    [270, 290, 4, 'cream', 'deco', 'local'],
   ]);
-  return [...fillerRow('relleno-oeste', 4, 24, 3, 6, 7), ...west, ...east, ...fillerRow('relleno-este', 116, 140, 2, 3, 11, { lowAfterStreets: true, front: '-x' })];
+  return [
+    ...fillerRow('relleno-oeste', 4, 24, 3, 6, 7),
+    ...west.map(plazaSetback),
+    ...east.map(plazaSetback),
+    ...fillerRow('relleno-este', 116, 140, 2, 3, 11, { lowAfterStreets: true, front: '-x' }),
+  ];
 }
 
 // ── Props ───────────────────────────────────────────────────────────────────
@@ -297,12 +375,35 @@ export interface CityProps {
   newsstand: { x: number; z: number };
   phoneBooth: { x: number; z: number };
   avocadoCrates: readonly (readonly [number, number])[];
+  /** Plaza de la República: letras de plantas "BA" y el mástil con la bandera. */
+  plaza: {
+    letters: { x: number; z: number; pixel: number };
+    flag: { x: number; z: number };
+  };
+}
+
+/**
+ * Letras "BA": cada píxel de la fuente de 5×7 es un cubo de seto. La fila corre en
+ * diagonal y mira hacia +x/+z, de frente a la cámara inicial: se leen derechas.
+ */
+export const BA_LETTERS = { x: PLAZA.centerX, z: 144, pixel: 0.8, gap: 1, angle: Math.PI / 4 } as const;
+
+/** La colisión de las letras: cuadrados a lo largo de la diagonal (una sola caja taparía media plaza). */
+export function lettersRects(): Rect[] {
+  const width = 5 * BA_LETTERS.pixel * 2 + BA_LETTERS.gap;
+  const rects: Rect[] = [];
+  for (let t = -width / 2 + 0.5; t <= width / 2 - 0.5 + 1e-6; t += 1) {
+    const x = BA_LETTERS.x + t * Math.cos(BA_LETTERS.angle);
+    const z = BA_LETTERS.z - t * Math.sin(BA_LETTERS.angle);
+    rects.push({ minX: x - 0.6, maxX: x + 0.6, minZ: z - 0.6, maxZ: z + 0.6 });
+  }
+  return rects;
 }
 
 /*
  * La colisión es una grilla de 1 u: un obstáculo bloquea las celdas enteras que toca.
  * Los props van centrados en su celda (coordenadas .5) y los recorridos de peatones
- * pasan por celdas vecinas libres.
+ * pasan por celdas vecinas libres. Lo que está en las veredas se corre con la plaza.
  */
 export function buildProps(): CityProps {
   const palms: [number, number][] = [];
@@ -310,45 +411,57 @@ export function buildProps(): CityProps {
   // Frente a los locales del lado oeste no van palmeras ni faroles: taparían los carteles.
   const westFronts = buildBuildings().filter((b) => b.landmark && b.front === '+x');
   const inFrontOfLandmark = (z: number) => westFronts.some((b) => z > b.z0 - 1 && z < b.z1 + 1);
+  // Corridos con la plaza pero centrados en su celda: si no, un farol toca dos celdas y
+  // corta el recorrido de los peatones que pasa al lado.
+  const sidewalk = (x: number, z: number): [number, number] => [Math.floor(avenueToWorldX(x, z)) + 0.5, z];
+
   for (const z of PLANTER_ZS) palms.push([68.5, z + 3.5], [71.5, z + 2.5]);
-  palms.push([67.5, 152.5], [72.5, 152.5], [67.5, 169.5], [72.5, 169.5]);
   for (let x = 8.5; x < 138; x += 16) palms.push([x, 11.5]);
-  for (let z = 36.5; z < 248; z += 24) {
+  for (let z = 36.5; z < MAP.maxZ - EDGE_FADE; z += 24) {
     if (inCrossStreet(z - 1, z + 1, 6)) continue;
-    palms.push([90.5, z]);
-    if (!inFrontOfLandmark(z)) palms.push([49.5, z]);
+    palms.push(sidewalk(90.5, z));
+    if (!inFrontOfLandmark(z)) palms.push(sidewalk(49.5, z));
   }
-  for (let z = 26.5; z < 248; z += 24) {
+  for (let z = 26.5; z < MAP.maxZ - EDGE_FADE; z += 24) {
     if (inCrossStreet(z - 1, z + 1, 6)) continue;
-    lamps.push([90.5, z]);
-    if (!inFrontOfLandmark(z)) lamps.push([49.5, z]);
+    lamps.push(sidewalk(90.5, z));
+    if (!inFrontOfLandmark(z)) lamps.push(sidewalk(49.5, z));
   }
   for (const z of PLANTER_ZS) {
     const lz = z + 13.5;
-    if (!inCrossStreet(lz - 1, lz + 1, 2) && !(lz > OBELISK_PLAZA[0] - 2 && lz < OBELISK_PLAZA[1] + 2)) lamps.push([70.5, lz]);
+    if (!inCrossStreet(lz - 1, lz + 1, 2) && !inPlaza(lz - 1, lz + 1, 2)) lamps.push([70.5, lz]);
   }
+  // Faroles altos de la plaza, en las cuatro esquinas del paseo alrededor del Obelisco.
+  lamps.push([62.5, 151.5], [77.5, 151.5], [62.5, 168.5], [77.5, 168.5]);
   for (let x = 12.5; x < 138; x += 16) lamps.push([x, 16.5]);
 
   const trafficLights: { x: number; z: number; flamingo: boolean }[] = [];
   CROSS_STREETS.forEach(([zs, ze], i) => {
-    trafficLights.push({ x: 49.5, z: zs - 1.5, flamingo: i === 1 }, { x: 90.5, z: ze + 1.5, flamingo: false });
+    trafficLights.push(
+      { x: sidewalk(49.5, zs - 1.5)[0], z: zs - 1.5, flamingo: i === 1 },
+      { x: sidewalk(90.5, ze + 1.5)[0], z: ze + 1.5, flamingo: false },
+    );
   });
 
   const benches: { x: number; z: number; along: 'x' | 'z' }[] = [];
   for (let x = 20; x < 136; x += 24) if (x < 40 || x > 100) benches.push({ x, z: 21.5, along: 'x' });
-  benches.push({ x: 66.5, z: 156, along: 'z' }, { x: 73.5, z: 156, along: 'z' });
+  benches.push({ x: 65.5, z: 163, along: 'z' }, { x: 74.5, z: 163, along: 'z' });
 
   return {
     palms,
     lamps,
     benches,
     trafficLights,
-    newsstand: { x: 70, z: 153 },
+    newsstand: { x: 72, z: 154 },
     phoneBooth: { x: 74, z: 21.5 },
     avocadoCrates: [
       [44.5, 99.5],
       [44.5, 104.5],
     ],
+    plaza: {
+      letters: { x: BA_LETTERS.x, z: BA_LETTERS.z, pixel: BA_LETTERS.pixel },
+      flag: { x: 73.5, z: 176 },
+    },
   };
 }
 
@@ -356,7 +469,8 @@ export function buildProps(): CityProps {
 
 export const CITY_ZONES: readonly Zone[] = [
   { ubicacion: 'obelisco', x: 70, z: 167 },
-  { ubicacion: 'torre-reclee', x: 47, z: 160 },
+  // Frente a la Torre, que retrocede con la plaza: 3 u delante de la fachada.
+  { ubicacion: 'torre-reclee', x: AVENUE.westSidewalk[0] - PLAZA.spread + 3, z: 160 },
   { ubicacion: 'palteria', x: 47, z: 102 },
   { ubicacion: 'lavadero', x: 47, z: 192 },
   { ubicacion: 'estudio-foto', x: 103, z: 61 },
@@ -365,7 +479,7 @@ export const CITY_ZONES: readonly Zone[] = [
   { ubicacion: 'cabina', x: 70, z: 19 },
 ];
 
-/** En el cantero, al noroeste del Obelisco: entra entero en pantalla, apenas a la izquierda del centro. */
+/** En la plaza, al noroeste del Obelisco: entra entero en pantalla, apenas a la izquierda del centro. */
 export const CITY_SPAWN = { x: 66.5, z: 149.5 } as const;
 
 export type VehicleKind = 'auto' | 'colectivo';
@@ -383,29 +497,27 @@ export const TRAFFIC = {
   /** El giro de abajo queda entero fuera del mapa: la cámara nunca lo muestra. */
   zEnd: MAP.maxZ + 2,
   lanes: [
-    { westX: 52.5, eastX: 87.5, kind: 'colectivo', count: 5, speed: 7 },
-    { westX: 57.5, eastX: 82.5, kind: 'auto', count: 10, speed: 8 },
-    { westX: 62.5, eastX: 77.5, kind: 'auto', count: 12, speed: 9 },
+    { westX: 52.5, eastX: 87.5, kind: 'colectivo', count: 6, speed: 7 },
+    { westX: 57.5, eastX: 82.5, kind: 'auto', count: 11, speed: 8 },
+    { westX: 62.5, eastX: 77.5, kind: 'auto', count: 13, speed: 9 },
   ] satisfies TrafficLane[],
   /** Semáforos: la trompa de un vehículo no pasa estas líneas en rojo. */
   lights: CROSS_STREETS.map(([zs, ze], i) => ({ stopNorthbound: zs - 5.2, stopSouthbound: ze + 5.2, offset: i * 6 })),
 } as const;
 
-export interface PedestrianRoute {
-  x0: number;
-  z0: number;
-  x1: number;
-  z1: number;
-  count: number;
-}
+export type PedestrianRoute =
+  | { kind: 'rect'; x0: number; z0: number; x1: number; z1: number; count: number }
+  | { kind: 'ellipse'; cx: number; cz: number; rx: number; rz: number; count: number };
 
 export const PEDESTRIAN_ROUTES: readonly PedestrianRoute[] = [
-  { x0: 46, z0: 24, x1: 48, z1: 248, count: 6 },
-  { x0: 92, z0: 24, x1: 94, z1: 248, count: 5 },
-  { x0: 66, z0: 46, x1: 74, z1: 148, count: 2 },
-  { x0: 66, z0: 174, x1: 74, z1: 248, count: 2 },
-  { x0: 6, z0: 18, x1: 136, z1: 20, count: 4 },
+  { kind: 'rect', x0: 46, z0: 24, x1: 48, z1: 268, count: 7 },
+  { kind: 'rect', x0: 92, z0: 24, x1: 94, z1: 268, count: 6 },
+  { kind: 'rect', x0: 66, z0: 46, x1: 74, z1: 134, count: 2 },
+  { kind: 'rect', x0: 66, z0: 186, x1: 74, z1: 268, count: 2 },
+  { kind: 'rect', x0: 6, z0: 18, x1: 136, z1: 20, count: 4 },
+  // El paseo alrededor del Obelisco.
+  { kind: 'ellipse', cx: PLAZA.centerX, cz: PLAZA.cz, rx: 8, rz: 10, count: 5 },
 ];
 
 /** Textos de los carteles de la ciudad (la fuente pixel tiene que poder dibujarlos). */
-export const SIGN_TEXTS = ['reclee', 'LAVADERO', 'PALTERÍA', 'pip', 'TOCAPP', 'BLUE HOUR', 'TALLER', 'DIARIOS', 'TELÉFONO'] as const;
+export const SIGN_TEXTS = ['reclee', 'LAVADERO', 'PALTERÍA', 'pip', 'TOCAPP', 'BLUE HOUR', 'TALLER', 'DIARIOS', 'TELÉFONO', 'BA'] as const;

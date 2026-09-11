@@ -319,6 +319,37 @@ export function newsstand(p: Palette) {
   return canvas;
 }
 
+/** Bandera argentina flameando: tres frames, con una columna libre entre frame y frame. */
+export const FLAG_FRAME = { width: 36, height: 28 } as const;
+
+export function argentineFlag(p: Palette) {
+  const W = FLAG_FRAME.width;
+  const flagW = 34;
+  const flagH = 22;
+  const pad = 3;
+  const canvas = paintCanvas(W * 3, FLAG_FRAME.height, (painter) => {
+    for (let frame = 0; frame < 3; frame++) {
+      // La ola crece hacia la punta libre; junto al mástil la bandera no se mueve.
+      const wave = (x: number) => Math.round(Math.sin(x / 5 + frame * 2.1) * 1.8 * (x / flagW));
+      for (let x = 0; x < flagW; x++) {
+        for (let y = 0; y < flagH; y++) {
+          const color = y < 7 || y >= 15 ? p.sky : p.cream;
+          painter.px(frame * W + x, y + pad + wave(x), color);
+        }
+      }
+      const sx = frame * W + 15;
+      const sy = 9 + pad + wave(16);
+      painter.rect(sx, sy, 4, 4, p.amber);
+      painter.px(sx + 1, sy - 1, p.orange);
+      painter.px(sx + 2, sy + 4, p.orange);
+      painter.px(sx - 1, sy + 2, p.orange);
+      painter.px(sx + 4, sy + 1, p.orange);
+    }
+  });
+  outlineCanvas(canvas, p.line);
+  return canvas;
+}
+
 /** Flamenco parado en un semáforo: dos frames (apoya una pata o las dos). */
 export function flamingo(p: Palette) {
   const W = 22;
