@@ -1,4 +1,5 @@
 import { getCollection, type CollectionEntry } from 'astro:content';
+import { validarLugares } from './lugares';
 
 /*
  * Forma serializable del contenido. La consumen tanto la versión lectura como
@@ -19,18 +20,31 @@ export type ExperienciaData = Omit<CollectionEntry<'experiencia'>['data'], 'desd
   hasta: string | null;
 };
 
+export type LugarData = CollectionEntry<'lugares'>['data'] & {
+  id: string;
+  /** Cuerpo en markdown ya renderizado; vacío si el lugar solo muestra fichas. */
+  html: string;
+};
+
 export interface ContenidoData {
   proyectos: ProyectoData[];
   experiencia: ExperienciaData[];
+  lugares: LugarData[];
 }
 
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);
 
 export async function getContenido(): Promise<ContenidoData> {
-  const [proyectos, experiencia] = await Promise.all([
+  const [proyectos, experiencia, lugares] = await Promise.all([
     getCollection('proyectos'),
     getCollection('experiencia'),
+    getCollection('lugares'),
   ]);
+
+  const lugaresData = lugares
+    .map((e) => ({ ...e.data, id: e.id, html: e.rendered?.html ?? '' }))
+    .sort((a, b) => a.orden - b.orden);
+  validarLugares(lugaresData);
 
   return {
     proyectos: proyectos
@@ -45,5 +59,6 @@ export async function getContenido(): Promise<ContenidoData> {
         hasta: e.data.hasta ? isoDate(e.data.hasta) : null,
       }))
       .sort((a, b) => a.orden - b.orden),
+    lugares: lugaresData,
   };
 }

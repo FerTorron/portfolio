@@ -18,7 +18,7 @@ export default function ProyectoCard({ proyecto }: Props) {
         <p className="font-mono text-xs uppercase text-amber">
           {proyecto.rol} · {proyecto.anio}
         </p>
-        <h2 className="font-display text-4xl uppercase">{proyecto.titulo}</h2>
+        <h3 className="font-display text-4xl uppercase">{proyecto.titulo}</h3>
       </header>
       <p className="text-peach">{proyecto.resumen}</p>
       {/* HTML generado en build desde el markdown del repo: contenido propio, no de usuarios. */}

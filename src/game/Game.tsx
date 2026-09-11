@@ -3,6 +3,8 @@ import type { ContenidoData } from '@/lib/contenido';
 import type { DebugPanel } from './core/debug';
 import { Engine } from './core/engine';
 import { KeyboardInput } from './core/input';
+import HUD from './hud/HUD';
+import { createGameStore } from './state/store';
 import { StyleTest } from './world/style-test';
 
 interface Props {
@@ -14,6 +16,7 @@ const debugEnabled = () =>
 
 export default function Game({ data }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
+  const [store] = useState(createGameStore);
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
@@ -36,7 +39,22 @@ export default function Game({ data }: Props) {
 
     const running = engine;
     const input = new KeyboardInput();
-    running.onUpdate = (dt) => test.update(dt, input.axis());
+    running.onUpdate = (dt) => {
+      test.update(dt, input.axis());
+      const { x, z } = test.player.position;
+      // El store solo notifica si la zona cambió: React no se entera de cada frame.
+      store.getState().setZonaCercana(test.zones.update(x, z)?.ubicacion ?? null);
+    };
+    // E abre la zona cercana o cierra la que está abierta.
+    input.onInteract = () => {
+      const state = store.getState();
+      if (state.zonaAbierta) state.cerrarZona();
+      else if (state.zonaCercana) state.abrirZona(state.zonaCercana);
+    };
+    // Con un overlay abierto el jugador no se mueve y las teclas quedan para el overlay.
+    const unsubscribe = store.subscribe((state) => {
+      input.enabled = state.zonaAbierta === null;
+    });
     running.start();
 
     let disposed = false;
@@ -45,18 +63,21 @@ export default function Game({ data }: Props) {
       // lil-gui queda en un chunk aparte: no pesa en producción sin ?debug.
       import('./core/debug')
         .then(({ createDebugPanel }) => {
-          if (!disposed) panel = createDebugPanel(running, test, data);
+          if (!disposed) panel = createDebugPanel(running, test, data, store);
         })
         .catch((error: unknown) => console.warn('[vice-aires] no se pudo cargar el panel de debug', error));
     }
 
     return () => {
       disposed = true;
+      unsubscribe();
       panel?.destroy();
       input.dispose();
       running.dispose();
+      store.getState().cerrarZona();
+      store.getState().setZonaCercana(null);
     };
-  }, [data]);
+  }, [data, store]);
 
   if (failed) {
     return (
@@ -75,6 +96,7 @@ export default function Game({ data }: Props) {
       {/* El cielo no es geometría: el canvas es transparente y deja ver este degradé. */}
       <div className="sky-sunset absolute inset-0" aria-hidden="true" />
       <div ref={hostRef} className="absolute inset-0" />
+      <HUD store={store} contenido={data} />
     </div>
   );
 }

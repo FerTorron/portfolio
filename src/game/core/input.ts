@@ -11,26 +11,28 @@ const LEFT = ['KeyA', 'ArrowLeft'];
 const RIGHT = ['KeyD', 'ArrowRight'];
 const MOVEMENT = new Set([...UP, ...DOWN, ...LEFT, ...RIGHT]);
 const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
-
+const INTERACT = 'KeyE';
 const TEXT_INPUT_TYPES = new Set(['text', 'number', 'search', 'email', 'password', 'url', 'tel']);
 
 /**
  * Teclas que le pertenecen al elemento enfocado: cualquier tecla en un campo de
- * texto, y las flechas en un select. Un checkbox o un botón enfocados (por
- * ejemplo, después de tocar el panel de debug) no bloquean el movimiento.
+ * texto o en un select (un select cerrado salta a la opción que empieza con la
+ * letra apretada). Un checkbox, un botón o un link enfocados no bloquean al juego.
  */
 const belongsToFocusedElement = (event: KeyboardEvent) => {
   const target = event.target;
   if (!(target instanceof HTMLElement)) return false;
   if (target.isContentEditable || target instanceof HTMLTextAreaElement) return true;
   if (target instanceof HTMLInputElement) return TEXT_INPUT_TYPES.has(target.type);
-  // Un select cerrado y enfocado salta a la opción que empieza con la letra apretada.
-  if (target instanceof HTMLSelectElement) return true;
-  return false;
+  return target instanceof HTMLSelectElement;
 };
 
 export class KeyboardInput {
+  /** Se llama al apretar E (sin repetición automática). */
+  onInteract: (() => void) | null = null;
+
   private readonly pressed = new Set<string>();
+  private movementEnabled = true;
 
   constructor() {
     // Fase de captura: corre antes que cualquier stopPropagation de la página (el panel
@@ -41,6 +43,19 @@ export class KeyboardInput {
     // Si la ventana pierde el foco no llega el keyup: sin esto el personaje sigue caminando solo.
     window.addEventListener('blur', this.releaseAll);
     document.addEventListener('visibilitychange', this.handleVisibility);
+  }
+
+  /**
+   * Con el movimiento apagado (por ejemplo, con un overlay abierto) se sueltan todas
+   * las teclas y las flechas vuelven a scrollear la página. E sigue funcionando.
+   */
+  get enabled() {
+    return this.movementEnabled;
+  }
+
+  set enabled(value: boolean) {
+    this.movementEnabled = value;
+    if (!value) this.releaseAll();
   }
 
   axis(): Axis {
@@ -61,6 +76,7 @@ export class KeyboardInput {
     window.removeEventListener('blur', this.releaseAll);
     document.removeEventListener('visibilitychange', this.handleVisibility);
     this.pressed.clear();
+    this.onInteract = null;
   }
 
   private readonly handleKeyDown = (event: KeyboardEvent) => {
@@ -71,8 +87,15 @@ export class KeyboardInput {
       return;
     }
     // Escribir en un campo (por ejemplo, el panel de debug) no mueve al personaje.
-    if (!MOVEMENT.has(event.code) || belongsToFocusedElement(event)) return;
-    if (event.ctrlKey || event.altKey) return;
+    if (belongsToFocusedElement(event) || event.ctrlKey || event.altKey) return;
+
+    if (event.code === INTERACT) {
+      // Con la tecla mantenida el sistema repite keydown: sin esto abriría y cerraría en loop.
+      if (!event.repeat) this.onInteract?.();
+      return;
+    }
+
+    if (!this.movementEnabled || !MOVEMENT.has(event.code)) return;
     this.pressed.add(event.code);
     if (ARROWS.has(event.code)) event.preventDefault();
   };

@@ -1,12 +1,19 @@
 import GUI from 'lil-gui';
 import type { StyleTest } from '@/game/world/style-test';
+import type { GameStore } from '@/game/state/store';
 import type { ContenidoData } from '@/lib/contenido';
 import type { Engine, PixelReport } from './engine';
 
 declare global {
   interface Window {
     /** Acceso de inspección solo con el panel de debug activo. */
-    __viceAires?: { engine: Engine; test: StyleTest; verifyPixels: () => PixelReport };
+    __viceAires?: {
+      engine: Engine;
+      test: StyleTest;
+      store: GameStore;
+      contenido: ContenidoData;
+      verifyPixels: () => PixelReport;
+    };
   }
 }
 
@@ -14,7 +21,12 @@ export interface DebugPanel {
   destroy(): void;
 }
 
-export function createDebugPanel(engine: Engine, test: StyleTest, data: ContenidoData): DebugPanel {
+export function createDebugPanel(
+  engine: Engine,
+  test: StyleTest,
+  data: ContenidoData,
+  store: GameStore,
+): DebugPanel {
   const s = test.settings;
   const gui = new GUI({ title: 'Vice Aires · debug', width: 320 });
 
@@ -23,6 +35,7 @@ export function createDebugPanel(engine: Engine, test: StyleTest, data: Contenid
     escala: '',
     snap: '',
     jugador: '',
+    zona: '',
     fps: '',
     frame: '',
     drawCalls: '',
@@ -68,6 +81,10 @@ export function createDebugPanel(engine: Engine, test: StyleTest, data: Contenid
   player.addColor(s.player, 'hair').name('pelo').onChange(applyPlayer);
   readout(player, 'jugador', 'posición');
   player.add({ volver: () => test.resetPlayer() }, 'volver').name('Volver al centro');
+
+  const zones = gui.addFolder('Zonas');
+  zones.add(s.zones, 'showMarkers').name('marcadores').onChange(() => test.applyZones());
+  readout(zones, 'zona', 'cercana / abierta');
 
   const light = gui.addFolder('Luz');
   light.add(s.light, 'elevation', 2, 70, 0.5).name('elevación °').onChange(applyLight);
@@ -134,6 +151,8 @@ export function createDebugPanel(engine: Engine, test: StyleTest, data: Contenid
     const player = test.player;
     const cell = test.collision.cellAt(player.position.x, player.position.z);
     info.jugador = `${player.position.x.toFixed(2)}, ${player.position.z.toFixed(2)} · celda ${cell.col},${cell.row} · ${player.facing} ${player.frame}`;
+    const state = store.getState();
+    info.zona = `${state.zonaCercana ?? '—'} / ${state.zonaAbierta ?? '—'}`;
     info.escala = `${g.scale}× · buffer ${g.bufferWidth}×${g.bufferHeight}`;
     info.snap = `${engine.stats.gridError.toFixed(4)} px`;
     info.fps = engine.stats.fps.toFixed(0);
@@ -143,7 +162,7 @@ export function createDebugPanel(engine: Engine, test: StyleTest, data: Contenid
   refresh();
   const interval = window.setInterval(refresh, 250);
 
-  window.__viceAires = { engine, test, verifyPixels: () => engine.verifyPixels() };
+  window.__viceAires = { engine, test, store, contenido: data, verifyPixels: () => engine.verifyPixels() };
 
   return {
     destroy() {

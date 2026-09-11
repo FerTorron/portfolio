@@ -293,6 +293,40 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
   coherencia de píxel a DPR 1 y 1,25, pero el personaje que la cámara sigue oscila
   hasta medio píxel interno alrededor del centro. Decidir mirándolo.
 
+### Zonas (Hito 2)
+
+- **Colección `lugares`** (`src/content/lugares/*.md`): un lugar por ubicación con
+  nombre en Vice Aires, sección del portfolio, verbo del prompt (`accion`), bajada,
+  `links` y cuerpo en markdown para las secciones de texto (bio, contacto, flujo
+  con IA). `src/lib/lugares.ts` hace fallar el build si falta o sobra uno.
+- **Ojo con el servidor de desarrollo:** al agregar una colección nueva en
+  `content.config.ts` hay que reiniciar `pnpm dev`; si no, la colección llega vacía
+  (el build y `astro check` sincronizan solos).
+- **`LugarContenido`** (`components/shared/`): arma todo lo de una ubicación
+  (encabezado, cuerpo, `ExperienciaCard` y `ProyectoCard` de esa ubicación). Lo usa
+  el overlay y lo puede usar la home por sección. Las cards usan `h3`.
+- **Estado** (`game/state/store.ts`): store vanilla de Zustand creado por instancia
+  de `Game`, con `zonaCercana` y `zonaAbierta`. El motor escribe cada frame, pero
+  el store devuelve el mismo estado si no cambió: React solo renderiza al cruzar
+  una zona (medido: 0 renders caminando, 1 al entrar, 1 al salir).
+- **Zonas** (`world/zones.ts`): `ZoneTracker` con radio de entrada 1,5 y de salida
+  1,8 (histéresis; medido: 1 cambio en 20 idas y vueltas sobre el borde). Los
+  puntos de zona van sobre celdas libres, a 1,5 u de la fachada; tests de
+  alcanzabilidad contra la grilla de colisión.
+- **Marcadores** (`world/markers.ts`): anillo de 48 px en el piso y flecha de 16 px
+  flotante, sin iluminación, en dos `InstancedMesh` (+4 draw calls). El vaivén sube
+  de a píxeles internos enteros y la posición pasa por `snapToPixelGrid`.
+- **Overlay** (`hud/ZoneOverlay.tsx`): `<dialog>` con `showModal()` (foco atrapado,
+  Escape, fondo inerte). Tailwind resetea el margen del dialog: `m-auto` es
+  necesario para centrarlo. Dentro de un contenedor `pointer-events-none`, el
+  dialog y el botón del prompt necesitan `pointer-events-auto`. Al abrir, el foco
+  va al título. Se cierra con E, Escape, el botón o un click en el fondo.
+- **Input con overlay abierto:** `KeyboardInput.enabled = false` suelta las teclas y
+  deja pasar las flechas para scrollear. E usa `onInteract` e ignora
+  `event.repeat` (mantenida abriría y cerraría en loop).
+- **Estilo del overlay y las cards:** funcional con los tokens. Se reemplaza cuando
+  se integre el diseño de la versión lectura.
+
 ### Verificación
 
 - Panel de debug: siempre en dev, en producción con `?debug`. "Verificar píxeles"
@@ -305,7 +339,9 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
 - **Hito 0 — Prueba de estilo:** escena mínima con el pipeline de render completo.
   ✅ Cerrado el 2026-09-11.
 - **Hito 1 — Movimiento:** personaje, caminata 4 direcciones, cámara, colisiones.
+  ✅ Cerrado el 2026-09-11.
 - **Hito 2 — Zonas:** marcadores, proximidad, prompt, overlay con contenido real.
+  ✅ Cerrado el 2026-09-11 (con textos placeholder).
 - **Hito 3 — La ciudad:** Obelisco, avenida, locales, colectivos en loop.
 - **Hito 4 — HUD:** minimapa, respeto, selector de personaje con palette swap.
 - **Hito 5 — Pulido:** audio, transiciones, pantalla de carga, mobile.

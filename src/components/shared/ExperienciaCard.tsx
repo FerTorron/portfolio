@@ -17,7 +17,7 @@ export default function ExperienciaCard({ experiencia }: Props) {
     <article className="flex flex-col gap-3 border border-line bg-panel p-6 text-cream">
       <header>
         <p className="font-mono text-xs uppercase text-amber">{periodo}</p>
-        <h2 className="font-display text-4xl uppercase">{experiencia.empresa}</h2>
+        <h3 className="font-display text-4xl uppercase">{experiencia.empresa}</h3>
         <p className="text-peach">{experiencia.rol}</p>
       </header>
       <p>{experiencia.resumen}</p>

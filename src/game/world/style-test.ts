@@ -3,7 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { CAMERA_PITCH, CAMERA_YAW, PPU } from '@/game/core/camera';
 import type { Engine } from '@/game/core/engine';
 import type { Axis } from '@/game/core/input';
-import { readPalette, type Palette, type PaletteToken } from '@/game/core/palette';
+import { readPalette, type Palette } from '@/game/core/palette';
 import { canvasTexture, outlineCanvas, paintCanvas } from '@/game/core/texture';
 import {
   FACINGS,
@@ -15,13 +15,25 @@ import {
 import { defaultSwapColors } from '@/game/entities/palette-swap';
 import { Player } from '@/game/entities/player';
 import { CharacterSprite } from '@/game/entities/sprite';
-import { CollisionGrid } from './collision';
+import type { CollisionGrid } from './collision';
 import { Lighting } from './lighting';
+import { ZoneMarkers } from './markers';
+import {
+  BUILDINGS,
+  BUILDING_SIZE,
+  GROUND_SIZE,
+  PALM_POSITIONS,
+  PLAYER_SPAWN,
+  ZONES,
+  createCollision,
+  type BuildingSpec,
+} from './test-layout';
+import { ZoneTracker } from './zones';
 
 /*
- * Escena de prueba de los Hitos 0 y 1: el look HD-2D y el movimiento del jugador
- * sobre una grilla de colisiones. Todo el arte se genera por código con la paleta.
- * Se reemplaza por city.ts en el Hito 3.
+ * Escena de prueba de los Hitos 0 a 2: el look HD-2D, el movimiento del jugador y
+ * las zonas. Todo el arte se genera por código con la paleta. La distribución vive
+ * en test-layout.ts. Se reemplaza por city.ts en el Hito 3.
  */
 
 export type CameraMode = 'seguir' | 'paneo' | 'orbita' | 'quieta';
@@ -40,6 +52,7 @@ export interface StyleTestSettings {
     shirt: string;
     hair: string;
   };
+  zones: { showMarkers: boolean };
   light: {
     elevation: number;
     azimuth: number;
@@ -55,32 +68,9 @@ export interface StyleTestSettings {
   palms: { rotation: number; upNormals: boolean };
 }
 
-interface BuildingSpec {
-  name: string;
-  height: number;
-  wall: PaletteToken;
-  x: number;
-  z: number;
-}
-
 const DEG = Math.PI / 180;
-const GROUND_SIZE = 32;
 /** Una textura de fachada de 64 px cubre 4 unidades: un piso de edificio. */
 const FACADE_UNITS = 64 / PPU;
-const BUILDING_SIZE = 4;
-const BUILDINGS: readonly BuildingSpec[] = [
-  { name: 'edificio-a', height: 8, wall: 'coral', x: -4, z: -4 },
-  // Ubicados para que ninguno quede entero bajo la sombra del otro con el sol por defecto.
-  { name: 'edificio-b', height: 12, wall: 'sky', x: -8, z: 2 },
-];
-const PALM_POSITIONS: readonly [number, number][] = [
-  [0, -4],
-  [3, 3],
-  [-3, 5],
-  [8, 4],
-];
-const PALM_TRUNK_RADIUS = 0.3;
-export const PLAYER_SPAWN = { x: 0.5, z: 0.5 } as const;
 /**
  * Cuánto se adelanta el sprite hacia la cámara para no meterse en las paredes.
  * Medido: sin sesgo se mete en el muro; desde 0.1 no. Con 0.5 o más queda
@@ -102,6 +92,7 @@ function defaultSettings(p: Palette): StyleTestSettings {
       depthBias: SPRITE_DEPTH_BIAS,
       ...swap,
     },
+    zones: { showMarkers: true },
     // Elegidos comparando capturas: piso luminoso, fachadas sin quemarse y sombras
     // turquesa suaves (con --teal puro la sombra sobre la arena se ve verde).
     light: {
@@ -126,11 +117,14 @@ export class StyleTest {
   readonly lighting: Lighting;
   readonly collision: CollisionGrid;
   readonly player: Player;
+  readonly zones = new ZoneTracker(ZONES);
+  readonly markers: ZoneMarkers;
 
   private readonly palms: THREE.InstancedMesh;
   private palmUpNormals: boolean;
   private readonly collisionOverlay: THREE.InstancedMesh;
   private readonly fog: THREE.Fog;
+  private time = 0;
   private phase = 0;
   private orbitYaw = CAMERA_YAW;
   private readonly axisRight = new THREE.Vector3();
@@ -151,6 +145,9 @@ export class StyleTest {
     this.collision = createCollision();
     this.collisionOverlay = createCollisionOverlay(this.collision, palette);
     scene.add(this.collisionOverlay);
+
+    this.markers = new ZoneMarkers(ZONES, palette);
+    scene.add(this.markers.rings, this.markers.arrows);
 
     const { skin, shirt, hair } = this.settings.player;
     const sprite = new CharacterSprite({
@@ -174,14 +171,17 @@ export class StyleTest {
     this.applyRender();
     this.applyCamera();
     this.applyPlayer();
+    this.applyZones();
     this.applyLight();
     this.applyFog();
     this.applyPalms();
+    this.markers.update(engine.iso, 0);
   }
 
   update(deltaSeconds: number, axis: Axis) {
     const { mode, speed } = this.settings.camera;
     const iso = this.engine.iso;
+    this.time += deltaSeconds;
 
     // Los ángulos se actualizan antes que el jugador: su sprite se redondea con la base de la cámara.
     if (mode === 'orbita') {
@@ -204,6 +204,8 @@ export class StyleTest {
     } else if (mode === 'orbita') {
       iso.focus.set(0, 0, 0);
     }
+
+    this.markers.update(iso, this.time);
   }
 
   resetPlayer() {
@@ -237,6 +239,10 @@ export class StyleTest {
     this.engine.subpixel = s.subpixel;
     this.player.sprite.setDepthBias(s.depthBias);
     this.player.sprite.setSwapColors({ skin: s.skin, shirt: s.shirt, hair: s.hair });
+  }
+
+  applyZones() {
+    this.markers.setVisible(this.settings.zones.showMarkers);
   }
 
   applyLight() {
@@ -303,28 +309,6 @@ export class StyleTest {
 }
 
 // ── Colisiones ──────────────────────────────────────────────────────────────
-
-function createCollision() {
-  const half = GROUND_SIZE / 2;
-  const grid = new CollisionGrid(GROUND_SIZE, GROUND_SIZE, -half, -half, 1);
-  for (const b of BUILDINGS) {
-    grid.blockRect({
-      minX: b.x - BUILDING_SIZE / 2,
-      maxX: b.x + BUILDING_SIZE / 2,
-      minZ: b.z - BUILDING_SIZE / 2,
-      maxZ: b.z + BUILDING_SIZE / 2,
-    });
-  }
-  for (const [x, z] of PALM_POSITIONS) {
-    grid.blockRect({
-      minX: x - PALM_TRUNK_RADIUS,
-      maxX: x + PALM_TRUNK_RADIUS,
-      minZ: z - PALM_TRUNK_RADIUS,
-      maxZ: z + PALM_TRUNK_RADIUS,
-    });
-  }
-  return grid;
-}
 
 /** Celdas bloqueadas pintadas sobre el piso (solo debug, apagado por defecto). */
 function createCollisionOverlay(grid: CollisionGrid, p: Palette) {

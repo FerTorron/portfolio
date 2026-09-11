@@ -1,0 +1,69 @@
+import type { ContenidoData } from '@/lib/contenido';
+import type { Ubicacion } from '@/lib/ubicaciones';
+import ExperienciaCard from './ExperienciaCard';
+import ProyectoCard from './ProyectoCard';
+
+interface Props {
+  ubicacion: Ubicacion;
+  contenido: ContenidoData;
+  /** id del título, para `aria-labelledby` de un diálogo. */
+  titleId?: string;
+}
+
+/** Todo lo que corresponde a una ubicación: encabezado, texto, experiencia y proyectos. */
+export default function LugarContenido({ ubicacion, contenido, titleId }: Props) {
+  const lugar = contenido.lugares.find((l) => l.ubicacion === ubicacion);
+  if (!lugar) return null;
+  const experiencias = contenido.experiencia.filter((e) => e.ubicacion === ubicacion);
+  const proyectos = contenido.proyectos.filter((p) => p.ubicacion === ubicacion);
+
+  return (
+    <section className="flex flex-col gap-6">
+      <header className="flex flex-col gap-2">
+        <p className="font-mono text-xs uppercase tracking-widest text-coral">{lugar.seccion}</p>
+        <h2 id={titleId} tabIndex={-1} className="font-display text-5xl uppercase leading-none outline-none">
+          {lugar.nombre}
+        </h2>
+        <p className="text-lg">{lugar.bajada}</p>
+      </header>
+
+      {lugar.html && (
+        // HTML generado en build desde el markdown del repo: contenido propio, no de usuarios.
+        <div className="contenido-md" dangerouslySetInnerHTML={{ __html: lugar.html }} />
+      )}
+
+      {experiencias.length > 0 && (
+        <div className="flex flex-col gap-4">
+          {experiencias.map((e) => (
+            <ExperienciaCard key={e.id} experiencia={e} />
+          ))}
+        </div>
+      )}
+
+      {proyectos.length > 0 && (
+        <div className="flex flex-col gap-4">
+          {proyectos.map((p) => (
+            <ProyectoCard key={p.id} proyecto={p} />
+          ))}
+        </div>
+      )}
+
+      {lugar.links.length > 0 && (
+        <ul className="flex flex-wrap gap-4 font-mono text-sm">
+          {lugar.links.map((link) => (
+            <li key={link.url}>
+              <a
+                href={link.url}
+                target="_blank"
+                rel="noreferrer"
+                className="underline decoration-pink decoration-2 underline-offset-4"
+              >
+                {link.etiqueta}
+              </a>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}

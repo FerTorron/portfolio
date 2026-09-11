@@ -46,4 +46,24 @@ const experiencia = defineCollection({
     }),
 });
 
-export const collections = { proyectos, experiencia };
+/**
+ * Un lugar por ubicación del mapa: cómo se llama en Vice Aires, qué sección del
+ * portfolio es y, para los lugares de texto (bio, contacto, flujo con IA), el
+ * cuerpo en markdown. Que haya exactamente uno por ubicación se valida en
+ * src/lib/lugares.ts.
+ */
+const lugares = defineCollection({
+  loader: glob({ base: './src/content/lugares', pattern: '**/*.md' }),
+  schema: z.object({
+    ubicacion,
+    nombre: z.string().min(1),
+    seccion: z.string().min(1),
+    /** Verbo del prompt: "Entrar", "Leer la placa", "Llamar". */
+    accion: z.string().min(1).default('Entrar'),
+    bajada: z.string().min(1).max(200),
+    links: z.array(z.object({ etiqueta: z.string().min(1), url: z.url() })).default([]),
+    orden: z.number().int(),
+  }),
+});
+
+export const collections = { proyectos, experiencia, lugares };
