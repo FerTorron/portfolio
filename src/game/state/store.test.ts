@@ -77,6 +77,26 @@ describe('store del juego', () => {
     expect(createGameStore(storage).getState().sonido).toBe(false);
   });
 
+  it('el mapa no se abre con otro overlay y los bloquea mientras está abierto', () => {
+    const store = createGameStore(null);
+    store.getState().abrirZona('obelisco');
+    store.getState().abrirMapa();
+    expect(store.getState().mapaAbierto).toBe(false);
+    store.getState().cerrarZona();
+
+    store.getState().abrirMapa();
+    expect(store.getState().mapaAbierto).toBe(true);
+    store.getState().abrirZona('taller');
+    store.getState().abrirSelector();
+    expect(store.getState().zonaAbierta).toBeNull();
+    expect(store.getState().selectorAbierto).toBe(false);
+    expect(store.getState().visitadas).toEqual(['obelisco']);
+
+    store.getState().setDestino('lavadero');
+    store.getState().cerrarMapa();
+    expect(store.getState().destino).toBe('lavadero');
+  });
+
   it('el selector y la ficha de un lugar no se abren a la vez', () => {
     const store = createGameStore(null);
     store.getState().abrirSelector();

@@ -47,5 +47,13 @@ export function buildMinimapData(data: CityData, zones: readonly Zone[], p: Pale
   const half = Math.ceil(OBELISK.base / 2);
   for (let z = OBELISK.z - half; z < OBELISK.z + half; z++) for (let x = OBELISK.x - half; x < OBELISK.x + half; x++) paint(x, z, 'night');
 
-  return { width, depth, originX, originZ, colors, pins: zones.map((zone) => ({ id: zone.ubicacion, x: zone.x, z: zone.z })) };
+  return {
+    width,
+    depth,
+    originX,
+    originZ,
+    colors,
+    pins: zones.map((zone) => ({ id: zone.ubicacion, x: zone.x, z: zone.z })),
+    buildings: data.buildings.map((b) => ({ x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, landmark: Boolean(b.landmark) })),
+  };
 }

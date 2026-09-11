@@ -114,39 +114,50 @@ export default function Game({ data }: Props) {
       // E (o el botón táctil) abre la zona cercana o cierra la que está abierta.
       const interact = () => {
         const state = store.getState();
-        if (state.selectorAbierto) return;
+        if (state.selectorAbierto || state.mapaAbierto) return;
         if (state.zonaAbierta) state.cerrarZona();
         else if (state.zonaCercana) state.abrirZona(state.zonaCercana);
       };
       input.onInteract = interact;
       interactRef.current = interact;
-      // Q y R (o el botón Girar) giran la vista 90°; con un overlay abierto no.
+      // R (o el botón Girar) gira la vista 90°, siempre hacia el mismo lado; con un overlay abierto no.
       const rotate = (direction: 1 | -1) => {
         const state = store.getState();
-        if (state.zonaAbierta || state.selectorAbierto) return;
+        if (state.zonaAbierta || state.selectorAbierto || state.mapaAbierto) return;
         scene.rotateView(direction);
         audio?.play('girar');
       };
       rotateRef.current = rotate;
       input.onShortcut = (shortcut) => {
         const state = store.getState();
-        if (shortcut === 'KeyM') state.alternarSonido();
-        else if (shortcut === 'KeyQ') rotate(-1);
-        else if (shortcut === 'KeyR') rotate(1);
-        else if (state.selectorAbierto) state.cerrarSelector();
-        else state.abrirSelector();
+        if (shortcut === 'KeyR') {
+          rotate(1);
+        } else if (shortcut === 'KeyM') {
+          if (state.mapaAbierto) state.cerrarMapa();
+          else if (scene.minimap) state.abrirMapa();
+        } else if (state.selectorAbierto) {
+          state.cerrarSelector();
+        } else {
+          state.abrirSelector();
+        }
       };
 
       const unsubscribe = store.subscribe((state, previous) => {
         // Con un overlay abierto el jugador no se mueve y las teclas quedan para el overlay.
-        input.enabled = state.zonaAbierta === null && !state.selectorAbierto;
+        input.enabled = state.zonaAbierta === null && !state.selectorAbierto && !state.mapaAbierto;
         if (state.personaje !== previous.personaje) applyPersonaje(state.personaje);
         if (state.sonido !== previous.sonido) audio?.setMuted(!state.sonido);
+        // Llegar al destino marcado en el mapa lo borra.
+        if (state.destino && state.zonaCercana === state.destino) state.setDestino(null);
 
+        const overlayCambio =
+          state.zonaAbierta !== previous.zonaAbierta ||
+          state.selectorAbierto !== previous.selectorAbierto ||
+          state.mapaAbierto !== previous.mapaAbierto;
         if (state.visitadas.length > previous.visitadas.length) {
           audio?.play(state.visitadas.length === UBICACIONES.length ? 'respetoTotal' : 'respeto');
-        } else if (state.zonaAbierta !== previous.zonaAbierta || state.selectorAbierto !== previous.selectorAbierto) {
-          audio?.play(state.zonaAbierta || state.selectorAbierto ? 'abrir' : 'cerrar');
+        } else if (overlayCambio) {
+          audio?.play(state.zonaAbierta || state.selectorAbierto || state.mapaAbierto ? 'abrir' : 'cerrar');
         } else if (state.zonaCercana && state.zonaCercana !== previous.zonaCercana) {
           audio?.play('zona');
         }
@@ -181,6 +192,7 @@ export default function Game({ data }: Props) {
         setListo(false);
         store.getState().cerrarZona();
         store.getState().cerrarSelector();
+        store.getState().cerrarMapa();
         store.getState().setZonaCercana(null);
       };
     };

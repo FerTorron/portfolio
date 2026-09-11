@@ -21,10 +21,11 @@ const SIZE = 96;
 /** Moverse menos que esto no cambia ningún píxel que valga redibujar. */
 const REDRAW_STEP = 0.35;
 
-/** Minimapa circular abajo a la izquierda, con su propio requestAnimationFrame. */
+/** Minimapa circular abajo a la izquierda, con su propio requestAnimationFrame. Un click abre el mapa. */
 export default function Minimap({ data, tracker, store }: Props) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const visitadas = useStore(store, (s) => s.visitadas);
+  const destino = useStore(store, (s) => s.destino);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -39,9 +40,12 @@ export default function Minimap({ data, tracker, store }: Props) {
       outline: hexToRgb(p.night),
       pin: hexToRgb(p.pink),
       pinVisited: hexToRgb(p.teal),
+      destination: hexToRgb(p.violet),
     };
     const image = ctx.createImageData(SIZE, SIZE);
     const visited = new Set<string>(visitadas);
+    const pin = destino ? data.pins.find((candidate) => candidate.id === destino) : undefined;
+    const destination = pin ? { x: pin.x, z: pin.z } : null;
     let frame = 0;
     let lastX = Number.NaN;
     let lastZ = Number.NaN;
@@ -58,24 +62,29 @@ export default function Minimap({ data, tracker, store }: Props) {
       }
       lastBlink = blink;
       lastYaw = tracker.yaw;
-      renderMinimap(image.data, SIZE, data, lastX, lastZ, style, visited, blink === 1, lastYaw);
+      renderMinimap(image.data, SIZE, data, lastX, lastZ, style, visited, blink === 1, { yawDeg: lastYaw, destination });
       ctx.putImageData(image, 0, 0);
     };
     draw();
     return () => cancelAnimationFrame(frame);
-  }, [data, tracker, visitadas]);
+  }, [data, tracker, visitadas, destino]);
 
   return (
     // Con pantalla táctil ese rincón es del joystick.
-    <div className="absolute bottom-4 left-4 hidden pointer-fine:sm:block">
+    <button
+      type="button"
+      onClick={() => store.getState().abrirMapa()}
+      aria-label="Abrir el mapa (M)"
+      title="Abrir el mapa (M)"
+      className="pointer-events-auto absolute bottom-4 left-4 hidden rounded-full pointer-fine:sm:block"
+    >
       <canvas
         ref={canvasRef}
         width={SIZE}
         height={SIZE}
-        role="img"
-        aria-label="Minimapa de Vice Aires: los pines rosas son lugares sin visitar y los turquesa, visitados"
+        aria-hidden="true"
         className="block size-48 drop-shadow-[4px_4px_0_var(--night)] [image-rendering:pixelated]"
       />
-    </div>
+    </button>
   );
 }

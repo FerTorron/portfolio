@@ -9,12 +9,13 @@ const STYLE: MinimapStyle = {
   outline: [5, 5, 5],
   pin: [6, 6, 6],
   pinVisited: [7, 7, 7],
+  destination: [8, 8, 8],
 };
 
 function flatMap(width: number, depth: number, rgb: Rgb, pins: MinimapData['pins'] = []): MinimapData {
   const colors = new Uint8Array(width * depth * 3);
   for (let i = 0; i < colors.length; i += 3) colors.set(rgb, i);
-  return { width, depth, originX: 0, originZ: 0, colors, pins };
+  return { width, depth, originX: 0, originZ: 0, colors, pins, buildings: [] };
 }
 
 const pixelAt = (pixels: Uint8ClampedArray, size: number, x: number, y: number) => {
@@ -44,7 +45,7 @@ describe('minimapa', () => {
     for (let z = 43; z <= 45; z++) for (let x = 43; x <= 45; x++) data.colors.set([200, 0, 0], (z * 64 + x) * 3);
     const pixels = new Uint8Array(size * size * 4);
     const clamped = new Uint8ClampedArray(pixels.buffer);
-    renderMinimap(clamped, size, data, 32.5, 32.5, STYLE, new Set(), false, 225);
+    renderMinimap(clamped, size, data, 32.5, 32.5, STYLE, new Set(), false, { yawDeg: 225 });
     const target = worldToMinimap(44.5 - 32.5, 44.5 - 32.5, 225);
     expect(target.v).toBeLessThan(0);
     expect(pixelAt(clamped, size, Math.floor(size / 2 + target.u), Math.floor(size / 2 + target.v))).toEqual([200, 0, 0, 255]);
@@ -93,6 +94,23 @@ describe('minimapa', () => {
     renderMinimap(pixels, size, data, 32, 32, STYLE, new Set(['visto']), false);
     const { u, v } = worldToMinimap(8, 0);
     expect(pixelAt(pixels, size, Math.floor(size / 2 + u), Math.floor(size / 2 + v)).slice(0, 3)).toEqual([...STYLE.pinVisited]);
+  });
+
+  it('marca el destino, aunque esté lejos', () => {
+    const size = 48;
+    const data = flatMap(64, 64, [10, 20, 30]);
+    const pixels = new Uint8ClampedArray(size * size * 4);
+    renderMinimap(pixels, size, data, 32, 32, STYLE, new Set(), false, { destination: { x: -400, z: -400 } });
+    let found = 0;
+    for (let y = 0; y < size; y++) {
+      for (let x = 0; x < size; x++) {
+        if (pixelAt(pixels, size, x, y)[0] !== STYLE.destination[0]) continue;
+        found++;
+        // (-1, -1) está arriba en pantalla: el destino queda pegado al borde de arriba.
+        expect(y).toBeLessThan(size / 2);
+      }
+    }
+    expect(found).toBeGreaterThan(0);
   });
 
   it('lee colores hex', () => {

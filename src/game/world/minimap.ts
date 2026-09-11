@@ -17,6 +17,8 @@ export interface MinimapData {
   /** RGB por tile; fila = z, columna = x. */
   colors: Uint8Array;
   pins: readonly { id: string; x: number; z: number }[];
+  /** Contornos para el mapa grande. */
+  buildings: readonly { x0: number; z0: number; x1: number; z1: number; landmark: boolean }[];
 }
 
 export interface MinimapStyle {
@@ -27,6 +29,13 @@ export interface MinimapStyle {
   outline: Rgb;
   pin: Rgb;
   pinVisited: Rgb;
+  destination: Rgb;
+}
+
+export interface MinimapOptions {
+  yawDeg?: number;
+  /** Destino marcado en el mapa grande. */
+  destination?: { x: number; z: number } | null;
 }
 
 /** Derecha y abajo de la pantalla, proyectadas sobre el piso, para un giro de cámara. */
@@ -38,6 +47,7 @@ const RIM = 2;
 
 const PIN = ['.ooo.', 'o###o', 'o###o', 'o###o', '.ooo.'];
 const PLAYER = ['..o..', '.o#o.', 'o###o', '.o#o.', '..o..'];
+const DESTINATION = ['...o...', '..o#o..', '.o###o.', 'o#####o', '.o###o.', '..o#o..', '...o...'];
 
 export function hexToRgb(hex: string): Rgb {
   const clean = hex.trim().replace('#', '');
@@ -90,7 +100,7 @@ export function renderMinimap(
   style: MinimapStyle,
   visited: ReadonlySet<string>,
   alt: boolean,
-  yawDeg = CAMERA_YAW,
+  { yawDeg = CAMERA_YAW, destination = null }: MinimapOptions = {},
 ) {
   const center = size / 2;
   const inner = center - RIM;
@@ -130,6 +140,16 @@ export function renderMinimap(
       v *= limit / distance;
     }
     stamp(pixels, size, inner, Math.floor(center + u), Math.floor(center + v), PIN, visited.has(pin.id) ? style.pinVisited : style.pin, style.outline);
+  }
+  if (destination) {
+    let { u, v } = worldToMinimap(destination.x - focusX, destination.z - focusZ, yawDeg);
+    const distance = Math.hypot(u, v);
+    const destinationLimit = inner - 4;
+    if (distance > destinationLimit) {
+      u *= destinationLimit / distance;
+      v *= destinationLimit / distance;
+    }
+    stamp(pixels, size, inner, Math.floor(center + u), Math.floor(center + v), DESTINATION, style.destination, style.outline);
   }
   stamp(pixels, size, inner, Math.floor(center), Math.floor(center), PLAYER, alt ? style.playerAlt : style.player, style.outline);
 }

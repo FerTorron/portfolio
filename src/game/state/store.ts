@@ -30,6 +30,9 @@ export interface GameState {
   visitadas: readonly Ubicacion[];
   personaje: Personaje;
   selectorAbierto: boolean;
+  mapaAbierto: boolean;
+  /** Lugar marcado en el mapa: se ve en el minimapa hasta llegar. */
+  destino: Ubicacion | null;
   sonido: boolean;
   setZonaCercana: (zona: Ubicacion | null) => void;
   abrirZona: (zona: Ubicacion) => void;
@@ -39,6 +42,9 @@ export interface GameState {
   setPersonaje: (personaje: Personaje) => void;
   olvidarProgreso: () => void;
   alternarSonido: () => void;
+  abrirMapa: () => void;
+  cerrarMapa: () => void;
+  setDestino: (destino: Ubicacion | null) => void;
 }
 
 export type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem'>;
@@ -93,24 +99,31 @@ export function createGameStore(storage: KeyValueStorage | null = browserStorage
     visitadas: parseVisitadas(read(storage, VISITADAS_KEY)),
     personaje: parsePersonaje(read(storage, PERSONAJE_KEY)),
     selectorAbierto: false,
+    mapaAbierto: false,
+    destino: null,
     sonido: read(storage, SONIDO_KEY) !== false,
     // Devolver el mismo estado evita notificar a los suscriptores: el motor llama
     // a esto en cada frame y React solo se entera cuando la zona cambia.
     setZonaCercana: (zona) => set((state) => (state.zonaCercana === zona ? state : { zonaCercana: zona })),
     abrirZona: (zona) =>
       set((state) => {
-        if (state.selectorAbierto || state.zonaAbierta === zona) return state;
+        if (state.selectorAbierto || state.mapaAbierto || state.zonaAbierta === zona) return state;
         const visitadas = state.visitadas.includes(zona)
           ? state.visitadas
           : UBICACIONES.filter((u) => u === zona || state.visitadas.includes(u));
         return { zonaAbierta: zona, visitadas };
       }),
     cerrarZona: () => set((state) => (state.zonaAbierta === null ? state : { zonaAbierta: null })),
-    abrirSelector: () => set((state) => (state.selectorAbierto || state.zonaAbierta !== null ? state : { selectorAbierto: true })),
+    abrirSelector: () =>
+      set((state) => (state.selectorAbierto || state.mapaAbierto || state.zonaAbierta !== null ? state : { selectorAbierto: true })),
     cerrarSelector: () => set((state) => (state.selectorAbierto ? { selectorAbierto: false } : state)),
     setPersonaje: (personaje) => set((state) => (samePersonaje(state.personaje, personaje) ? state : { personaje })),
     olvidarProgreso: () => set((state) => (state.visitadas.length === 0 ? state : { visitadas: [] })),
     alternarSonido: () => set((state) => ({ sonido: !state.sonido })),
+    abrirMapa: () =>
+      set((state) => (state.mapaAbierto || state.selectorAbierto || state.zonaAbierta !== null ? state : { mapaAbierto: true })),
+    cerrarMapa: () => set((state) => (state.mapaAbierto ? { mapaAbierto: false } : state)),
+    setDestino: (destino) => set((state) => (state.destino === destino ? state : { destino })),
   }));
   store.subscribe((state, previous) => {
     if (state.visitadas !== previous.visitadas) write(storage, VISITADAS_KEY, state.visitadas);

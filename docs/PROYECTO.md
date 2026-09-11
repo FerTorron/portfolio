@@ -182,8 +182,9 @@ Pedidos explícitos al cerrar el Hito 2, que mandan sobre el brief original:
   personajes de pip son paltas).
 - **TocApp:** es para negocios; su local es un comercio con marquesina.
 - **Tamaños:** revisar proporciones (el personaje se ve grande y la palmera chica).
-- **Girar la cámara** (pedido después del Hito 5): de a 90° con teclas, 4 giros
-  vuelven a la vista inicial. Manda sobre el "nunca rota" del brief. Próximo paso
+- **Girar la cámara** (pedido después del Hito 5): tocar R y gira 90°, 4 toques
+  vuelven a la vista inicial.
+- **Mapa grande** con una tecla: toda la ciudad, zoom, navegar e índice de lugares. Manda sobre el "nunca rota" del brief. Próximo paso
   anunciado: mejorar el personaje después de probar el juego.
 
 ## Decisiones técnicas y hallazgos
@@ -465,9 +466,10 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
 
 ### Giro de cámara
 
-- **Controles:** R gira 90° a la derecha, Q a la izquierda (E ya es entrar); botones
-  en el HUD y "Girar" en pantallas táctiles. Con un overlay abierto no gira. Tocar de
-  nuevo a mitad de un giro encadena otro.
+- **Controles:** R gira 90°, siempre hacia el mismo lado: 4 toques vuelven a la vista
+  inicial (Fer lo pidió así; Q/E no, porque E es entrar). Botón en el HUD y "Girar" en
+  pantallas táctiles. Con un overlay abierto no gira. Tocar de nuevo a mitad de un
+  giro encadena otro.
 - **Animación de 0,35 s** con easing en `BaseScene.update`; al terminar el ángulo
   queda exacto en 45°, 135°, 225° o 315°. En esos cuatro ángulos los planos que miran
   a la cámara quedan a 45° de las paredes: `Billboard.wallClearance` sirve igual y
@@ -481,6 +483,26 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
   balcones y las demás paredes con ventanas. Los locales comunes del lado este miran a
   la avenida (`-x`) y el relleno del este a su calle lateral; los lugares del este
   siguen abriendo a los cruces para verse con la vista inicial.
+
+### Mapa grande
+
+- **Tecla M** (o click en el minimapa, o el botón "Mapa"): `<dialog>` con la ciudad
+  vista desde arriba (x a la derecha, z hacia abajo: la costanera arriba), pines
+  numerados de los lugares, nombres de avenida, costanera y río, y el jugador con una
+  flecha que marca hacia dónde queda "arriba" en la pantalla del juego. El sonido
+  quedó solo con su botón (antes era M).
+- **Zoom y arrastre** (`world/map-view.ts`, puro con tests): rueda o pellizco
+  anclados al cursor o al centro de los dedos, botones + y −, arrastre con mouse o
+  dedo, flechas o WASD, 0 centra en el jugador y "Ver todo". El zoom se guarda
+  continuo pero se dibuja redondeado a píxeles físicos enteros por unidad y con
+  origen entero: los tiles son bloques parejos. La vista no deja mostrar afuera del
+  mapa. Se abre centrada en el jugador.
+- **Índice:** los 8 lugares con sección y estado (visitado, destino). Elegir uno
+  centra el mapa ahí y muestra su bajada. No abre la ficha: el Respeto se gana yendo.
+- **Destino:** "Marcar como destino" deja un rombo violeta en el mapa y en el
+  minimapa (pegado al borde si está lejos) hasta que el jugador entra en esa zona.
+- Mientras el mapa está abierto el jugador no camina, no gira la cámara y no se
+  abren la ficha ni el selector.
 
 ### Verificación
 
