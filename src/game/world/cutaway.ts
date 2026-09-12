@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { PPU } from '@/game/core/camera';
 
 /*
  * Corte de edificios al estilo Project Zomboid: cuando un edificio queda entre la
@@ -38,6 +39,13 @@ const FAR = 400;
  * estricta las dejaba afuera y el edificio "cortado" seguía tapando.
  */
 const WALL_EPSILON = 0.05;
+/** Píxeles del canto oscuro arriba de la pared cortada. */
+const CAP_PX = 3;
+/**
+ * Luz propia del interior (piso y paredes de adentro): la sombra del sol sale del edificio
+ * entero, así que sin esto el cuarto cortado queda siempre en sombra, verdoso de día.
+ */
+export const INTERIOR_LIGHT = 0.35;
 
 const VERTEX_PARS = /* glsl */ `
 varying vec3 vCutWorld;
@@ -50,6 +58,9 @@ vec4 cutWorld = vec4( transformed, 1.0 );
   cutWorld = instanceMatrix * cutWorld;
 #endif
 vCutWorld = ( modelMatrix * cutWorld ).xyz;
+#ifdef CUT_ANCHOR
+  vCutWorld.xz = modelMatrix[ 3 ].xz;
+#endif
 `;
 
 const FRAGMENT_PARS = /* glsl */ `
@@ -58,15 +69,54 @@ uniform float uCutLevels[ ${MAX_CUTS} ];
 uniform float uCutMargin;
 varying vec3 vCutWorld;
 
-void cutaway() {
+/** Altura del corte en este punto: la más baja de las cajas que lo contienen (1e5 si ninguna). */
+float cutLevelHere() {
+  float level = 1e5;
   for ( int i = 0; i < ${MAX_CUTS}; i++ ) {
     vec4 b = uCutBoxes[ i ];
-    if ( vCutWorld.y > uCutLevels[ i ]
-      && vCutWorld.x > b.x - uCutMargin && vCutWorld.x < b.z + uCutMargin
-      && vCutWorld.z > b.y - uCutMargin && vCutWorld.z < b.w + uCutMargin ) discard;
+    if ( vCutWorld.x > b.x - uCutMargin && vCutWorld.x < b.z + uCutMargin
+      && vCutWorld.z > b.y - uCutMargin && vCutWorld.z < b.w + uCutMargin ) level = min( level, uCutLevels[ i ] );
   }
+  return level;
 }
 `;
+
+const FRAGMENT_MAIN = /* glsl */ `void main() {
+	float cutLevel = cutLevelHere();
+	if ( vCutWorld.y > cutLevel ) discard;`;
+
+const INTERIOR_PARS = /* glsl */ `
+uniform vec3 uCutWall;
+uniform vec3 uCutStripe;
+uniform vec3 uCutTrim;
+uniform vec3 uCutCap;
+`;
+
+/**
+ * Adentro de un edificio cortado: el canto de la pared en oscuro (las paredes no tienen
+ * espesor, el canto lo simula) y la cara interior empapelada con zócalo y luz propia, en
+ * vez de la fachada del revés. Sin brillo de ventanas.
+ */
+const INTERIOR = /* glsl */ `
+if ( cutLevel < 1e4 ) {
+  if ( vCutWorld.y > cutLevel - ${(CAP_PX / PPU).toFixed(4)} ) {
+    diffuseColor.rgb = uCutCap;
+    totalEmissiveRadiance = vec3( 0.0 );
+  } else if ( !gl_FrontFacing ) {
+    vec2 texel = floor( vec2( vCutWorld.x + vCutWorld.z, vCutWorld.y ) * ${PPU.toFixed(1)} );
+    diffuseColor.rgb = texel.y < 3.0 ? uCutTrim : ( mod( texel.x, 8.0 ) < 1.0 ? uCutStripe : uCutWall );
+    totalEmissiveRadiance = diffuseColor.rgb * ${INTERIOR_LIGHT.toFixed(2)};
+  }
+}
+#include <lights_lambert_fragment>`;
+
+/** Colores del interior de un edificio cortado. */
+export interface CutawayInterior {
+  wall: string;
+  stripe: string;
+  trim: string;
+  cap: string;
+}
 
 /**
  * Rayo contra las paredes de un edificio (método de las placas). Devuelve la distancia
@@ -116,23 +166,33 @@ export class Cutaway {
   constructor(private readonly boxes: readonly CutawayBox[]) {}
 
   /**
-   * Inyecta el corte en los materiales del mesh. `margin` agranda la caja en el piso:
-   * los carteles pegados a una fachada se cortan con su edificio. `doubleSide` deja ver
-   * el interior de las paredes cortadas.
+   * Inyecta el corte en los materiales del mesh. `margin` agranda la caja en el piso.
+   * `anchored`: el mesh entero se corta según su origen (carteles y lo que está pegado a
+   * un edificio), así un cartel ancho no queda partido por el edificio de al lado. Con
+   * `interior` (solo materiales Lambert) se ven las dos caras de las paredes y el lado de
+   * adentro se pinta como un cuarto.
    */
-  attach(mesh: THREE.Mesh, margin = WALL_EPSILON, doubleSide = false) {
+  attach(mesh: THREE.Mesh, { margin = WALL_EPSILON, anchored = false, interior }: { margin?: number; anchored?: boolean; interior?: CutawayInterior } = {}) {
     const materials = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
     for (const material of materials) {
-      if (doubleSide) material.side = THREE.DoubleSide;
+      if (interior) material.side = THREE.DoubleSide;
+      const colors = interior && {
+        uCutWall: { value: new THREE.Color(interior.wall) },
+        uCutStripe: { value: new THREE.Color(interior.stripe) },
+        uCutTrim: { value: new THREE.Color(interior.trim) },
+        uCutCap: { value: new THREE.Color(interior.cap) },
+      };
       const previous = material.onBeforeCompile;
       material.onBeforeCompile = (shader, renderer) => {
         previous.call(material, shader, renderer);
-        Object.assign(shader.uniforms, this.uniforms, { uCutMargin: { value: margin } });
-        shader.vertexShader = VERTEX_PARS + shader.vertexShader.replace('#include <project_vertex>', VERTEX);
-        shader.fragmentShader = FRAGMENT_PARS + shader.fragmentShader.replace('void main() {', 'void main() {\n\tcutaway();');
+        Object.assign(shader.uniforms, this.uniforms, { uCutMargin: { value: margin } }, colors);
+        shader.vertexShader = (anchored ? '#define CUT_ANCHOR\n' : '') + VERTEX_PARS + shader.vertexShader.replace('#include <project_vertex>', VERTEX);
+        let fragment = FRAGMENT_PARS + shader.fragmentShader.replace('void main() {', FRAGMENT_MAIN);
+        if (colors) fragment = INTERIOR_PARS + fragment.replace('#include <lights_lambert_fragment>', INTERIOR);
+        shader.fragmentShader = fragment;
       };
       const key = material.customProgramCacheKey.bind(material);
-      material.customProgramCacheKey = () => `${key()}|vice-aires-cutaway`;
+      material.customProgramCacheKey = () => `${key()}|vice-aires-cutaway${interior ? '-interior' : ''}${anchored ? '-anchor' : ''}`;
       material.needsUpdate = true;
     }
   }

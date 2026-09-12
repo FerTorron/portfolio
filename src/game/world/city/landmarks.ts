@@ -8,7 +8,8 @@ import { Billboard } from '@/game/entities/billboard';
 import { CharacterSprite } from '@/game/entities/sprite';
 import { createCarModel } from '@/game/entities/vehicle-models';
 import * as art from './art';
-import { MESSI_MURAL, messiMural } from './mural-messi';
+import { paintPixelArt } from './pixel-art';
+import { MESSI_MURAL } from './pixel-art.generated';
 import {
   BA_LETTERS,
   BEACH,
@@ -287,16 +288,16 @@ function createPlazaMonuments(props: CityProps, p: Palette) {
 const MURAL_OFFSET = 0.3;
 
 /**
- * Mural de Messi en la medianera que da al cruce A: toda la cara +z del edificio de 5
- * pisos, como el de la 9 de Julio (reemplaza al mural de Vice Aires, pedido de Fer).
+ * Mural de Messi en la medianera que da al cruce A, como el de la 9 de Julio: convertido
+ * a pixel art de la foto que pasó Fer, arriba de la planta baja del edificio de 5 pisos.
  */
 function createMural(buildings: readonly CityBuilding[], p: Palette) {
   const wall = buildings.find((b) => b.x0 === 30 && b.z1 === 58);
   if (!wall) throw new Error('Falta la medianera del mural');
   const width = MESSI_MURAL.width / 16;
   const height = MESSI_MURAL.height / 16;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshLambertMaterial({ map: canvasTexture(messiMural(p)) }));
-  mesh.position.set((wall.x0 + wall.x1) / 2, 1 + height / 2, wall.z1 + MURAL_OFFSET);
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshLambertMaterial({ map: canvasTexture(paintPixelArt(MESSI_MURAL, p)) }));
+  mesh.position.set((wall.x0 + wall.x1) / 2, FLOOR_HEIGHT + height / 2, wall.z1 + MURAL_OFFSET);
   mesh.name = 'mural';
   mesh.receiveShadow = true;
   return mesh;
@@ -457,8 +458,9 @@ export function createLandmarks(p: Palette, iso: IsoCamera, buildings: readonly 
   const palteriaCanvas = art.palteriaSign(p);
   // El cartel asoma sobre la terraza: más abajo lo tapa la flecha de la zona.
   add({ canvas: palteriaCanvas, iso, x: palteria.x1 + Billboard.wallClearance(palteriaCanvas), y: FLOOR_HEIGHT - 0.2, z: (palteria.z0 + palteria.z1) / 2, lit: false, castShadow: false, name: 'cartel-palteria' });
-  add({ canvas: art.avocadoMascot(p), iso, x: palteria.x1 - 3, y: FLOOR_HEIGHT, z: palteria.z0 + 2.5, lit: true, castShadow: true, name: 'palta' });
-  add({ canvas: art.streakBoard(p), iso, x: palteria.x1 - 3, y: FLOOR_HEIGHT, z: palteria.z0 + 6, lit: true, castShadow: true, name: 'racha-pip' });
+  // La palta de pip con su racha, en la esquina de la terraza que da a la avenida: más
+  // adentro o más cerca del edificio de 5 pisos de al lado, ese edificio la tapa.
+  add({ canvas: art.pipMascot(p), iso, x: palteria.x1 - 2, y: FLOOR_HEIGHT, z: palteria.z0 + 2, lit: true, castShadow: true, name: 'palta' });
   // Joyería de Melisa Guevara y ferretería de DistriDonto: carteles sobre la planta baja.
   for (const [id, canvas, name] of [
     ['joyeria', art.joyeriaSign(p), 'cartel-joyeria'],
@@ -472,7 +474,7 @@ export function createLandmarks(p: Palette, iso: IsoCamera, buildings: readonly 
   // TocApp, Blue Hour y el taller: fachadas que miran a la calle transversal (+z).
   const tocapp = byLandmark(buildings, 'tocapp');
   const marquee = art.tocappMarquee(p);
-  add({ canvas: marquee, frames: 2, iso, x: (tocapp.x0 + tocapp.x1) / 2 + 1.5, y: FLOOR_HEIGHT - 2.6, z: tocapp.z1 + Billboard.wallClearance(marquee, 2), lit: false, castShadow: false, name: 'marquesina-tocapp' }, 2);
+  add({ canvas: marquee, iso, x: (tocapp.x0 + tocapp.x1) / 2 + 1.5, y: FLOOR_HEIGHT - 2.6, z: tocapp.z1 + Billboard.wallClearance(marquee), lit: false, castShadow: false, name: 'marquesina-tocapp' });
   const estudio = byLandmark(buildings, 'estudio');
   const neon = art.blueHourSign(p);
   add({ canvas: neon, iso, x: (estudio.x0 + estudio.x1) / 2, y: FLOOR_HEIGHT * 2, z: estudio.z1 + Billboard.wallClearance(neon), lit: false, castShadow: false, name: 'neon-blue-hour' });

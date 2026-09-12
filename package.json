@@ -13,7 +13,8 @@
     "preview": "astro preview",
     "check": "astro check",
     "astro": "astro",
-    "test": "vitest run"
+    "test": "vitest run",
+    "pixel-art": "node scripts/pixel-art.mjs"
   },
   "dependencies": {
     "@astrojs/react": "^6.0.5",
@@ -37,6 +38,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@types/three": "^0.185.4",
+    "sharp": "0.35.4",
     "typescript": "^6.0.3",
     "vitest": "^5.0.0"
   }

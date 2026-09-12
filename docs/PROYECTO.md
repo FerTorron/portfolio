@@ -717,17 +717,49 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
   salir), junto con lo que hay en su techo y los carteles de su fachada. Las fachadas
   son de doble cara para ver el interior de las paredes cortadas. Hasta 12 a la vez,
   los más cercanos primero.
-- **Marcas:** Mi Lavadero con su logo (auto en líneas y "MI LAVADERO") sobre azul
-  oscuro; TocApp con la estrella y las ondas en su violeta; Blue Hour en un edificio
-  celeste con su logo de trazo fino; la palta de pip con joystick y la racha de siete
-  escalones. Colores de marca documentados como excepción a la paleta.
+- **Marcas:** Mi Lavadero sobre azul oscuro, TocApp en su violeta, Blue Hour en un
+  edificio celeste, la palta de pip con joystick y racha. Colores de marca documentados
+  como excepción a la paleta. La primera versión dibujada a mano no le gustó a Fer: ver
+  "Interior de los cortes y logos reales".
 - **Lugares nuevos:** la joyería de Melisa Guevara (joyería sustentable) y la
   ferretería de DistriDonto (logo "Donto" manuscrito), en la fila oeste. Textos de
   contenido todavía placeholder.
 - **CV en el Obelisco:** el Respeto queda como progreso de exploración; el botón
   "Descargar CV" está en la ficha del Obelisco.
-- **Mural de Messi** (`city/mural-messi.ts`): homenaje en pixel art al de la 9 de Julio,
-  en la medianera del cruce A en lugar del mural de Vice Aires. Sin logos ni firma.
+- **Mural de Messi:** homenaje en pixel art al de la 9 de Julio, en la medianera del
+  cruce A en lugar del mural de Vice Aires. Sin logos ni firma.
+
+### Interior de los cortes y logos reales
+
+- **Lo que no le gustó a Fer:** el corte dejaba un hueco oscuro (el piso debajo de los
+  edificios era `line` y las caras de adentro mostraban la fachada del revés, en sombra),
+  y los logos y el mural dibujados a mano "parecían de un nenito". Solo Reclee quedó bien.
+- **Interior:** el tile de piso bajo los edificios es de tablas y solo se ve al cortar.
+  En el shader del corte, la cara de adentro de las paredes es empapelado crema con
+  zócalo naranja, y los últimos 3 px de la pared cortada son un canto oscuro que simula
+  el espesor. Piso y paredes de adentro tienen luz propia (`INTERIOR_LIGHT`): la sombra
+  del sol sale del edificio sin cortar y dejaba el cuarto siempre en sombra.
+- **Carteles anclados:** lo que se corta con un edificio (carteles, techo, mural) se
+  corta entero según su origen, con margen de medio ancho girado. Antes se comparaba
+  cada píxel y un cartel ancho quedaba partido por el edificio de al lado (se veía
+  "BLUE H" en las capturas de Fer).
+- **Logos y mural desde las imágenes reales** (`scripts/pixel-art.mjs`, `pnpm pixel-art`):
+  las imágenes que pasó Fer están en `art-src/` y se convierten a
+  `city/pixel-art.generated.ts`, que `city/pixel-art.ts` pinta en runtime.
+  - Logos e ilustraciones: 8×8 muestras por píxel, cada una al color de referencia más
+    cercano en OKLab; gana el que más aparece, y los trazos finos entran con una fracción
+    mínima (`thin`). "DISTRIBUIDORA" va con la fuente pixel: convertida no se leía.
+  - Mural: mediana 3×3, k-means en OKLab (tono con peso doble) llevado a tokens y
+    mezclas de dos tokens, y tramado Bayer suave (0,3) para que el cielo no quede en bandas.
+  - Colores permitidos: tokens, mezclas de dos tokens y `BRAND_COLORS`; lo verifica
+    `pixel-art.test.ts`.
+  - La foto del mural no se versiona (`.gitignore`): si falta una imagen, el script
+    conserva lo generado antes.
+  - Si Fer trae una versión ya dibujada en pixel art, va en `art-src/` con mode "flat" y
+    el tamaño nativo.
+- **pip:** la palta con el joystick y la racha es un solo sprite en la esquina de la
+  terraza que da a la avenida; más adentro la tapa el edificio de 5 pisos de al lado.
+- **Pendiente:** la joyería sigue con un cartel propio porque no hay logo de Melisa Guevara.
 
 ### Sonido por zonas
 

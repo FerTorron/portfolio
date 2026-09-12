@@ -12,7 +12,13 @@ const DEG = Math.PI / 180;
 export class IsoCamera {
   /** Distancia del foco a la cámara sobre el eje de visión. */
   readonly distance = 100;
-  readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, this.distance - 60, this.distance + 60);
+  /**
+   * Profundidad visible a cada lado del foco. Con la cámara alejada, la esquina de abajo
+   * de la pantalla toma edificios altos a más de 60 u hacia la cámara: con menos margen
+   * el plano cercano los recortaba y se veía su interior.
+   */
+  readonly depthRange = 160;
+  readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, this.distance - this.depthRange, this.distance + this.depthRange);
   /** Punto del mundo que la cámara quiere centrar. */
   readonly focus = new THREE.Vector3();
   snap = true;

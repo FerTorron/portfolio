@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { Palette } from '@/game/core/palette';
 import { canvasTexture, paintCanvas, type Painter } from '@/game/core/texture';
+import { INTERIOR_LIGHT } from '../cutaway';
 import { fadeEdgeWeights } from '../edge-fade';
 import { EDGE_FADE, MEDIAN_HALF, PLAZA, PLAZA_DEFORM_X, TILE } from './layout';
 import type { TileGrid } from './tilemap';
@@ -186,7 +187,16 @@ const PAINTERS: Partial<Record<number, TilePainter>> = {
       d(x + 1, y, c);
     }
   },
-  [TILE.BUILDING]: (_d, r, p) => r(0, 0, 16, 16, p.line),
+  // Piso de tablas adentro de los edificios: solo se ve cuando uno se corta.
+  [TILE.BUILDING]: (d, r, p) => {
+    r(0, 0, 16, 16, p.peach);
+    r(0, 7, 16, 1, p.orange);
+    r(0, 15, 16, 1, p.orange);
+    r(4, 0, 1, 7, p.orange);
+    r(12, 8, 1, 7, p.orange);
+    d(9, 3, p.sand);
+    d(2, 11, p.sand);
+  },
   [TILE.LAWN]: lawn,
   [TILE.FLOWERS]: (d, r, p) => {
     lawn(d, r, p);
@@ -326,6 +336,9 @@ if (uRain > 0.01 && tileId != ${f(TILE.WATER)} && tileId != ${f(TILE.SAND)} && t
     }
   }
 }
+
+// Piso adentro de los edificios: solo se ve al cortar uno, con la misma luz propia que sus paredes.
+if (tileId == ${f(TILE.BUILDING)}) totalEmissiveRadiance += diffuseColor.rgb * ${f(INTERIOR_LIGHT)};
 `;
 
 function idsTexture(grid: TileGrid) {

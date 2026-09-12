@@ -43,7 +43,6 @@ const CUT_WITH_BUILDING = new Set([
   'cartel-techo',
   'gato',
   'mural',
-  'racha-pip',
   'cartel-joyeria',
   'cartel-ferreteria',
 ]);
@@ -152,11 +151,17 @@ export class City extends BaseScene<CityWorld> {
     this.cutaway = new Cutaway(
       buildings.map((b) => ({ x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, body: b.floors * FLOOR_HEIGHT, top: b.floors * FLOOR_HEIGHT + 6 })),
     );
-    this.cutaway.attach(buildingsMesh, undefined, true);
+    const p = this.palette;
+    this.cutaway.attach(buildingsMesh, { interior: { wall: p.cream, stripe: p.sand, trim: p.orange, cap: p.night } });
     const furniture = scene.getObjectByName('mobiliario');
     if (furniture instanceof THREE.Mesh) this.cutaway.attach(furniture);
     for (const object of [...this.landmarks.objects, ...this.life.objects]) {
-      if (object instanceof THREE.Mesh && CUT_WITH_BUILDING.has(object.name)) this.cutaway.attach(object, object.name === 'mural' ? 0.6 : 1.8);
+      if (!(object instanceof THREE.Mesh) || !CUT_WITH_BUILDING.has(object.name)) continue;
+      // Se corta con el edificio que tiene al lado: su origen está a medio ancho girado de la pared.
+      object.geometry.computeBoundingBox();
+      const box = object.geometry.boundingBox;
+      const halfWidth = box ? (box.max.x - box.min.x) / 2 : 0;
+      this.cutaway.attach(object, { anchored: true, margin: halfWidth * Math.SQRT1_2 + 0.65 });
     }
 
     // Los bordes lejanos del mapa se desvanecen contra el cielo: piso, edificios y lo que se mueve cerca.

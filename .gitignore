@@ -22,3 +22,6 @@ pnpm-debug.log*
 
 # jetbrains setting folder
 .idea/
+
+# Foto del mural de Messi: fuente de scripts/pixel-art.mjs, no se versiona
+art-src/mural-messi.png

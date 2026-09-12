@@ -1,8 +1,10 @@
 import type { Palette } from '@/game/core/palette';
-import { GLYPH_WIDTH, drawText, glyphFor, measureText } from '@/game/core/pixel-font';
+import { drawText, measureText } from '@/game/core/pixel-font';
 import { outlineCanvas, paintCanvas, type Painter } from '@/game/core/texture';
 import { paintCharacterFrame } from '@/game/entities/art/player-sheet';
 import { SWAP_INDEX } from '@/game/entities/palette-swap';
+import { paintPixelArt, type PixelArt } from './pixel-art';
+import { BLUE_HOUR_LOGO, DONTO_LOGO, MI_LAVADERO_LOGO, PIP_MASCOT, TOCAPP_LOGO } from './pixel-art.generated';
 
 /*
  * Arte pixel de la ciudad, generado por código: carteles, logos y sprites.
@@ -59,6 +61,23 @@ const polygon = (painter: Painter, points: readonly (readonly [number, number])[
 
 const centeredText = (painter: Painter, text: string, width: number, y: number, color: string, scale = 1) =>
   drawText(painter, text, Math.round((width - measureText(text, 1, scale)) / 2), y, color, 1, scale);
+
+/**
+ * Placa con un logo convertido de la imagen real (pixel-art.generated.ts). Con `background`
+ * nulo no hay placa: queda el dibujo con su contorno.
+ */
+function logoPlate(p: Palette, art: PixelArt, background: string | null, padX: number, padY: number, extra?: (painter: Painter) => void) {
+  const logo = paintPixelArt(art, p);
+  const W = art.width + padX * 2 + 2;
+  const H = art.height + padY * 2 + 2;
+  const canvas = paintCanvas(W, H, (painter) => {
+    if (background) painter.rect(1, 1, W - 2, H - 2, background);
+    painter.ctx.drawImage(logo, padX + 1, padY + 1);
+    extra?.(painter);
+  });
+  outlineCanvas(canvas, p.line);
+  return canvas;
+}
 
 // ── Reclee ──────────────────────────────────────────────────────────────────
 
@@ -122,44 +141,9 @@ export function recleeWordmark(p: Palette) {
 
 // ── Lavadero ────────────────────────────────────────────────────────────────
 
-/** Línea de un píxel entre dos puntos. */
-function pixelLine(painter: Painter, x0: number, y0: number, x1: number, y1: number, color: string) {
-  const steps = Math.max(Math.abs(x1 - x0), Math.abs(y1 - y0), 1);
-  for (let i = 0; i <= steps; i++) painter.px(Math.round(x0 + ((x1 - x0) * i) / steps), Math.round(y0 + ((y1 - y0) * i) / steps), color);
-}
-
-/** El logo de Mi Lavadero sobre azul oscuro: el auto en líneas blancas con el toque azul y "MI LAVADERO". */
+/** El logo de Mi Lavadero, convertido de la imagen de la marca, sobre azul oscuro. */
 export function lavaderoSign(p: Palette) {
-  const W = 142;
-  const H = 46;
-  const canvas = paintCanvas(W, H, (painter) => {
-    painter.rect(1, 1, W - 2, H - 2, MI_LAVADERO.navy);
-    const line = (x0: number, y0: number, x1: number, y1: number, color: string = p.cream) => pixelLine(painter, x0, y0, x1, y1, color);
-    // Silueta del auto: cola, luneta, techo, parabrisas y capó.
-    line(24, 21, 40, 16);
-    line(40, 16, 58, 8);
-    line(58, 8, 86, 7);
-    line(86, 7, 102, 14);
-    line(102, 14, 120, 16);
-    line(120, 16, 122, 20, MI_LAVADERO.blue);
-    line(112, 15, 121, 16, MI_LAVADERO.blue);
-    line(62, 9, 62, 15);
-    line(46, 15, 98, 15);
-    line(24, 21, 32, 21);
-    line(46, 21, 92, 21);
-    line(108, 21, 122, 21);
-    for (const cx of [39, 100]) {
-      for (let a = 0; a <= 12; a++) {
-        const angle = (a / 12) * Math.PI;
-        painter.px(cx + Math.round(Math.cos(angle) * 6), 21 - Math.round(Math.sin(angle) * 6), p.cream);
-      }
-    }
-    const x0 = Math.round((W - measureText('MI LAVADERO', 1, 2)) / 2);
-    drawText(painter, 'MI', x0, 28, MI_LAVADERO.blue, 1, 2);
-    drawText(painter, 'LAVADERO', x0 + measureText('MI ', 1, 2) + 2, 28, p.cream, 1, 2);
-  });
-  outlineCanvas(canvas, p.line);
-  return canvas;
+  return logoPlate(p, MI_LAVADERO_LOGO, MI_LAVADERO.navy, 6, 5);
 }
 
 /** Lavador: la vista lateral del personaje con el brazo y la esponja en dos poses. */
@@ -216,54 +200,9 @@ export function palteriaSign(p: Palette) {
   return canvas;
 }
 
-/** La palta de pip: carozo, carita y cachetes. */
-export function avocadoMascot(p: Palette) {
-  const canvas = paintCanvas(36, 44, (painter) => {
-    circle(painter, 18, 28, 13, PALTA.skin);
-    circle(painter, 18, 14, 9, PALTA.skin);
-    circle(painter, 18, 28, 10.5, PALTA.flesh);
-    circle(painter, 18, 15, 6.5, PALTA.flesh);
-    circle(painter, 18, 31, 6, PALTA.pit);
-    circle(painter, 16, 29, 2, PALTA.pitLight);
-    painter.rect(13, 16, 2, 3, p.night);
-    painter.rect(21, 16, 2, 3, p.night);
-    painter.rect(15, 21, 6, 1, p.night);
-    painter.px(14, 20, p.night);
-    painter.px(21, 20, p.night);
-    painter.rect(10, 19, 2, 1, p.coral);
-    painter.rect(24, 19, 2, 1, p.coral);
-    painter.rect(14, 41, 2, 3, p.night);
-    painter.rect(20, 41, 2, 3, p.night);
-    // El joystick que tiene en las manos, como en la imagen de pip.
-    painter.rect(10, 31, 16, 7, p.cream);
-    painter.rect(8, 33, 4, 6, p.sand);
-    painter.rect(24, 33, 4, 6, p.sand);
-    painter.rect(12, 33, 3, 1, p.night);
-    painter.rect(13, 32, 1, 3, p.night);
-    painter.px(21, 33, p.pink);
-    painter.px(23, 34, p.teal);
-    painter.px(21, 35, p.amber);
-    circle(painter, 8, 35, 2, PALTA.skin);
-    circle(painter, 28, 35, 2, PALTA.skin);
-  });
-  outlineCanvas(canvas, p.line);
-  return canvas;
-}
-
-/** La racha de pip: siete escalones del verde al coral y el fueguito arriba. */
-export function streakBoard(p: Palette) {
-  const canvas = paintCanvas(24, 54, (painter) => {
-    const colors = [PALTA.skinLight, PALTA.skinLight, p.amber, p.amber, p.orange, p.orange, p.coral];
-    colors.forEach((color, i) => {
-      const y = 48 - i * 6;
-      const x = 6 + Math.round(Math.sin(i * 0.6) * 3);
-      painter.rect(x, y, 11, 5, color);
-      painter.rect(x + 4, y + 2, 3, 1, p.cream);
-    });
-    polygon(painter, [[8, 12], [11, 3], [13, 7], [15, 2], [18, 12], [13, 14]], (_x, y) => (y < 6 ? p.amber : y < 10 ? p.orange : p.coral));
-  });
-  outlineCanvas(canvas, p.line);
-  return canvas;
+/** La palta de pip con el joystick y la racha con el fueguito, convertida de la imagen del proyecto. */
+export function pipMascot(p: Palette) {
+  return logoPlate(p, PIP_MASCOT, null, 0, 0);
 }
 
 export function avocadoCrate(p: Palette) {
@@ -283,20 +222,6 @@ export function avocadoCrate(p: Palette) {
 }
 
 // ── Joyería y ferretería ────────────────────────────────────────────────────
-
-/** Texto inclinado como una letra manuscrita: cada fila del glifo se corre a la derecha hacia arriba. */
-function drawItalic(painter: Painter, text: string, x: number, y: number, color: string, scale: number) {
-  let cursor = x;
-  for (const ch of text) {
-    glyphFor(ch).forEach((row, gy) => {
-      const shift = Math.round(((6 - gy) * scale) / 3);
-      for (let gx = 0; gx < row.length; gx++) {
-        if (row[gx] === '#') painter.rect(cursor + gx * scale + shift, y + gy * scale, scale, scale, color);
-      }
-    });
-    cursor += (GLYPH_WIDTH + 1) * scale;
-  }
-}
 
 /** Joyería sustentable de Melisa Guevara: anillo con piedra y una hojita, nombre y rubro. */
 export function joyeriaSign(p: Palette) {
@@ -319,139 +244,32 @@ export function joyeriaSign(p: Palette) {
   return canvas;
 }
 
-/** El logo de DistriDonto: "Donto" manuscrito en naranja y "DISTRIBUIDORA" debajo, con un martillo. */
+/**
+ * El logo de DistriDonto: "Donto" manuscrito convertido de la imagen de la marca, y
+ * "DISTRIBUIDORA" con la fuente pixel en el mismo lugar que en el original.
+ */
 export function ferreteriaSign(p: Palette) {
-  const W = 136;
-  const H = 46;
-  const canvas = paintCanvas(W, H, (painter) => {
-    painter.rect(1, 1, W - 2, H - 2, p.cream);
-    painter.rect(3, 3, W - 6, H - 6, p.sand);
-    painter.rect(4, 4, W - 8, H - 8, p.cream);
-    drawItalic(painter, 'Donto', 10, 6, DONTO.orange, 3);
-    pixelLine(painter, 14, 29, 96, 27, DONTO.orange);
-    drawText(painter, 'DISTRIBUIDORA', 12, 33, DONTO.slate);
-    // Martillo
-    painter.rect(112, 12, 16, 6, DONTO.slate);
-    painter.rect(108, 13, 4, 3, DONTO.slate);
-    painter.rect(119, 18, 3, 20, DONTO.orange);
+  const padX = 7;
+  const padY = 5;
+  return logoPlate(p, DONTO_LOGO, p.cream, padX, padY, (painter) => {
+    const label = 'DISTRIBUIDORA';
+    const right = padX + 1 + Math.round(DONTO_LOGO.width * 0.96);
+    drawText(painter, label, right - measureText(label), padY + 1 + Math.round(DONTO_LOGO.height * 0.74), DONTO.orange);
   });
-  outlineCanvas(canvas, p.line);
-  return canvas;
 }
 
 // ── TocApp ──────────────────────────────────────────────────────────────────
 
-/**
- * El logo de TocApp en su violeta: la estrella con las ondas y "tocapp" en blanco. Dos
- * frames: las ondas se prenden de a una, como una señal.
- */
+/** El logo de TocApp, convertido de la imagen de la marca: estrella con ondas y "tocapp" sobre su violeta. */
 export function tocappMarquee(p: Palette) {
-  const W = 122;
-  const H = 40;
-  const canvas = paintCanvas(W * 2, H, (painter) => {
-    for (const frame of [0, 1]) {
-      const ox = frame * W;
-      painter.rect(ox + 1, 1, W - 2, H - 2, TOCAPP.purple);
-      const cx = ox + 24;
-      const cy = 18;
-      const points: [number, number][] = [];
-      for (let k = 0; k < 10; k++) {
-        const angle = -Math.PI / 2 + (k * Math.PI) / 5;
-        const r = k % 2 === 0 ? 12 : 5;
-        points.push([cx + Math.cos(angle) * r, cy + Math.sin(angle) * r]);
-      }
-      polygon(painter, points, () => p.cream);
-      // Ondas abajo a la izquierda de la estrella, separadas por un filete del violeta.
-      const radii = frame === 0 ? [3, 6, 9] : [3, 6];
-      for (const r of radii) {
-        for (let a = 0; a <= 16; a++) {
-          const angle = (a / 16) * (Math.PI / 2);
-          painter.px(ox + 11 + Math.round(Math.cos(angle) * r), 32 - Math.round(Math.sin(angle) * r), p.cream);
-        }
-      }
-      const offset: Painter = { ctx: painter.ctx, px: (x, y, c) => painter.px(ox + x, y, c), rect: (x, y, w, h, c) => painter.rect(ox + x, y, w, h, c) };
-      drawText(offset, 'tocapp', 44, 13, p.cream, 1, 2);
-    }
-  });
-  outlineCanvas(canvas, p.line);
-  return canvas;
+  return logoPlate(p, TOCAPP_LOGO, TOCAPP.purple, 7, 6);
 }
 
 // ── Blue Hour y taller ──────────────────────────────────────────────────────
 
-/**
- * El logo de Blue Hour con letras geométricas de trazo fino: la H se une con una barra a
- * la O, que es un arco. Claro sobre noche, con un brillo celeste corrido un píxel.
- */
+/** El logo de Blue Hour, convertido de la imagen de la marca: letras finas y la O en arco, claro sobre noche. */
 export function blueHourSign(p: Palette) {
-  const W = 150;
-  const H = 34;
-  const drawLogo = (painter: Painter, ox: number, oy: number, c: string) => {
-    const r = (x: number, y: number, w: number, h: number) => painter.rect(ox + x, oy + y, w, h, c);
-    let x = 0;
-    // B
-    r(x, 0, 2, 16);
-    r(x, 0, 7, 2);
-    r(x, 7, 8, 2);
-    r(x, 14, 8, 2);
-    r(x + 7, 2, 2, 5);
-    r(x + 8, 9, 2, 5);
-    x += 13;
-    // L
-    r(x, 0, 2, 16);
-    r(x, 14, 8, 2);
-    x += 12;
-    // U
-    r(x, 0, 2, 13);
-    r(x + 8, 0, 2, 13);
-    r(x + 2, 14, 6, 2);
-    r(x + 1, 13, 1, 1);
-    r(x + 8, 13, 1, 1);
-    x += 14;
-    // E
-    r(x, 0, 2, 16);
-    r(x, 0, 9, 2);
-    r(x, 7, 7, 2);
-    r(x, 14, 9, 2);
-    x += 20;
-    // H
-    r(x, 0, 2, 16);
-    r(x + 8, 0, 2, 16);
-    r(x, 7, 10, 2);
-    x += 13;
-    // O: una barra arriba, más ancha, con el arco colgando debajo hasta la base
-    r(x, 0, 24, 2);
-    const cx = x + 12;
-    for (let yy = 2; yy < 16; yy++) {
-      for (let xx = x; xx < x + 24; xx++) {
-        const dx = xx + 0.5 - cx;
-        const dy = Math.min(0, yy + 0.5 - 11);
-        const d = Math.hypot(dx, dy);
-        if (d > 7 && d <= 9.2) painter.px(ox + xx, oy + yy, c);
-      }
-    }
-    x += 27;
-    // U
-    r(x, 0, 2, 13);
-    r(x + 8, 0, 2, 13);
-    r(x + 2, 14, 6, 2);
-    r(x + 1, 13, 1, 1);
-    r(x + 8, 13, 1, 1);
-    x += 14;
-    // R
-    r(x, 0, 2, 16);
-    r(x, 0, 7, 2);
-    r(x, 7, 7, 2);
-    r(x + 7, 2, 2, 5);
-    for (let i = 0; i < 7; i++) r(x + 3 + i, 9 + i, 2, 1);
-  };
-  const canvas = paintCanvas(W, H, (painter) => {
-    painter.rect(1, 1, W - 2, H - 2, p.night);
-    drawLogo(painter, 12, 10, p.sky);
-    drawLogo(painter, 11, 9, p.cream);
-  });
-  outlineCanvas(canvas, p.line);
-  return canvas;
+  return logoPlate(p, BLUE_HOUR_LOGO, p.night, 8, 6);
 }
 
 export function cameraIcon(p: Palette) {
