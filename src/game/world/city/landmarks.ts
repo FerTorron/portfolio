@@ -420,8 +420,9 @@ export function createLandmarks(p: Palette, iso: IsoCamera, buildings: readonly 
   const logo = art.recleeLogoBoard(p);
   const wordmark = art.recleeWordmark(p);
   // Uno al lado del otro sobre la marquesina: más arriba quedan fuera de cuadro desde la vereda.
-  add({ canvas: logo, iso, x: torre.x1 + Billboard.wallClearance(logo), y: 5.2, z: torreZ + 5.5, lit: true, castShadow: false, name: 'logo-reclee' });
-  add({ canvas: wordmark, iso, x: torre.x1 + Billboard.wallClearance(wordmark), y: 5.6, z: torreZ - 2, lit: true, castShadow: false, name: 'cartel-reclee' });
+  // Sin luz, como los demás carteles de marca: con luz se apagaban de noche.
+  add({ canvas: logo, iso, x: torre.x1 + Billboard.wallClearance(logo), y: 5.2, z: torreZ + 5.5, lit: false, castShadow: false, name: 'logo-reclee' });
+  add({ canvas: wordmark, iso, x: torre.x1 + Billboard.wallClearance(wordmark), y: 5.6, z: torreZ - 2, lit: false, castShadow: false, name: 'cartel-reclee' });
 
   // Mi Lavadero: cartel, auto adentro, lavador y espuma.
   const lavadero = byLandmark(buildings, 'lavadero');
