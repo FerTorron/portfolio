@@ -9,6 +9,7 @@ import { periodAt } from '@/game/world/daylight';
 import type { Weather } from '@/game/world/weather';
 import type { ContenidoData } from '@/lib/contenido';
 import { CV_URL } from '@/lib/perfil';
+import { DniAcciones, DniCard } from './DniCard';
 import { useCoarsePointer } from './TouchControls';
 
 interface Props {
@@ -34,6 +35,7 @@ const ICONOS: Record<AppTelefono | 'mapa' | 'camara', Icono> = {
   radio: ['......#.', '.....#..', '########', '#.##...#', '#.##.#.#', '#.##...#', '########', '........'],
   figuritas: ['...#....', '...#....', '#######.', '.#####..', '..###...', '.##.##..', '#.....#.', '........'],
   viajes: ['########', '#..#..##', '#..#..##', '########', '########', '.##..##.', '........', '........'],
+  dni: ['........', '########', '#.##...#', '#.##.#.#', '#......#', '#.##.#.#', '########', '........'],
   llamada: ['.##.....', '###.....', '###.....', '.##.....', '..##....', '...####.', '....###.', '........'],
 };
 
@@ -48,6 +50,7 @@ const APPS: readonly { id: AppTelefono | 'mapa' | 'camara'; nombre: string; fond
   { id: 'radio', nombre: 'Radio', fondo: 'var(--orange)' },
   { id: 'figuritas', nombre: 'Figuritas', fondo: 'var(--amber)' },
   { id: 'viajes', nombre: 'Viajes', fondo: 'var(--teal)' },
+  { id: 'dni', nombre: 'DNI', fondo: 'var(--peach)' },
 ];
 
 const TITULOS: Record<AppTelefono, string> = {
@@ -59,6 +62,7 @@ const TITULOS: Record<AppTelefono, string> = {
   radio: 'Radio',
   figuritas: 'Álbum de figuritas',
   viajes: 'Viajes',
+  dni: 'Tu DNI',
   llamada: 'Llamada de Tito',
 };
 
@@ -110,6 +114,8 @@ export default function Phone({ store, contenido, clock, weather, hasMap }: Prop
   const llamada = useStore(store, (s) => s.llamada);
   const radio = useStore(store, (s) => s.radio);
   const radioEstado = useStore(store, (s) => s.radioEstado);
+  const vecino = useStore(store, (s) => s.vecino);
+  const personaje = useStore(store, (s) => s.personaje);
   const tapado = useStore(store, (s) => s.viaje !== null || s.zonaAbierta !== null || s.mapaAbierto || s.selectorAbierto);
   const minutos = useMinutos(clock);
   const coarse = useCoarsePointer();
@@ -391,6 +397,25 @@ export default function Phone({ store, contenido, clock, weather, hasMap }: Prop
         <p className="text-sm">Parate junto a una parada o una boca de subte y tocá E.</p>
       </div>
     );
+  } else if (app === 'dni') {
+    contenidoApp = vecino ? (
+      <div className="grid gap-3">
+        <div className="border-2 border-night shadow-[2px_2px_0_var(--night)]">
+          <DniCard vecino={vecino} personaje={personaje} />
+        </div>
+        <DniAcciones vecino={vecino} personaje={personaje} />
+        <button type="button" className={boton} onClick={() => s().abrirDni()}>
+          Sacar otro DNI
+        </button>
+      </div>
+    ) : (
+      <div className="grid gap-3">
+        <p className="text-sm">Todavía no sacaste tu DNI de Vice Aires. Con tu nombre se arma un personaje único.</p>
+        <button type="button" className={`${principal} bg-pink text-cream`} onClick={() => s().abrirDni()}>
+          Sacar el DNI
+        </button>
+      </div>
+    );
   } else if (app === 'llamada') {
     contenidoApp = (
       <div className="grid gap-3">
@@ -469,7 +494,7 @@ export default function Phone({ store, contenido, clock, weather, hasMap }: Prop
             <button
               type="button"
               aria-live="polite"
-              onClick={() => s().abrirTelefono(notificacion.de === 'Tito' ? 'mensajes' : 'figuritas')}
+              onClick={() => s().abrirTelefono(notificacion.de === 'Tito' ? 'mensajes' : notificacion.de === 'Álbum' ? 'figuritas' : null)}
               className="grid shrink-0 gap-0.5 border-b-2 border-night bg-sand p-2 text-left"
             >
               <span className="font-display text-sm uppercase leading-none">{notificacion.de}</span>

@@ -103,6 +103,7 @@ export class City extends BaseScene<CityWorld> {
   private litRain = 0;
   private lastHours = 18;
   private nightAmount = 0;
+  private liviano = false;
   private readonly ambienceLevels: AmbienceLevels = { trafico: 0, olas: 0, grillos: 0, plaza: 0 };
   private readonly streetSounds = new StreetSounds();
   private readonly stickers: StickersView;
@@ -332,13 +333,26 @@ export class City extends BaseScene<CityWorld> {
     this.trafficView.setNight(day.night);
     this.life.setNight(day.night);
     this.life.setHours(hours);
-    this.traffic.density = trafficDensity(hours);
-    this.traffic.riderDensity = deliveryDensity(hours);
-    this.crowd.density = crowdDensity(hours);
-    this.busStops.density = crowdDensity(hours);
+    // En modo liviano la calle tiene la mitad de todo.
+    const share = this.liviano ? 0.5 : 1;
+    this.traffic.density = trafficDensity(hours) * share;
+    this.traffic.riderDensity = deliveryDensity(hours) * share;
+    this.crowd.density = crowdDensity(hours) * share;
+    this.busStops.density = crowdDensity(hours) * share;
     // De día pasan nubes; con lluvia tapan más.
-    this.ground.setClouds((1 - day.night) * (0.65 + 0.35 * r));
+    this.ground.setClouds(this.liviano ? 0 : (1 - day.night) * (0.65 + 0.35 * r));
     return day;
+  }
+
+  /** Modo liviano: sin sombras ni nubes, con la mitad de la gente y los autos y menos gotas. */
+  setLiviano(on: boolean) {
+    if (on === this.liviano) return;
+    this.liviano = on;
+    this.engine.liviano = on;
+    this.lighting.sun.castShadow = !on;
+    this.invalidateMaterials();
+    this.rain.setDensity(on ? 0.35 : 1);
+    this.setTimeOfDay(this.lastHours);
   }
 
   dispose() {

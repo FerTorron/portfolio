@@ -9,6 +9,7 @@ import type { MinimapData } from '@/game/world/minimap';
 import CharacterSelector from './CharacterSelector';
 import Clock from './Clock';
 import Controls from './Controls';
+import DniDialog from './DniDialog';
 import Minimap, { type PlayerTracker } from './Minimap';
 import Phone from './Phone';
 import PhotoMode, { type Postal } from './PhotoMode';
@@ -74,6 +75,7 @@ export default function HUD({ store, contenido, minimap, tracker, touchAxis, clo
       <Phone store={store} contenido={contenido} clock={clock} weather={weather} hasMap={minimap !== null} />
       <ZoneOverlay store={store} contenido={contenido} />
       <CharacterSelector store={store} />
+      <DniDialog store={store} />
       {minimap && <WorldMap store={store} data={minimap} contenido={contenido} tracker={tracker} />}
       <TravelDialog store={store} />
       <TravelScreen store={store} />

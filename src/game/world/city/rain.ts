@@ -44,6 +44,7 @@ export class Rain {
   private readonly zero = new THREE.Vector3(0, 0, 0);
   private readonly up = new THREE.Vector3(0, 1, 0);
   private amount = 0;
+  private density = 1;
   private area = AREA;
 
   constructor(p: Palette) {
@@ -70,6 +71,11 @@ export class Rain {
     this.splashes.visible = amount > 0.01;
   }
 
+  /** Parte de las gotas que caen (1 todas): el modo liviano deja caer menos. */
+  setDensity(scale: number) {
+    this.density = Math.min(1, Math.max(0, scale));
+  }
+
   /** Escala del área de lluvia respecto de la vista sin zoom (1 a 2). */
   setArea(scale: number) {
     this.area = AREA * Math.min(2, Math.max(1, scale));
@@ -79,7 +85,7 @@ export class Rain {
     if (!this.drops.visible) return;
     const dt = Math.min(Math.max(deltaSeconds, 0), 0.1);
     const density = (this.area / AREA) ** 2;
-    const count = Math.min(MAX_DROPS, Math.round(DROPS * density * Math.min(1, this.amount)));
+    const count = Math.min(MAX_DROPS, Math.round(DROPS * density * this.density * Math.min(1, this.amount)));
     this.drops.count = count;
     this.splashes.count = count;
     this.rotation.setFromAxisAngle(this.up, iso.yawDeg * DEG);

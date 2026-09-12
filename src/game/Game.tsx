@@ -30,6 +30,11 @@ import { transitById } from './world/city/transit';
 const FIRST_MESSAGE_SECONDS = 10;
 const INTRO_EVERY = 45;
 const PROGRESS_GAP = 6;
+/** Si va a menos de estos cuadros por segundo dos ventanas seguidas, se prende el modo liviano. */
+const SLOW_FPS = 40;
+const SLOW_WINDOW_MS = 3000;
+/** Lo primero que pasa al arrancar (compilar shaders, armar la ciudad) no cuenta. */
+const SLOW_WARMUP_MS = 6000;
 import type { MinimapData } from './world/minimap';
 import type { GameScene } from './world/scene';
 import { StyleTest } from './world/style-test';
@@ -98,6 +103,12 @@ export default function Game({ data }: Props) {
         scene.setPlayerStyle(estiloDe(personaje));
       };
       applyPersonaje(store.getState().personaje);
+      const applyLiviano = (on: boolean) => {
+        scene.setLiviano?.(on);
+        // Las nubes del cielo son un canvas del doble de la pantalla que se mueve: en liviano no van.
+        if (skyLayerRef.current) skyLayerRef.current.hidden = on;
+      };
+      applyLiviano(store.getState().liviano);
       scene.setCollectedStickers?.(store.getState().figuritas);
       tracker.x = scene.player.position.x;
       tracker.z = scene.player.position.z;
@@ -147,11 +158,37 @@ export default function Game({ data }: Props) {
       let messageClock = 0;
       let nextMessageCheck = FIRST_MESSAGE_SECONDS;
       let lastMessageAt = FIRST_MESSAGE_SECONDS - INTRO_EVERY;
+      // Lentitud medida con el reloj real: el dt del loop viene recortado y en un equipo muy lento mentiría.
+      const bootAt = performance.now();
+      let lastFrameAt = bootAt;
+      let slowWindowStart = bootAt;
+      let slowFrames = 0;
+      let slowWindows = 0;
+      const watchSlowness = () => {
+        const now = performance.now();
+        // Una pausa larga (pestaña oculta, una alerta) no es lentitud: la ventana arranca de nuevo.
+        const paused = now - lastFrameAt > 500;
+        lastFrameAt = now;
+        if (paused || now - bootAt < SLOW_WARMUP_MS) {
+          slowWindowStart = now;
+          slowFrames = 0;
+          return;
+        }
+        slowFrames++;
+        if (now - slowWindowStart < SLOW_WINDOW_MS) return;
+        const fps = (slowFrames * 1000) / (now - slowWindowStart);
+        slowWindows = fps < SLOW_FPS ? slowWindows + 1 : 0;
+        slowWindowStart = now;
+        slowFrames = 0;
+        const s = store.getState();
+        if (slowWindows >= 2 && !s.liviano && s.livianoElegido === null) s.livianoPorLentitud();
+      };
       const deliverMessages = () => {
         const s = store.getState();
-        const busy = s.viaje !== null || s.viajeAbierto || s.recorrido !== null || s.zonaAbierta !== null || s.mapaAbierto || s.selectorAbierto || s.modoFoto;
+        const busy = s.viaje !== null || s.viajeAbierto || s.recorrido !== null || s.zonaAbierta !== null || s.mapaAbierto || s.selectorAbierto || s.modoFoto || s.dniAbierto;
         if (busy || s.llamada) return;
         const pendiente = mensajesDeTito({
+          nombre: s.vecino?.nombre ?? null,
           visitadas: s.visitadas.length,
           lugares: data.lugares.length,
           figuritas: s.figuritas.length,
@@ -206,13 +243,14 @@ export default function Game({ data }: Props) {
         }
         // Autos que pasan cerca y bocinas, con volumen por distancia y de qué lado suenan.
         for (const sound of scene.consumeStreetSounds?.() ?? []) audio?.playStreet(sound);
+        watchSlowness();
       };
 
       // E (o el botón táctil) abre la zona cercana o cierra la que está abierta; junto a una
       // parada o una boca de subte, abre el viaje.
       const interact = () => {
         const state = store.getState();
-        if (state.selectorAbierto || state.mapaAbierto || state.modoFoto || state.telefonoAbierto || state.viajeAbierto || state.viaje) return;
+        if (state.selectorAbierto || state.mapaAbierto || state.modoFoto || state.telefonoAbierto || state.viajeAbierto || state.viaje || state.dniAbierto) return;
         if (state.zonaAbierta) state.cerrarZona();
         else if (state.zonaCercana) state.abrirZona(state.zonaCercana);
         else if (state.transporteCercano && state.recorrido === null) state.abrirViaje();
@@ -222,7 +260,7 @@ export default function Game({ data }: Props) {
       // R (o el botón Girar) gira la vista 90°, siempre hacia el mismo lado; con un overlay abierto no.
       const rotate = (direction: 1 | -1) => {
         const state = store.getState();
-        if (state.zonaAbierta || state.selectorAbierto || state.mapaAbierto || state.telefonoAbierto || state.viajeAbierto || state.viaje) return;
+        if (state.zonaAbierta || state.selectorAbierto || state.mapaAbierto || state.telefonoAbierto || state.viajeAbierto || state.viaje || state.dniAbierto) return;
         scene.rotateView(direction);
         audio?.play('girar');
       };
@@ -287,7 +325,11 @@ export default function Game({ data }: Props) {
           !state.telefonoAbierto &&
           !state.viajeAbierto &&
           state.viaje === null &&
-          state.recorrido === null;
+          state.recorrido === null &&
+          !state.dniAbierto;
+        if (state.liviano !== previous.liviano) applyLiviano(state.liviano);
+        // Sacar el DNI suena como la foto del carnet.
+        if (state.vecino && state.vecino !== previous.vecino) audio?.play('foto');
         if (state.figuritas !== previous.figuritas) {
           scene.setCollectedStickers?.(state.figuritas);
           if (state.figuritas.length > previous.figuritas.length) audio?.play('figurita');
@@ -324,11 +366,12 @@ export default function Game({ data }: Props) {
           state.zonaAbierta !== previous.zonaAbierta ||
           state.selectorAbierto !== previous.selectorAbierto ||
           state.mapaAbierto !== previous.mapaAbierto ||
-          state.modoFoto !== previous.modoFoto;
+          state.modoFoto !== previous.modoFoto ||
+          state.dniAbierto !== previous.dniAbierto;
         if (state.visitadas.length > previous.visitadas.length) {
           audio?.play(state.visitadas.length === UBICACIONES.length ? 'respetoTotal' : 'respeto');
         } else if (overlayCambio) {
-          audio?.play(state.zonaAbierta || state.selectorAbierto || state.mapaAbierto || state.modoFoto ? 'abrir' : 'cerrar');
+          audio?.play(state.zonaAbierta || state.selectorAbierto || state.mapaAbierto || state.modoFoto || state.dniAbierto ? 'abrir' : 'cerrar');
         } else if (state.zonaCercana && state.zonaCercana !== previous.zonaCercana) {
           audio?.play('zona');
         }
@@ -381,6 +424,8 @@ export default function Game({ data }: Props) {
         store.getState().cerrarMapa();
         store.getState().cerrarFoto();
         store.getState().setZonaCercana(null);
+        // Sin cerrarDni: desmontar no es elegir entrar sin DNI.
+        store.setState({ dniAbierto: false });
       };
     };
 
@@ -399,6 +444,13 @@ export default function Game({ data }: Props) {
       teardown?.();
     };
   }, [clock, data, modo, store, touchAxis, tracker, weather]);
+
+  // La primera vez, al terminar de cargar, la bienvenida pide el nombre para el DNI.
+  useEffect(() => {
+    if (!listo) return;
+    const s = store.getState();
+    if (!s.vecino && !s.sinDni) s.abrirDni();
+  }, [listo, store]);
 
   if (failed) {
     return (

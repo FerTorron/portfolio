@@ -1,10 +1,11 @@
 import { createStore } from 'zustand/vanilla';
 import { PALETTE_TOKENS, type PaletteToken } from '@/game/core/palette';
-import { BOTTOMS, BUILDS, HAIR_STYLES, HATS, type CharacterStyle } from '@/game/entities/art/player-sheet';
+import { BEARDS, BOTTOMS, BUILDS, FACES, GLASSES, HAIR_STYLES, HATS, type CharacterStyle } from '@/game/entities/art/player-sheet';
 import { nextStation } from '@/game/audio/radio-stations';
 import type { Mensaje } from '@/game/hud/phone/mensajes';
 import { STICKERS } from '@/game/world/city/stickers';
 import { UBICACIONES, type Ubicacion } from '@/lib/ubicaciones';
+import { avatarDe, claveNombre, limpiarNombre, nombreValido, parseVecino, type Sexo, type Vecino } from './vecino';
 
 /*
  * Estado compartido entre el motor y la UI de React. Solo lo que la UI necesita
@@ -22,10 +23,13 @@ export interface Personaje {
   gorro: CharacterStyle['hat'];
   cuerpo: CharacterStyle['build'];
   abajo: CharacterStyle['bottom'];
+  anteojos: NonNullable<CharacterStyle['glasses']>;
+  barba: NonNullable<CharacterStyle['beard']>;
+  cara: NonNullable<CharacterStyle['face']>;
 }
 
 export type ColorSlot = 'skin' | 'shirt' | 'hair' | 'pants';
-export type EstiloSlot = 'pelo' | 'gorro' | 'cuerpo' | 'abajo';
+export type EstiloSlot = 'pelo' | 'gorro' | 'cuerpo' | 'abajo' | 'anteojos' | 'barba' | 'cara';
 
 export const PERSONAJE_POR_DEFECTO: Personaje = {
   skin: 'peach',
@@ -36,15 +40,21 @@ export const PERSONAJE_POR_DEFECTO: Personaje = {
   gorro: 'ninguno',
   cuerpo: 'medio',
   abajo: 'pantalon',
+  anteojos: 'ninguno',
+  barba: 'ninguna',
+  cara: 'simple',
 };
 
-export const OPCIONES_ESTILO = { pelo: HAIR_STYLES, gorro: HATS, cuerpo: BUILDS, abajo: BOTTOMS } as const;
+export const OPCIONES_ESTILO = { pelo: HAIR_STYLES, gorro: HATS, cuerpo: BUILDS, abajo: BOTTOMS, anteojos: GLASSES, barba: BEARDS, cara: FACES } as const;
 
 export const estiloDe = (personaje: Personaje): CharacterStyle => ({
   hair: personaje.pelo,
   hat: personaje.gorro,
   build: personaje.cuerpo,
   bottom: personaje.abajo,
+  glasses: personaje.anteojos,
+  beard: personaje.barba,
+  face: personaje.cara,
 });
 
 const VISITADAS_KEY = 'vice-aires:visitadas';
@@ -54,10 +64,13 @@ const FIGURITAS_KEY = 'vice-aires:figuritas';
 const LEIDOS_KEY = 'vice-aires:mensajes-leidos';
 const LLAMADA_KEY = 'vice-aires:llamada-hecha';
 const MENSAJES_KEY = 'vice-aires:mensajes';
+const VECINO_KEY = 'vice-aires:vecino';
+const SIN_DNI_KEY = 'vice-aires:sin-dni';
+const LIVIANO_KEY = 'vice-aires:liviano';
 
 export type RadioEstado = 'apagada' | 'sintonizando' | 'sonando' | 'sin-senal';
 
-export type AppTelefono = 'proyectos' | 'mensajes' | 'contactos' | 'galeria' | 'clima' | 'radio' | 'figuritas' | 'viajes' | 'llamada';
+export type AppTelefono = 'proyectos' | 'mensajes' | 'contactos' | 'galeria' | 'clima' | 'radio' | 'figuritas' | 'viajes' | 'dni' | 'llamada';
 
 export interface PostalGuardada {
   url: string;
@@ -109,6 +122,16 @@ export interface GameState {
   viaje: { desde: string; hasta: string } | null;
   /** Paso del recorrido rápido por los lugares, o null. */
   recorrido: number | null;
+  /** Quien sacó el DNI de Vice Aires: su nombre y su sexo arman el avatar. Se guarda. */
+  vecino: Vecino | null;
+  /** Entró sin DNI: la bienvenida no se vuelve a abrir sola. Se guarda. */
+  sinDni: boolean;
+  /** Bienvenida con el formulario del DNI. */
+  dniAbierto: boolean;
+  /** Modo liviano: sin sombras ni nubes, con menos gente, autos y gotas. */
+  liviano: boolean;
+  /** Lo que se eligió a mano (se guarda); null deja que se prenda solo si el juego va lento. */
+  livianoElegido: boolean | null;
   setZonaCercana: (zona: Ubicacion | null) => void;
   abrirZona: (zona: Ubicacion) => void;
   cerrarZona: () => void;
@@ -148,11 +171,19 @@ export interface GameState {
   /** Pasa al lugar siguiente; después del último termina. */
   avanzarRecorrido: (total: number) => void;
   salirRecorrido: () => void;
+  /** Abre la bienvenida del DNI; si estaban abiertos el teléfono o el selector, los cierra. */
+  abrirDni: () => void;
+  cerrarDni: () => void;
+  /** Saca el DNI (hoy: AAAA-MM-DD): guarda al vecino y le pone el avatar de su nombre. */
+  sacarDni: (nombre: string, sexo: Sexo, hoy: string) => void;
+  alternarLiviano: () => void;
+  /** El juego va lento: si nadie eligió a mano, se prende el modo liviano y avisa. */
+  livianoPorLentitud: () => void;
 }
 
 /** Algo abierto que tapa el juego: no se abre otra cosa encima. */
 const ocupado = (s: GameState) =>
-  s.zonaAbierta !== null || s.selectorAbierto || s.mapaAbierto || s.modoFoto || s.telefonoAbierto || s.viajeAbierto || s.viaje !== null;
+  s.zonaAbierta !== null || s.selectorAbierto || s.mapaAbierto || s.modoFoto || s.telefonoAbierto || s.viajeAbierto || s.viaje !== null || s.dniAbierto;
 
 export function parseMensajes(value: unknown): Mensaje[] {
   if (!Array.isArray(value)) return [];
@@ -222,6 +253,9 @@ export function parsePersonaje(value: unknown): Personaje {
     gorro: choice('gorro'),
     cuerpo: choice('cuerpo'),
     abajo: choice('abajo'),
+    anteojos: choice('anteojos'),
+    barba: choice('barba'),
+    cara: choice('cara'),
   };
 }
 
@@ -229,6 +263,8 @@ const samePersonaje = (a: Personaje, b: Personaje) =>
   (Object.keys(PERSONAJE_POR_DEFECTO) as (keyof Personaje)[]).every((key) => a[key] === b[key]);
 
 export function createGameStore(storage: KeyValueStorage | null = browserStorage()) {
+  const livianoGuardado = read(storage, LIVIANO_KEY);
+  const livianoElegido = typeof livianoGuardado === 'boolean' ? livianoGuardado : null;
   const store = createStore<GameState>()((set) => ({
     zonaCercana: null,
     zonaAbierta: null,
@@ -257,12 +293,17 @@ export function createGameStore(storage: KeyValueStorage | null = browserStorage
     viajeAbierto: false,
     viaje: null,
     recorrido: null,
+    vecino: parseVecino(read(storage, VECINO_KEY)),
+    sinDni: read(storage, SIN_DNI_KEY) === true,
+    dniAbierto: false,
+    liviano: livianoElegido ?? false,
+    livianoElegido,
     // Devolver el mismo estado evita notificar a los suscriptores: el motor llama
     // a esto en cada frame y React solo se entera cuando la zona cambia.
     setZonaCercana: (zona) => set((state) => (state.zonaCercana === zona ? state : { zonaCercana: zona })),
     abrirZona: (zona) =>
       set((state) => {
-        if (state.selectorAbierto || state.mapaAbierto || state.modoFoto || state.telefonoAbierto || state.viajeAbierto || state.viaje !== null || state.zonaAbierta === zona) {
+        if (state.selectorAbierto || state.mapaAbierto || state.modoFoto || state.telefonoAbierto || state.viajeAbierto || state.viaje !== null || state.dniAbierto || state.zonaAbierta === zona) {
           return state;
         }
         const visitadas = state.visitadas.includes(zona)
@@ -338,12 +379,36 @@ export function createGameStore(storage: KeyValueStorage | null = browserStorage
     terminarViaje: () => set((state) => (state.viaje === null ? state : { viaje: null })),
     empezarRecorrido: () =>
       set((state) => {
-        if (state.viaje !== null || state.zonaAbierta !== null || state.selectorAbierto || state.mapaAbierto || state.modoFoto) return state;
+        if (state.viaje !== null || state.zonaAbierta !== null || state.selectorAbierto || state.mapaAbierto || state.modoFoto || state.dniAbierto) return state;
         return { recorrido: 0, telefonoAbierto: false, appTelefono: null, viajeAbierto: false };
       }),
     avanzarRecorrido: (total) =>
       set((state) => (state.recorrido === null ? state : { recorrido: state.recorrido + 1 < total ? state.recorrido + 1 : null })),
     salirRecorrido: () => set((state) => (state.recorrido === null ? state : { recorrido: null })),
+    abrirDni: () =>
+      set((state) => {
+        // El teléfono y el selector tienen botones para sacar el DNI: esos se cierran solos.
+        const sinTelefonoNiSelector = { ...state, telefonoAbierto: false, selectorAbierto: false };
+        if (state.dniAbierto || state.recorrido !== null || ocupado(sinTelefonoNiSelector)) return state;
+        return { dniAbierto: true, telefonoAbierto: false, appTelefono: null, selectorAbierto: false };
+      }),
+    cerrarDni: () => set((state) => (state.dniAbierto ? { dniAbierto: false, sinDni: state.sinDni || state.vecino === null } : state)),
+    sacarDni: (nombre, sexo, hoy) =>
+      set((state) => {
+        if (!nombreValido(nombre)) return state;
+        const limpio = limpiarNombre(nombre);
+        const anterior = state.vecino;
+        // Volver a sacarlo con el mismo nombre y sexo no cambia la fecha del carnet.
+        const mismo = anterior !== null && anterior.sexo === sexo && claveNombre(anterior.nombre) === claveNombre(limpio);
+        return { vecino: { nombre: limpio, sexo, desde: mismo ? anterior.desde : hoy }, personaje: avatarDe(limpio, sexo) };
+      }),
+    alternarLiviano: () => set((state) => ({ liviano: !state.liviano, livianoElegido: !state.liviano })),
+    livianoPorLentitud: () =>
+      set((state) => {
+        if (state.liviano || state.livianoElegido !== null) return state;
+        const texto = 'Iba lento: prendí el modo liviano. Lo apagás arriba a la izquierda.';
+        return { liviano: true, notificacion: { de: 'Vice Aires', texto, clave: (state.notificacion?.clave ?? 0) + 1 } };
+      }),
   }));
   store.subscribe((state, previous) => {
     if (state.visitadas !== previous.visitadas) write(storage, VISITADAS_KEY, state.visitadas);
@@ -353,6 +418,9 @@ export function createGameStore(storage: KeyValueStorage | null = browserStorage
     if (state.mensajes !== previous.mensajes) write(storage, MENSAJES_KEY, state.mensajes);
     if (state.mensajesLeidos !== previous.mensajesLeidos) write(storage, LEIDOS_KEY, state.mensajesLeidos);
     if (state.llamadaHecha !== previous.llamadaHecha) write(storage, LLAMADA_KEY, state.llamadaHecha);
+    if (state.vecino !== previous.vecino) write(storage, VECINO_KEY, state.vecino);
+    if (state.sinDni !== previous.sinDni) write(storage, SIN_DNI_KEY, state.sinDni);
+    if (state.livianoElegido !== previous.livianoElegido && state.livianoElegido !== null) write(storage, LIVIANO_KEY, state.livianoElegido);
   });
   return store;
 }

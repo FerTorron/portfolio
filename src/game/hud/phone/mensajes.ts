@@ -10,6 +10,8 @@ export interface EstadoMensajes {
   figuritas: number;
   totalFiguritas: number;
   postales: number;
+  /** El nombre del DNI, si lo sacó: Tito saluda con él. */
+  nombre?: string | null;
 }
 
 export interface Mensaje {
@@ -22,7 +24,7 @@ export const INTRO_IDS: ReadonlySet<string> = new Set(['hola', 'lugares', 'viaje
 
 export function mensajesDeTito(e: EstadoMensajes): Mensaje[] {
   const mensajes: Mensaje[] = [
-    { id: 'hola', texto: '¡Hola! Soy Tito. Te guardé mi número por si te perdés.' },
+    { id: 'hola', texto: `¡Hola${e.nombre ? `, ${e.nombre}` : ''}! Soy Tito. Te guardé mi número por si te perdés.` },
     { id: 'lugares', texto: 'Cada círculo con flecha es una parte del portfolio de Fer. Parate encima y tocá E.' },
     { id: 'viajes', texto: '¿Apurado? En las paradas del colectivo está el Recorrido rápido: te paseo por todos los lugares.' },
     { id: 'figuritas', texto: 'Escondí figuritas por la ciudad. Pasá por encima y se pegan solas en el álbum.' },

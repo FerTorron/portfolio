@@ -50,6 +50,8 @@ export class Engine {
   pixelated = true;
   /** Desplaza la imagen la fracción de píxel que la cámara redondeó (ver applySubpixelShift). */
   subpixel = false;
+  /** Modo liviano: la escena apagó las sombras a propósito (no cuenta como falla de las reglas). */
+  liviano = false;
   private appliedShift = '';
   onUpdate: ((deltaSeconds: number, timeSeconds: number) => void) | null = null;
 
@@ -197,7 +199,7 @@ export class Engine {
     this.scene.traverse((object) => {
       if (object instanceof THREE.DirectionalLight) {
         directional++;
-        if (!object.castShadow || object.shadow.mapSize.x !== SHADOW_MAP_SIZE) {
+        if ((!object.castShadow && !this.liviano) || object.shadow.mapSize.x !== SHADOW_MAP_SIZE) {
           problems.push(`La DirectionalLight debe proyectar sombra de ${SHADOW_MAP_SIZE}`);
         }
       } else if (object instanceof THREE.HemisphereLight) {

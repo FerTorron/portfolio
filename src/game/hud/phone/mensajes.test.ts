@@ -8,6 +8,11 @@ describe('mensajes de Tito', () => {
     expect(mensajesDeTito(base).map((m) => m.id)).toEqual(['hola', 'lugares', 'viajes', 'figuritas']);
   });
 
+  it('si sacó el DNI, Tito saluda por el nombre', () => {
+    expect(mensajesDeTito({ ...base, nombre: 'Ferchoo' })[0]?.texto).toMatch(/^¡Hola, Ferchoo! Soy Tito/);
+    expect(mensajesDeTito(base)[0]?.texto).toMatch(/^¡Hola! Soy Tito/);
+  });
+
   it('se desbloquean con el progreso y no se repiten', () => {
     const ids = mensajesDeTito({ ...base, visitadas: 5, figuritas: 1, postales: 2 }).map((m) => m.id);
     expect(ids).toContain('primer-lugar');

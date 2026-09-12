@@ -41,12 +41,13 @@ const COLORES: readonly { slot: ColorSlot; label: string; tokens: readonly Palet
   { slot: 'pants', label: 'Pantalón', tokens: ['violet', 'line', 'panel', 'night', 'sky', 'teal', 'sand', 'coral'] },
 ];
 
+/** Nombre de cada opción; las que se repiten entre slots van como "slot.opción". */
 const NOMBRES_ESTILO: Record<string, string> = {
   corto: 'Corto',
   largo: 'Largo',
   rulos: 'Rulos',
   rapado: 'Rapado',
-  ninguno: 'Sin gorro',
+  'gorro.ninguno': 'Sin gorro',
   gorra: 'Gorra',
   sombrero: 'Sombrero',
   medio: 'Media',
@@ -54,11 +55,22 @@ const NOMBRES_ESTILO: Record<string, string> = {
   pantalon: 'Pantalón',
   short: 'Short',
   pollera: 'Pollera',
+  'anteojos.ninguno': 'Sin anteojos',
+  lentes: 'Anteojos',
+  sol: 'De sol',
+  ninguna: 'Sin barba',
+  barba: 'Barba',
+  bigote: 'Bigote',
+  simple: 'Simples',
+  pestanas: 'Con pestañas',
 };
 
 const ESTILOS: readonly { slot: EstiloSlot; label: string }[] = [
   { slot: 'pelo', label: 'Peinado' },
   { slot: 'gorro', label: 'Gorro' },
+  { slot: 'anteojos', label: 'Anteojos' },
+  { slot: 'barba', label: 'Barba' },
+  { slot: 'cara', label: 'Ojos' },
   { slot: 'cuerpo', label: 'Contextura' },
   { slot: 'abajo', label: 'Abajo' },
 ];
@@ -143,6 +155,13 @@ export default function CharacterSelector({ store }: Props) {
           <h2 id={titleId} tabIndex={-1} className="font-display text-3xl uppercase leading-none outline-none">
             Tu personaje
           </h2>
+          <button
+            type="button"
+            onClick={() => store.getState().abrirDni()}
+            className="justify-self-start border-2 border-night bg-amber px-3 py-1 font-mono text-sm shadow-[3px_3px_0_var(--night)]"
+          >
+            Armarlo con tu nombre (DNI)
+          </button>
           {ESTILOS.map(({ slot, label }) => (
             <fieldset key={slot}>
               <legend className="font-mono text-sm">{label}</legend>
@@ -158,7 +177,7 @@ export default function CharacterSelector({ store }: Props) {
                       className="peer sr-only"
                     />
                     <span className="block border-2 border-night px-3 py-1 font-mono text-sm peer-checked:bg-night peer-checked:text-cream peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-pink">
-                      {NOMBRES_ESTILO[opcion] ?? opcion}
+                      {NOMBRES_ESTILO[`${slot}.${opcion}`] ?? NOMBRES_ESTILO[opcion] ?? opcion}
                     </span>
                   </label>
                 ))}

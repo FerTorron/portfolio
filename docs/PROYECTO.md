@@ -207,6 +207,10 @@ Pedidos explícitos al cerrar el Hito 2, que mandan sobre el brief original:
     detalles y más sonidos.
   - **Pantalla de carga** mejor.
   - **Todavía no:** textos reales (Fer no sabe qué poner) ni el resto de la lista.
+- **Después, de la segunda lluvia de ideas (2026-09-12):** avatar único por nombre y sexo
+  con su DNI, y modo liviano (hechos, ver "DNI de Vice Aires y modo liviano"). Para cuando
+  haya base de datos: un tablero en la playa con el número de visitantes y sus nombres.
+  Clima real: no por ahora (la hora ya es la de quien mira).
 
 ## Decisiones técnicas y hallazgos
 
@@ -896,6 +900,47 @@ El paquete que eligió Fer de la lista de ideas (2026-09-12), hecho de punta a p
   sitio. Para un portfolio personal, sin publicidad y con el nombre de la emisora a la
   vista, el riesgo es bajo, pero es decisión de Fer antes de publicar. Radio Nacional es
   la opción pública si hay que achicar.
+
+### DNI de Vice Aires y modo liviano
+
+Pedido de Fer (2026-09-12): que cada visitante ponga su nombre y su sexo y eso arme un
+avatar único, con un DNI. El tablero de visitantes en la playa queda para cuando haya base
+de datos; el clima real, por ahora no.
+
+- **Avatar por nombre** (`state/vecino.ts`, puro con tests): FNV-1a del nombre en minúsculas
+  y sin espacios de más, más el sexo, siembra un Mulberry32 que sortea peinado, gorro,
+  anteojos, barba, pestañas, contextura, lo de abajo y los cuatro colores. "Ferchoo" y
+  "ferchoo" dan lo mismo; otra letra, otra persona (más de un millón de combinaciones para
+  hombre). Mujer: pestañas siempre, sin barba, más pelo largo y pollera. Hombre: sin pollera
+  ni pestañas, a veces barba o bigote. Sorpresa: todo parejo. Remera y pantalón nunca del
+  mismo color.
+- **Estilos nuevos del sprite:** anteojos (lentes o de sol), barba o bigote (la piel de la
+  cara pasa a pelo en la grilla de la cabeza, con la boca libre) y pestañas (un píxel en la
+  esquina del ojo). Son opcionales en `CharacterStyle`: los NPCs y personajes fijos siguen
+  igual y comparten hoja. También se eligen en el selector.
+- **Bienvenida** (`hud/DniDialog.tsx`): se abre sola al terminar de cargar si no hay DNI ni
+  se eligió entrar sin él. El avatar de la vista previa cambia con cada letra. Nombres de 2 a
+  18 caracteres que la fuente pixel sabe dibujar (letras con tilde y Ñ sí, emojis no). Se
+  guarda en `vice-aires:vecino`, solo en el navegador. Tito saluda con el nombre.
+- **El carnet** (`hud/dni-art.ts`): 176×112 píxeles con la fuente pixel: foto de cuerpo
+  entero, nombre, sexo, número de vecino de ocho cifras, barrio de Vice Aires, fecha, firma
+  trazada desde el nombre y una línea tipo documento (`IDVAR<…<<NOMBRE<<<`, se agregó `<` a
+  la fuente). Es un documento del juego: no copia el diseño ni los escudos del DNI real. Se
+  descarga como PNG agrandado ×6 y, donde el navegador deja, se comparte con la Web Share
+  API. Vive también en la app DNI del teléfono y el selector tiene "Armarlo con tu nombre".
+- **Modo liviano** (botón "Liviano" arriba a la izquierda): sin sombras, sin nubes en el piso
+  ni en el cielo, la mitad de la gente, autos y repartidores, y un tercio de las gotas. Si
+  nadie lo eligió y el juego va a menos de 40 cuadros por segundo dos ventanas seguidas de
+  3 s (medido con el reloj real, después de 6 s de arranque, sin contar pausas), se prende
+  solo y avisa en el teléfono. Prendido solo no se guarda; elegido a mano sí
+  (`vice-aires:liviano`). `checkRenderRules` no marca las sombras apagadas en liviano.
+- **Más rápido para todos:** `RenderPixelatedPass` dibujaba la escena dos veces por cuadro
+  (color y normales) aunque los contornos estén apagados, y el shader solo lee las normales
+  con contornos. `LeanPixelatedPass` saltea esa pasada cuando los dos están en 0; con
+  contornos (panel de debug) o si three cambia sus campos internos, hace lo de siempre.
+- **Verificación en el panel de Claude:** las capturas del panel muestran los canvas
+  desactualizados; para ver imágenes se suben desde la página a un servidor local del
+  scratchpad (`upload-server.mjs`) y se abren como PNG.
 
 ### Verificación
 

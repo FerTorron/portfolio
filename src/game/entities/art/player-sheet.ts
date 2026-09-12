@@ -22,17 +22,25 @@ export const HAIR_STYLES = ['corto', 'largo', 'rulos', 'rapado'] as const;
 export const HATS = ['ninguno', 'gorra', 'sombrero'] as const;
 export const BUILDS = ['medio', 'robusto'] as const;
 export const BOTTOMS = ['pantalon', 'short', 'pollera'] as const;
+export const GLASSES = ['ninguno', 'lentes', 'sol'] as const;
+export const BEARDS = ['ninguna', 'barba', 'bigote'] as const;
+export const FACES = ['simple', 'pestanas'] as const;
 
 export interface CharacterStyle {
   hair: (typeof HAIR_STYLES)[number];
   hat: (typeof HATS)[number];
   build: (typeof BUILDS)[number];
   bottom: (typeof BOTTOMS)[number];
+  /** Anteojos, barba y pestañas son opcionales: los NPCs y los personajes fijos van sin. */
+  glasses?: (typeof GLASSES)[number];
+  beard?: (typeof BEARDS)[number];
+  face?: (typeof FACES)[number];
 }
 
 export const DEFAULT_STYLE: CharacterStyle = { hair: 'corto', hat: 'ninguno', build: 'medio', bottom: 'pantalon' };
 
-export const styleKey = (s: CharacterStyle) => `${s.hair}-${s.hat}-${s.build}-${s.bottom}`;
+export const styleKey = (s: CharacterStyle) =>
+  `${s.hair}-${s.hat}-${s.build}-${s.bottom}-${s.glasses ?? 'ninguno'}-${s.beard ?? 'ninguna'}-${s.face ?? 'simple'}`;
 
 // Cabezas de 16×16 (pelo corto). H/h pelo, S/s piel, E ojos. La vista lateral mira a la izquierda.
 export const HEADS: Record<View, readonly string[]> = {
@@ -92,15 +100,77 @@ export const HEADS: Record<View, readonly string[]> = {
   ],
 };
 
-/** La cabeza según el peinado. El rapado baja un píxel la coronilla y deja el pelo en sombra. */
-export function headGrid(view: View, hair: CharacterStyle['hair']): readonly string[] {
-  const grid = HEADS[view];
-  if (hair !== 'rapado') return grid;
-  return grid.map((row, y) => {
-    if (y === 0) return '.'.repeat(16);
-    const source = y === 1 ? (grid[0] ?? row) : row;
-    return source.replaceAll('H', 'h');
-  });
+/**
+ * La cabeza según el peinado y la barba. El rapado baja un píxel la coronilla y deja el
+ * pelo en sombra; la barba y el bigote vuelven pelo parte de la piel de la cara.
+ */
+export function headGrid(view: View, hair: CharacterStyle['hair'], beard: CharacterStyle['beard'] = 'ninguna'): readonly string[] {
+  const base = HEADS[view];
+  const grid =
+    hair !== 'rapado'
+      ? base
+      : base.map((row, y) => {
+          if (y === 0) return '.'.repeat(16);
+          const source = y === 1 ? (base[0] ?? row) : row;
+          return source.replaceAll('H', 'h');
+        });
+  if (beard === 'ninguna' || view === 'back') return grid;
+  return grid.map((row, y) => [...row].map((ch, x) => facialHair(view === 'front', beard, x, y, ch)).join(''));
+}
+
+/** Un píxel de la cara con barba o bigote. La vista lateral mira a la izquierda (la cara está en x chico). */
+function facialHair(front: boolean, beard: 'barba' | 'bigote', x: number, y: number, ch: string) {
+  if (ch !== 'S' && ch !== 's') return ch;
+  const hair = ch === 'S' ? 'H' : 'h';
+  // Bigote: la fila de arriba de la boca.
+  const mustache = front ? y === 11 && x >= 5 && x <= 10 : y === 11 && x <= 2;
+  if (mustache) return hair;
+  if (beard !== 'barba') return ch;
+  // Barba: mentón y mandíbula, con la boca libre.
+  const mouth = front ? y === 12 && x >= 6 && x <= 9 : y === 12 && x <= 1;
+  if (mouth) return ch;
+  const chin = front ? y >= 12 || (y === 11 && (x <= 1 || x >= 14)) : (y >= 12 && x <= 9) || (y === 11 && x >= 7 && x <= 8);
+  return chin ? hair : ch;
+}
+
+/** Pestañas y anteojos: van sobre la cabeza, antes que el gorro. */
+function paintFace({ rect, px }: Painter, style: CharacterStyle, view: View, ox: number, oy: number, p: Palette, eye: string) {
+  if (style.face === 'pestanas') {
+    if (view === 'front') {
+      px(ox + 3, oy + 7, eye);
+      px(ox + 12, oy + 7, eye);
+    } else if (view === 'side') {
+      px(ox + 2, oy + 7, eye);
+    }
+  }
+  const glasses = style.glasses ?? 'ninguno';
+  if (glasses === 'ninguno') return;
+  const frame = p.night;
+  if (view === 'back') {
+    // De espaldas solo se ven las patillas.
+    px(ox, oy + 8, frame);
+    px(ox + 15, oy + 8, frame);
+    return;
+  }
+  const lens = (x: number) => {
+    if (glasses === 'sol') {
+      rect(x, oy + 7, 3, 3, frame);
+      px(x + 2, oy + 7, p.sky);
+    } else {
+      rect(x, oy + 7, 3, 1, frame);
+      rect(x, oy + 10, 3, 1, frame);
+      if (view === 'front') rect(x, oy + 8, 1, 2, frame);
+      rect(x + 2, oy + 8, 1, 2, frame);
+    }
+  };
+  if (view === 'front') {
+    lens(ox + 3);
+    lens(ox + 10);
+    rect(ox + 6, oy + 8, 4, 1, frame);
+  } else {
+    lens(ox);
+    rect(ox + 3, oy + 8, 5, 1, frame);
+  }
 }
 
 interface Colors {
@@ -248,8 +318,9 @@ export function paintCharacterFrame(p: Palette, view: View, column: number, styl
       rect(17 + swing, 25 + bob, 1, 6, c.skinShade);
       rect(14 + swing, 31 + bob, 4, 2, c.skinShade);
 
-      paintGrid(painter, headGrid('side', style.hair), headX, headY, c);
+      paintGrid(painter, headGrid('side', style.hair, style.beard), headX, headY, c);
       if (style.hair === 'rulos') paintCurls(painter, view, headX, headY, c);
+      paintFace(painter, style, view, headX, headY, p, c.eye);
       paintHat(painter, style.hat, view, headX, headY, p);
       return;
     }
@@ -298,8 +369,9 @@ export function paintCharacterFrame(p: Palette, view: View, column: number, styl
       rect(x, top + 10, 3, 2, c.skinShade);
     }
 
-    paintGrid(painter, headGrid(view, style.hair), headX, headY, c);
+    paintGrid(painter, headGrid(view, style.hair, style.beard), headX, headY, c);
     if (style.hair === 'rulos') paintCurls(painter, view, headX, headY, c);
+    paintFace(painter, style, view, headX, headY, p, c.eye);
     paintHat(painter, style.hat, view, headX, headY, p);
   });
 

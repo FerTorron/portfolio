@@ -16,6 +16,7 @@ const tecla = 'border-2 border-night bg-pink px-1 font-mono text-xs font-bold te
 /** Arriba a la izquierda: versión lectura, mapa, personaje, giro, foto, radio, sonido y la ayuda de teclas. */
 export default function Controls({ store, hasMap, onRotate }: Props) {
   const sonido = useStore(store, (s) => s.sonido);
+  const liviano = useStore(store, (s) => s.liviano);
   const radio = useStore(store, (s) => s.radio);
   const radioEstado = useStore(store, (s) => s.radioEstado);
   const emisora = radio === null ? undefined : RADIO_STATIONS[radio];
@@ -52,6 +53,15 @@ export default function Controls({ store, hasMap, onRotate }: Props) {
       </p>
       <button type="button" aria-pressed={sonido} onClick={() => store.getState().alternarSonido()} className={boton}>
         <span className="font-mono text-xs">Sonido: {sonido ? 'sí' : 'no'}</span>
+      </button>
+      <button
+        type="button"
+        aria-pressed={liviano}
+        title="Sin sombras y con menos gente y autos, para computadoras lentas"
+        onClick={() => store.getState().alternarLiviano()}
+        className={boton}
+      >
+        <span className="font-mono text-xs">Liviano: {liviano ? 'sí' : 'no'}</span>
       </button>
       <p className="hidden bg-night/70 px-2 py-1 font-mono text-xs text-cream pointer-fine:sm:block">
         WASD o flechas para caminar · Shift corre · E entrar · R girar · F foto · T teléfono · N radio · rueda: zoom

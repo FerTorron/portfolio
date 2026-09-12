@@ -1,4 +1,4 @@
-import { HalfFloatType, WebGLRenderTarget, type Camera, type Scene, type WebGLRenderer } from 'three';
+import { HalfFloatType, WebGLRenderTarget, type Camera, type Scene, type ShaderMaterial, type WebGLRenderer } from 'three';
 import { EffectComposer } from 'three/addons/postprocessing/EffectComposer.js';
 import { OutputPass } from 'three/addons/postprocessing/OutputPass.js';
 import { RenderPixelatedPass } from 'three/addons/postprocessing/RenderPixelatedPass.js';
@@ -58,6 +58,47 @@ export function computePixelGrid(
   };
 }
 
+/** Campos internos de RenderPixelatedPass en three 0.186 (los tipos todavía los nombran sin guion bajo). */
+interface PixelPassInternals {
+  _beautyRenderTarget?: WebGLRenderTarget;
+  _fsQuad?: { material: ShaderMaterial; render(renderer: WebGLRenderer): void };
+}
+
+/**
+ * La pasada de normales solo sirve para los contornos: el shader lee las normales con
+ * normalEdgeStrength > 0 y la profundidad con depthEdgeStrength > 0. Con los dos en 0 (lo
+ * normal en el juego) dibujar la escena otra vez con MeshNormalMaterial es trabajo tirado:
+ * este pass la saltea. Con contornos, o si three cambia sus campos internos, hace lo de siempre.
+ */
+class LeanPixelatedPass extends RenderPixelatedPass {
+  override render(renderer: WebGLRenderer, writeBuffer: WebGLRenderTarget, readBuffer: WebGLRenderTarget, deltaTime: number, maskActive: boolean) {
+    const { _beautyRenderTarget: beauty, _fsQuad: quad } = this as unknown as PixelPassInternals;
+    const uniforms = quad?.material.uniforms;
+    const edges = (this.normalEdgeStrength ?? 0) > 0 || (this.depthEdgeStrength ?? 0) > 0;
+    const normal = uniforms?.['normalEdgeStrength'];
+    const depth = uniforms?.['depthEdgeStrength'];
+    const diffuse = uniforms?.['tDiffuse'];
+    if (edges || !beauty || !quad || !normal || !depth || !diffuse) {
+      super.render(renderer, writeBuffer, readBuffer, deltaTime, maskActive);
+      return;
+    }
+    normal.value = 0;
+    depth.value = 0;
+    renderer.setRenderTarget(beauty);
+    renderer.render(this.scene, this.camera);
+    diffuse.value = beauty.texture;
+    const depthTexture = uniforms['tDepth'];
+    if (depthTexture) depthTexture.value = beauty.depthTexture;
+    if (this.renderToScreen) {
+      renderer.setRenderTarget(null);
+    } else {
+      renderer.setRenderTarget(writeBuffer);
+      if (this.clear) renderer.clear();
+    }
+    quad.render(renderer);
+  }
+}
+
 export class PixelPipeline {
   readonly composer: EffectComposer;
   readonly pixelPass: RenderPixelatedPass;
@@ -70,7 +111,7 @@ export class PixelPipeline {
     this.composer = new EffectComposer(renderer, target);
     this.composer.setPixelRatio(1);
 
-    this.pixelPass = new RenderPixelatedPass(1, scene, camera);
+    this.pixelPass = new LeanPixelatedPass(1, scene, camera);
     // Se apagan después de construir: three hace `options.normalEdgeStrength || 0.3`
     // y un 0 en las opciones no los apaga. Apagados por defecto porque la pasada de
     // normales usa MeshNormalMaterial, que ignora alphaTest y marcaría el rectángulo
