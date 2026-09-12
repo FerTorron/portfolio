@@ -27,3 +27,12 @@ marca (reclee.com); la marca pertenece a Reclee.
 
 No hay archivos: todos los sonidos se sintetizan al cargar el juego en
 `src/game/audio/synth.ts`. Se reproducen con Howler (MIT).
+
+## Radio
+
+No hay archivos: la radio del juego reproduce en vivo el stream público de cada
+emisora desde sus propios servidores, solo cuando quien juega la prende. Las marcas y
+las transmisiones pertenecen a cada emisora: La 100 y Metro 95.1 (Grupo Clarín / Radio
+Mitre S.A.), Aspen 102.3, Rock & Pop 95.9 y Nacional Rock 93.7 (Radio Nacional
+Argentina). Los links de respaldo salen de Radio Browser (https://www.radio-browser.info),
+directorio libre de radios.

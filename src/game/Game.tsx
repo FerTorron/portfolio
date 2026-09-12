@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { ContenidoData } from '@/lib/contenido';
 import { UBICACIONES } from '@/lib/ubicaciones';
 import { GameAudio } from './audio/audio';
+import { Radio } from './audio/radio';
 import type { DebugPanel } from './core/debug';
 import { CAMERA_YAW } from './core/camera';
 import { Engine } from './core/engine';
@@ -190,6 +191,9 @@ export default function Game({ data }: Props) {
         const detalle = [hora, periodAt(minutes / 60), weather.clima === 'lluvia' && scene.setWeather ? 'con lluvia' : ''].filter(Boolean).join(' · ');
         return { canvas: composePostcard(running.capture(), lastSky, palette, detalle), hora };
       };
+      // Radio con emisoras reales: el ambiente baja mientras suena.
+      const radio = new Radio((signal) => store.getState().setRadioEstado(signal));
+      radio.setMuted(!store.getState().sonido);
       input.onShortcut = (shortcut) => {
         const state = store.getState();
         if (shortcut === 'KeyF') {
@@ -197,6 +201,8 @@ export default function Game({ data }: Props) {
           else state.abrirFoto();
         } else if (shortcut === 'KeyR') {
           rotate(1);
+        } else if (shortcut === 'KeyN') {
+          state.cambiarRadio();
         } else if (shortcut === 'KeyM') {
           if (state.mapaAbierto) state.cerrarMapa();
           else if (scene.minimap) state.abrirMapa();
@@ -211,7 +217,12 @@ export default function Game({ data }: Props) {
         // Con un overlay abierto el jugador no se mueve y las teclas quedan para el overlay.
         input.enabled = state.zonaAbierta === null && !state.selectorAbierto && !state.mapaAbierto;
         if (state.personaje !== previous.personaje) applyPersonaje(state.personaje);
-        if (state.sonido !== previous.sonido) audio?.setMuted(!state.sonido);
+        if (state.sonido !== previous.sonido) {
+          audio?.setMuted(!state.sonido);
+          radio.setMuted(!state.sonido);
+        }
+        if (state.radio !== previous.radio) radio.tune(state.radio);
+        if (state.radioEstado !== previous.radioEstado) audio?.setRadio(state.radioEstado === 'sonando');
         // En modo foto no se ven las flechas ni los círculos de las zonas.
         if (state.modoFoto !== previous.modoFoto) scene.markers.setVisible(!state.modoFoto && scene.settings.zones.showMarkers);
         // Llegar al destino marcado en el mapa lo borra.
@@ -255,6 +266,8 @@ export default function Game({ data }: Props) {
         interactRef.current = () => {};
         rotateRef.current = () => {};
         captureRef.current = () => null;
+        radio.dispose();
+        store.getState().apagarRadio();
         audio?.dispose();
         scene.dispose?.();
         running.dispose();

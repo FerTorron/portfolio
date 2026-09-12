@@ -1,6 +1,7 @@
 import { createStore } from 'zustand/vanilla';
 import { PALETTE_TOKENS, type PaletteToken } from '@/game/core/palette';
 import { BOTTOMS, BUILDS, HAIR_STYLES, HATS, type CharacterStyle } from '@/game/entities/art/player-sheet';
+import { nextStation } from '@/game/audio/radio-stations';
 import { UBICACIONES, type Ubicacion } from '@/lib/ubicaciones';
 
 /*
@@ -48,6 +49,8 @@ const VISITADAS_KEY = 'vice-aires:visitadas';
 const PERSONAJE_KEY = 'vice-aires:personaje';
 const SONIDO_KEY = 'vice-aires:sonido';
 
+export type RadioEstado = 'apagada' | 'sintonizando' | 'sonando' | 'sin-senal';
+
 export interface GameState {
   /** Zona donde está parado el jugador: muestra el prompt. */
   zonaCercana: Ubicacion | null;
@@ -63,6 +66,9 @@ export interface GameState {
   /** Lugar marcado en el mapa: se ve en el minimapa hasta llegar. */
   destino: Ubicacion | null;
   sonido: boolean;
+  /** Emisora sintonizada (índice de RADIO_STATIONS) o null. No se guarda: nunca arranca sola. */
+  radio: number | null;
+  radioEstado: RadioEstado;
   setZonaCercana: (zona: Ubicacion | null) => void;
   abrirZona: (zona: Ubicacion) => void;
   cerrarZona: () => void;
@@ -76,6 +82,10 @@ export interface GameState {
   abrirFoto: () => void;
   cerrarFoto: () => void;
   setDestino: (destino: Ubicacion | null) => void;
+  /** La próxima emisora del dial (después de la última, apagada). */
+  cambiarRadio: () => void;
+  apagarRadio: () => void;
+  setRadioEstado: (estado: Exclude<RadioEstado, 'apagada'>) => void;
 }
 
 export type KeyValueStorage = Pick<Storage, 'getItem' | 'setItem'>;
@@ -149,6 +159,8 @@ export function createGameStore(storage: KeyValueStorage | null = browserStorage
     modoFoto: false,
     destino: null,
     sonido: read(storage, SONIDO_KEY) !== false,
+    radio: null,
+    radioEstado: 'apagada',
     // Devolver el mismo estado evita notificar a los suscriptores: el motor llama
     // a esto en cada frame y React solo se entera cuando la zona cambia.
     setZonaCercana: (zona) => set((state) => (state.zonaCercana === zona ? state : { zonaCercana: zona })),
@@ -174,6 +186,13 @@ export function createGameStore(storage: KeyValueStorage | null = browserStorage
       set((state) => (state.modoFoto || state.mapaAbierto || state.selectorAbierto || state.zonaAbierta !== null ? state : { modoFoto: true })),
     cerrarFoto: () => set((state) => (state.modoFoto ? { modoFoto: false } : state)),
     setDestino: (destino) => set((state) => (state.destino === destino ? state : { destino })),
+    cambiarRadio: () =>
+      set((state) => {
+        const radio = nextStation(state.radio);
+        return { radio, radioEstado: radio === null ? 'apagada' : 'sintonizando' };
+      }),
+    apagarRadio: () => set((state) => (state.radio === null ? state : { radio: null, radioEstado: 'apagada' })),
+    setRadioEstado: (radioEstado) => set((state) => (state.radio === null || state.radioEstado === radioEstado ? state : { radioEstado })),
   }));
   store.subscribe((state, previous) => {
     if (state.visitadas !== previous.visitadas) write(storage, VISITADAS_KEY, state.visitadas);

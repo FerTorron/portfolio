@@ -2,6 +2,9 @@ import { Howl, Howler } from 'howler';
 import type { AmbienceLevels, StreetSound, StreetSoundKind } from '@/game/world/scene';
 import { arpeggio, blip, busHorn, carPass, cityAmbience, crickets, footstep, horn, hornDouble, rain, shutter, trafficRumble, wavDataUri, waves } from './synth';
 
+/** Ambiente general (con los pájaros), bajo. */
+const AMBIENCE_VOLUME = 0.12;
+
 /** Volumen máximo de cada capa del ambiente. */
 const LAYER_VOLUME: Record<keyof AmbienceLevels, number> = { trafico: 0.3, olas: 0.35, grillos: 0.18 };
 
@@ -27,12 +30,14 @@ export class GameAudio {
   private readonly street: Record<StreetSoundKind, Howl[]>;
   private step = 0;
   private streetVariant = 0;
+  /** Con la radio sonando, el ambiente y la calle bajan. */
+  private duck = 1;
 
   constructor(muted: boolean) {
     const howl = (samples: Float32Array, volume: number, loop = false) =>
       new Howl({ src: [wavDataUri(samples)], format: ['wav'], volume, loop });
     // El ambiente general queda bajo, con los pájaros; encima, las capas por zona.
-    this.ambience = howl(cityAmbience(8), 0.12, true);
+    this.ambience = howl(cityAmbience(8), AMBIENCE_VOLUME, true);
     this.rain = howl(rain(6), 0, true);
     this.layers = { trafico: howl(trafficRumble(8), 0, true), olas: howl(waves(8), 0, true), grillos: howl(crickets(4), 0, true) };
     this.effects = {
@@ -64,7 +69,7 @@ export class GameAudio {
   setAmbience(levels: AmbienceLevels) {
     for (const key of ['trafico', 'olas', 'grillos'] as const) {
       const layer = this.layers[key];
-      const volume = LAYER_VOLUME[key] * Math.min(1, Math.max(0, levels[key]));
+      const volume = LAYER_VOLUME[key] * Math.min(1, Math.max(0, levels[key])) * this.duck;
       if (Math.abs(layer.volume() - volume) > 0.005) layer.volume(volume);
     }
   }
@@ -91,8 +96,14 @@ export class GameAudio {
     const sound = variants[this.streetVariant++ % variants.length];
     if (!sound) return;
     const id = sound.play();
-    sound.volume(STREET_VOLUME[kind] * volume, id);
+    sound.volume(STREET_VOLUME[kind] * volume * this.duck, id);
     sound.stereo(pan, id);
+  }
+
+  /** Radio sonando: el ambiente y la calle quedan a menos de la mitad para que se la escuche. */
+  setRadio(playing: boolean) {
+    this.duck = playing ? 0.45 : 1;
+    this.ambience.volume(AMBIENCE_VOLUME * this.duck);
   }
 
   setMuted(muted: boolean) {

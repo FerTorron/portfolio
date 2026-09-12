@@ -195,6 +195,18 @@ Pedidos explícitos al cerrar el Hito 2, que mandan sobre el brief original:
   personaje y NPCs variados con perros y palomas, guía al llegar, secretos,
   costanera con playa, carrito de choripán, techos con vida, mural, lluvia y viento,
   modo foto y sonido por zonas.
+- **Próximo, elegido por Fer de la lista de ideas (2026-09-12):**
+  - **Teléfono** con todo: apps de proyectos, mensajes (Tito, clientes, recomendaciones),
+    contactos, mapa, cámara y galería de postales, clima y hora, llamada en el Obelisco
+    para el CV, y la **radio se usa desde el teléfono** (hoy es un botón del HUD).
+  - **Recorrido rápido en colectivo** y el **colectivo como viaje rápido** entre paradas.
+  - **Álbum de figuritas** (tecnologías escondidas por la ciudad).
+  - **Subte** junto al Obelisco.
+  - **Entorno:** noche más viva con repartidores en moto y bici con la mochila cuadrada
+    roja (tipo PedidosYa, sin logo), cielo (nubes, aviones, estrellas y luna), más
+    detalles y más sonidos.
+  - **Pantalla de carga** mejor.
+  - **Todavía no:** textos reales (Fer no sabe qué poner) ni el resto de la lista.
 
 ## Decisiones técnicas y hallazgos
 
@@ -806,6 +818,24 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
   tabla, su paraguas y sus perros. En las paradas llega gente más espaciada y la cola
   es más corta (mínimo uno). Los bañistas están de 8 a 20; el pescador, el parrillero,
   Tito y la pareja de tango no dependen de esto.
+
+### Radio con emisoras reales
+
+- **Pedido de Fer:** "un par de emisoras" reales. Tecla N o el botón "Radio": apagada →
+  La 100 99.9 → Aspen 102.3 → Metro 95.1 → Rock & Pop 95.9 → Nacional Rock 93.7 →
+  apagada (`audio/radio-stations.ts`). Nunca arranca sola y no se guarda la emisora.
+- **Cómo suena:** un `<audio>` nativo toma el stream en vivo directo de los servidores de
+  cada emisora (Howler carga los efectos enteros y no sirve para un stream). Nada se
+  descarga ni se aloja: es como abrir el reproductor de la emisora. Todas por HTTPS
+  (verificado con curl el 2026-09-12). Mientras suena, el ambiente y la calle bajan a
+  0,45; el botón de sonido también la silencia.
+- **Si un link se cae:** una vez por sintonía se pide el actual a Radio Browser
+  (`radio-browser.info`, directorio libre con CORS abierto) por el uuid de la emisora; si
+  tampoco anda, el botón dice "sin señal".
+- **Ojo:** las emisoras comerciales no dan permiso explícito para usar su stream en otro
+  sitio. Para un portfolio personal, sin publicidad y con el nombre de la emisora a la
+  vista, el riesgo es bajo, pero es decisión de Fer antes de publicar. Radio Nacional es
+  la opción pública si hay que achicar.
 
 ### Verificación
 
