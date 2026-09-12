@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { LIGHT_PERIOD, crossLight, pedestriansMayCross, vehicleLight } from './signals';
+import { LIGHT_PERIOD, crossLight, pedestriansMayCross, secondsToAvenueGreen, vehicleLight } from './signals';
 
 describe('semáforos', () => {
   it('la avenida y la transversal nunca tienen paso a la vez', () => {
@@ -17,6 +17,13 @@ describe('semáforos', () => {
   it('los peatones cruzan la avenida solo con la avenida en rojo', () => {
     for (let t = 0; t < LIGHT_PERIOD * 2; t += 0.05) {
       if (pedestriansMayCross(t, 7)) expect(vehicleLight(t, 7), `t = ${t.toFixed(2)}`).toBe('rojo');
+    }
+  });
+
+  it('después del verde de la transversal queda tiempo para terminar de cruzar', () => {
+    for (let t = 0; t < LIGHT_PERIOD; t += 0.05) {
+      if (crossLight(t, 0) !== 'rojo') expect(secondsToAvenueGreen(t, 0), `t = ${t.toFixed(2)}`).toBeGreaterThanOrEqual(10);
+      if (vehicleLight(t, 0) === 'verde') expect(secondsToAvenueGreen(t, 0)).toBe(0);
     }
   });
 

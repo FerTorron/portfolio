@@ -180,6 +180,8 @@ export abstract class BaseScene<W extends SceneWorld = SceneWorld> implements Ga
   private turnElapsed = TURN_SECONDS;
   private readonly axisRight = new THREE.Vector3();
   private readonly axisUp = new THREE.Vector3();
+  /** Cuánto más alto se ve que el objetivo del render (1 sin zoom, 2 con la cámara alejada al máximo). */
+  private zoom = 1;
 
   protected constructor(
     protected readonly engine: Engine,
@@ -235,6 +237,15 @@ export abstract class BaseScene<W extends SceneWorld = SceneWorld> implements Ga
     const { mode, speed } = this.settings.camera;
     const iso = this.engine.iso;
     this.time += deltaSeconds;
+
+    // Con la cámara alejada se ve más mundo: la sombra y la niebla lo acompañan.
+    const zoom = this.engine.grid.visibleHeight / this.settings.render.internalHeight;
+    if (Math.abs(zoom - this.zoom) > 1e-3) {
+      this.zoom = zoom;
+      this.lighting.setExtent(this.world.shadowExtent * Math.max(1, zoom));
+      this.applyFog();
+      this.onZoomChanged(zoom);
+    }
 
     // Los ángulos se actualizan antes que el jugador: su sprite se redondea con la base de la cámara.
     if (mode === 'orbita') {
@@ -352,8 +363,9 @@ export abstract class BaseScene<W extends SceneWorld = SceneWorld> implements Ga
     const { enabled, near, far, color } = this.settings.fog;
     const distance = this.engine.iso.distance;
     this.fog.color.set(color);
-    this.fog.near = distance + near;
-    this.fog.far = distance + Math.max(far, near + 0.1);
+    const reach = Math.max(1, this.zoom);
+    this.fog.near = distance + near * reach;
+    this.fog.far = distance + Math.max(far, near + 0.1) * reach;
 
     const scene = this.engine.scene;
     const next = enabled ? this.fog : null;
@@ -373,6 +385,9 @@ export abstract class BaseScene<W extends SceneWorld = SceneWorld> implements Ga
 
   /** Para sprites propios de la escena que proyectan sombra hacia el sol. */
   protected onSunChanged(_azimuthDeg: number) {}
+
+  /** Para lo que depende de cuánto se ve (la lluvia cubre toda la pantalla). */
+  protected onZoomChanged(_zoom: number) {}
 
   /**
    * El foco no se acerca a los bordes del mapa lo suficiente para que una esquina de

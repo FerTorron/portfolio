@@ -1,7 +1,7 @@
 import type { Rect } from '../collision';
-import { BUS_STOPS, TRAFFIC, avenueToWorldX, seeded, type TrafficLane, type VehicleKind } from './layout';
+import { AVENUE, BUS_STOPS, TRAFFIC, avenueToWorldX, seeded, type TrafficLane, type VehicleKind } from './layout';
 import { LoopPath, avenueLoop, emptySample, type PathSample } from './paths';
-import { signalState, type LightState, type SignalPhase } from './signals';
+import { secondsToAvenueGreen, signalState, type LightState, type SignalPhase } from './signals';
 
 /*
  * Tránsito de Vice Aires. Cada carril de la 9 de Julio es un circuito cerrado: baja
@@ -43,6 +43,15 @@ export type TrafficGroup = 'avenida' | 'transversal';
 export type LightFn = (timeSeconds: number, light: number, phase: SignalPhase) => LightState;
 
 const cycleLights: LightFn = (time, light, phase) => signalState(phase, time, TRAFFIC.lights[light]?.offset ?? 0);
+
+/** Segundos que le quedan a la transversal antes de que la avenida tenga verde. */
+export type ClearanceFn = (timeSeconds: number, light: number) => number;
+const cycleClearance: ClearanceFn = (time, light) => secondsToAvenueGreen(time, TRAFFIC.lights[light]?.offset ?? 0);
+
+/** De la línea de espera hasta que la cola del auto sale de la última calzada de la avenida. */
+const CROSS_CLEAR = AVENUE.eastRoad[1] + 0.3 + VEHICLE_DIMENSIONS.auto.length - (AVENUE.westSidewalk[0] - 1);
+/** Lo que tarda en acelerar desde parado y en ir detrás de otro auto, con aire. */
+const CROSS_START = 4;
 
 interface MutableRect {
   minX: number;
@@ -198,6 +207,7 @@ export class Traffic {
     private readonly lights: LightFn = cycleLights,
     seed = 5,
     crossCount: number = TRAFFIC.cross.count,
+    private readonly clearance: ClearanceFn = cycleClearance,
   ) {
     const random = seeded(seed);
     for (const lane of lanes) {
@@ -280,7 +290,15 @@ export class Traffic {
         for (const stop of stops) {
           const toLine = wrapSigned(stop.distance - nose, loop.length);
           if (toLine < 0 || toLine > LOOKAHEAD * 3) continue;
-          const state = this.lights(timeSeconds, stop.light, stop.phase);
+          let state = this.lights(timeSeconds, stop.light, stop.phase);
+          // La transversal solo arranca a cruzar si llega a salir de la avenida antes de su verde.
+          if (
+            stop.phase === 'transversal' &&
+            state !== 'rojo' &&
+            this.clearance(timeSeconds, stop.light) < CROSS_CLEAR / (vehicle.maxSpeed * this.speedFactor) + CROSS_START
+          ) {
+            state = 'rojo';
+          }
           if (state === 'verde') continue;
           // En amarillo solo frena quien llega cómodo; en rojo, quien todavía puede.
           const deceleration = state === 'amarillo' ? BRAKE : EMERGENCY_BRAKE;

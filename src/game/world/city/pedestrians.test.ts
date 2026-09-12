@@ -90,7 +90,8 @@ describe('peatones', () => {
     const crowd = new Pedestrians();
     const walked = crowd.people.map(() => 0);
     let last = crowd.people.map((p) => p.distance);
-    run(crowd, 120, [], () => {
+    // Tres minutos: los que cruzan la avenida pasan buena parte esperando el semáforo.
+    run(crowd, 180, [], () => {
       crowd.people.forEach((p, i) => {
         const length = lengths[p.route] ?? 1;
         walked[i] = (walked[i] ?? 0) + ((((p.distance - (last[i] ?? 0)) % length) + length) % length);

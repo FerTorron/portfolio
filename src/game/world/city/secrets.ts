@@ -66,8 +66,8 @@ export class FlamingoFlight {
     const px = this.x;
     const pz = this.z;
     const { cx, cz, radius, height } = this.circle;
-    const onCircle = (angle: number) => [cx + Math.cos(angle) * radius, cz + Math.sin(angle) * radius] as const;
-    const [sx, sz] = onCircle(this.startAngle);
+    const sx = cx + Math.cos(this.startAngle) * radius;
+    const sz = cz + Math.sin(this.startAngle) * radius;
     if (this.elapsed < TAKEOFF) {
       const t = ease(this.elapsed / TAKEOFF);
       this.x = this.homeX + (sx - this.homeX) * t;
@@ -75,7 +75,8 @@ export class FlamingoFlight {
       this.y = this.homeY + (height - this.homeY) * t;
     } else if (this.elapsed < TAKEOFF + this.lap) {
       const angle = this.startAngle + (2 * Math.PI * (this.elapsed - TAKEOFF)) / this.lap;
-      [this.x, this.z] = onCircle(angle);
+      this.x = cx + Math.cos(angle) * radius;
+      this.z = cz + Math.sin(angle) * radius;
       this.y = height;
     } else if (this.elapsed < this.duration) {
       const t = ease((this.elapsed - TAKEOFF - this.lap) / LANDING);

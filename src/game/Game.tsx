@@ -114,6 +114,17 @@ export default function Game({ data }: Props) {
       }
 
       const input = new KeyboardInput();
+      // Ruedita del mouse: aleja o acerca la cámara de a una escala entera. Los trackpads
+      // mandan muchos deltas chicos: se acumulan hasta un paso.
+      let wheel = 0;
+      const onWheel = (event: WheelEvent) => {
+        event.preventDefault();
+        wheel += event.deltaY;
+        if (Math.abs(wheel) < 80) return;
+        running.zoomBy(wheel > 0 ? 1 : -1);
+        wheel = 0;
+      };
+      host.addEventListener('wheel', onWheel, { passive: false });
       let lastFrame = 0;
       let honkCooldown = 0;
       running.onUpdate = (dt) => {
@@ -168,7 +179,7 @@ export default function Game({ data }: Props) {
         audio?.play('foto');
         const minutes = clock.minutes();
         const hora = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(Math.floor(minutes % 60)).padStart(2, '0')}`;
-        const detalle = [hora, periodAt(minutes / 60), weather.clima === 'lluvia' ? 'con lluvia' : ''].filter(Boolean).join(' · ');
+        const detalle = [hora, periodAt(minutes / 60), weather.clima === 'lluvia' && scene.setWeather ? 'con lluvia' : ''].filter(Boolean).join(' · ');
         return { canvas: composePostcard(running.capture(), lastSky, palette, detalle), hora };
       };
       input.onShortcut = (shortcut) => {
@@ -232,6 +243,7 @@ export default function Game({ data }: Props) {
         unsubscribe();
         panel?.destroy();
         input.dispose();
+        host.removeEventListener('wheel', onWheel);
         interactRef.current = () => {};
         rotateRef.current = () => {};
         captureRef.current = () => null;

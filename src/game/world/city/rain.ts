@@ -10,8 +10,10 @@ import { seeded } from './layout';
  */
 
 const DROPS = 480;
-/** Lado del cuadrado alrededor del foco donde llueve. */
+/** Lado del cuadrado alrededor del foco donde llueve, sin zoom. */
 const AREA = 46;
+/** Con la cámara alejada al máximo el área es el doble de lado: cuatro veces las gotas. */
+const MAX_DROPS = DROPS * 4;
 const TOP = 24;
 const FALL_SPEED = 26;
 const SPLASH_SECONDS = 0.14;
@@ -42,12 +44,13 @@ export class Rain {
   private readonly zero = new THREE.Vector3(0, 0, 0);
   private readonly up = new THREE.Vector3(0, 1, 0);
   private amount = 0;
+  private area = AREA;
 
   constructor(p: Palette) {
     const drop = new THREE.PlaneGeometry(1 / 16, (6 / 16) * STRETCH).translate(0, (3 / 16) * STRETCH, 0);
     const splash = new THREE.PlaneGeometry(4 / 16, (2 / 16) * STRETCH).translate(0, (1 / 16) * STRETCH, 0);
-    this.drops = new THREE.InstancedMesh(drop, new THREE.MeshBasicMaterial({ color: new THREE.Color(p.sky).lerp(new THREE.Color(p.cream), 0.4) }), DROPS);
-    this.splashes = new THREE.InstancedMesh(splash, new THREE.MeshBasicMaterial({ color: new THREE.Color(p.cream) }), DROPS);
+    this.drops = new THREE.InstancedMesh(drop, new THREE.MeshBasicMaterial({ color: new THREE.Color(p.sky).lerp(new THREE.Color(p.cream), 0.4) }), MAX_DROPS);
+    this.splashes = new THREE.InstancedMesh(splash, new THREE.MeshBasicMaterial({ color: new THREE.Color(p.cream) }), MAX_DROPS);
     this.drops.name = 'lluvia';
     this.splashes.name = 'salpicaduras';
     for (const mesh of [this.drops, this.splashes]) {
@@ -55,7 +58,8 @@ export class Rain {
       mesh.visible = false;
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
     }
-    for (let i = 0; i < DROPS; i++) this.state.push({ x: this.random() * AREA, y: this.random() * TOP, z: this.random() * AREA, splash: -1 });
+    // Coordenadas en [0, 1): se escalan al área actual, así el zoom no reacomoda las gotas.
+    for (let i = 0; i < MAX_DROPS; i++) this.state.push({ x: this.random(), y: this.random() * TOP, z: this.random(), splash: -1 });
     this.objects = [this.drops, this.splashes];
   }
 
@@ -66,15 +70,22 @@ export class Rain {
     this.splashes.visible = amount > 0.01;
   }
 
+  /** Escala del área de lluvia respecto de la vista sin zoom (1 a 2). */
+  setArea(scale: number) {
+    this.area = AREA * Math.min(2, Math.max(1, scale));
+  }
+
   update(deltaSeconds: number, iso: IsoCamera) {
     if (!this.drops.visible) return;
     const dt = Math.min(Math.max(deltaSeconds, 0), 0.1);
-    const count = Math.round(DROPS * Math.min(1, this.amount));
+    const density = (this.area / AREA) ** 2;
+    const count = Math.min(MAX_DROPS, Math.round(DROPS * density * Math.min(1, this.amount)));
     this.drops.count = count;
     this.splashes.count = count;
     this.rotation.setFromAxisAngle(this.up, iso.yawDeg * DEG);
     const { x: fx, z: fz } = iso.focus;
-    const half = AREA / 2;
+    const area = this.area;
+    const half = area / 2;
     for (let i = 0; i < count; i++) {
       const d = this.state[i];
       if (!d) continue;
@@ -83,8 +94,8 @@ export class Rain {
         if (d.splash > SPLASH_SECONDS) {
           d.splash = -1;
           d.y = TOP * (0.7 + this.random() * 0.3);
-          d.x = this.random() * AREA;
-          d.z = this.random() * AREA;
+          d.x = this.random();
+          d.z = this.random();
         }
       } else {
         d.y -= FALL_SPEED * dt;
@@ -94,8 +105,8 @@ export class Rain {
         }
       }
       // Coordenadas fijas en el mundo que se repiten alrededor del foco: no resbalan al caminar.
-      const wx = fx + wrap(d.x - fx, AREA) - half;
-      const wz = fz + wrap(d.z - fz, AREA) - half;
+      const wx = fx + wrap(d.x * area - fx, area) - half;
+      const wz = fz + wrap(d.z * area - fz, area) - half;
       this.position.set(wx, d.y, wz);
       iso.snapToPixelGrid(this.position, this.snapped);
       this.drops.setMatrixAt(i, this.matrix.compose(this.snapped, this.rotation, d.splash >= 0 ? this.zero : this.one));

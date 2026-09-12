@@ -63,7 +63,7 @@ export class GameAudio {
     const volume = 0.45 * Math.min(1, Math.max(0, amount));
     if (volume > 0.005 && !this.rain.playing()) this.rain.play();
     if (volume <= 0.005 && this.rain.playing()) this.rain.pause();
-    this.rain.volume(volume);
+    if (Math.abs(this.rain.volume() - volume) > 0.005) this.rain.volume(volume);
   }
 
   play(efecto: Efecto) {

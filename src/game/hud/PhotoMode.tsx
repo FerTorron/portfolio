@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { GameStore } from '@/game/state/store';
 import type { DayClock } from '@/game/world/day-clock';
 import type { Weather } from '@/game/world/weather';
@@ -11,7 +11,8 @@ export interface Postal {
 interface Props {
   store: GameStore;
   clock: DayClock | null;
-  weather: Weather;
+  /** Solo si la escena tiene clima: si no, el botón de lluvia no haría nada. */
+  weather: Weather | null;
   onRotate: (direction: 1 | -1) => void;
   onCapture: () => Postal | null;
 }
@@ -22,11 +23,27 @@ const boton =
 /** Modo foto (tecla F): sin HUD, con una barra para girar, mover la hora, elegir el clima y sacar una postal. */
 export default function PhotoMode({ store, clock, weather, onRotate, onCapture }: Props) {
   const [postal, setPostal] = useState<{ url: string; nombre: string } | null>(null);
-  const [lluvia, setLluvia] = useState(weather.clima === 'lluvia');
+  const [lluvia, setLluvia] = useState(weather?.clima === 'lluvia');
+  const mounted = useRef(true);
+  const sacarRef = useRef<HTMLButtonElement>(null);
+  const descargarRef = useRef<HTMLAnchorElement>(null);
+
+  useEffect(() => {
+    mounted.current = true;
+    // Al entrar, el foco va a la barra: el botón que abrió el modo foto ya no existe.
+    sacarRef.current?.focus();
+    return () => {
+      mounted.current = false;
+    };
+  }, []);
 
   // Cada postal nueva (o cerrar la vista previa) libera la imagen anterior.
-  useEffect(() => () => {
-    if (postal) URL.revokeObjectURL(postal.url);
+  useEffect(() => {
+    if (postal) descargarRef.current?.focus();
+    else sacarRef.current?.focus();
+    return () => {
+      if (postal) URL.revokeObjectURL(postal.url);
+    };
   }, [postal]);
 
   useEffect(() => {
@@ -44,15 +61,18 @@ export default function PhotoMode({ store, clock, weather, onRotate, onCapture }
     const shot = onCapture();
     if (!shot) return;
     shot.canvas.toBlob((blob) => {
-      if (blob) setPostal({ url: URL.createObjectURL(blob), nombre: `vice-aires-${shot.hora.replace(':', '')}.png` });
+      // Si se salió del modo foto mientras se armaba la imagen, no queda nada colgado.
+      if (!blob || !mounted.current) return;
+      setPostal({ url: URL.createObjectURL(blob), nombre: `vice-aires-${shot.hora.replace(':', '')}.png` });
     }, 'image/png');
   };
 
   return (
     <>
       <div
-        role="toolbar"
+        role="group"
         aria-label="Modo foto"
+        inert={postal !== null}
         className="pointer-events-auto absolute bottom-4 left-1/2 flex w-max max-w-[calc(100vw-2rem)] -translate-x-1/2 flex-wrap items-center justify-center gap-2 border-2 border-night bg-cream p-2 shadow-[4px_4px_0_var(--night)]"
       >
         <span className="font-display text-lg uppercase text-night">Modo foto</span>
@@ -69,19 +89,22 @@ export default function PhotoMode({ store, clock, weather, onRotate, onCapture }
             </button>
           </>
         )}
+        {weather && (
+          <button
+            type="button"
+            aria-pressed={lluvia}
+            onClick={() => {
+              const next = !lluvia;
+              weather.set(next ? 'lluvia' : 'despejado');
+              setLluvia(next);
+            }}
+            className={boton}
+          >
+            Lluvia
+          </button>
+        )}
         <button
-          type="button"
-          aria-pressed={lluvia}
-          onClick={() => {
-            const next = !lluvia;
-            weather.set(next ? 'lluvia' : 'despejado');
-            setLluvia(next);
-          }}
-          className={boton}
-        >
-          Lluvia
-        </button>
-        <button
+          ref={sacarRef}
           type="button"
           onClick={sacar}
           className="border-2 border-night bg-pink px-3 py-1 font-display text-sm uppercase text-cream shadow-[3px_3px_0_var(--night)]"
@@ -97,6 +120,7 @@ export default function PhotoMode({ store, clock, weather, onRotate, onCapture }
           <img src={postal.url} alt="Postal de Vice Aires" className="max-h-[70dvh] max-w-[90vw] border-4 border-night [image-rendering:pixelated]" />
           <div className="flex justify-center gap-3">
             <a
+              ref={descargarRef}
               href={postal.url}
               download={postal.nombre}
               className="border-2 border-night bg-amber px-3 py-1 font-display text-sm uppercase text-night shadow-[3px_3px_0_var(--night)]"

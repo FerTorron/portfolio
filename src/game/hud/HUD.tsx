@@ -1,3 +1,4 @@
+import { useEffect, useRef } from 'react';
 import { useStore } from 'zustand';
 import type { Axis } from '@/game/core/input';
 import type { ContenidoData } from '@/lib/contenido';
@@ -33,11 +34,21 @@ interface Props {
 /** Capa HTML sobre el canvas. No intercepta el mouse salvo en sus controles. */
 export default function HUD({ store, contenido, minimap, tracker, touchAxis, clock, weather, onInteract, onRotate, onCapture }: Props) {
   const modoFoto = useStore(store, (s) => s.modoFoto);
+  const estuvoEnFoto = useRef(false);
+  useEffect(() => {
+    if (modoFoto) {
+      estuvoEnFoto.current = true;
+    } else if (estuvoEnFoto.current) {
+      // Al salir, el foco vuelve al botón "Foto" (se había desmontado con el HUD).
+      estuvoEnFoto.current = false;
+      document.querySelector<HTMLButtonElement>('[data-foco="foto"]')?.focus();
+    }
+  }, [modoFoto]);
   if (modoFoto) {
     // En modo foto no queda nada encima de la imagen salvo la barra.
     return (
       <div className="pointer-events-none absolute inset-0">
-        <PhotoMode store={store} clock={clock} weather={weather} onRotate={onRotate} onCapture={onCapture} />
+        <PhotoMode store={store} clock={clock} weather={clock ? weather : null} onRotate={onRotate} onCapture={onCapture} />
       </div>
     );
   }

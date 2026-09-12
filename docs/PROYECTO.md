@@ -669,6 +669,32 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
   hora, el momento del día y el clima con la fuente pixel; todo agrandado ×3 sin
   suavizado. Vista previa con "Descargar" (PNG) y un obturador sintetizado.
 
+### Zoom con la ruedita
+
+- **Escala entera siempre** (`Engine.zoomBy`): la ruedita del mouse cambia de a uno la
+  escala de píxel. Se puede alejar hasta ver el doble de alto que el objetivo del
+  render y acercar un paso. Los trackpads mandan deltas chicos: se acumulan hasta un
+  paso. Pedido de Fer para ver la ciudad de más lejos.
+- **Lo que acompaña al zoom** (`BaseScene.update`): la cámara de sombra y la niebla
+  crecen con lo que se ve, y la lluvia agranda su área manteniendo la densidad de gotas.
+
+### Ajustes después de la revisión
+
+- **Colores índice exactos:** el reemplazo solo acepta los niveles 0xFF y 0x80. Con un
+  umbral amplio, `--teal` se leía como el índice del pantalón y teñía gorras, paraguas
+  y palomas. Hay un espejo en TypeScript (`swapSlotForLinear`) testeado contra todos los
+  tokens de `global.css`.
+- **Semáforos que dejan terminar de cruzar:** el rojo de la avenida dura 17,5 s. Un
+  auto de la transversal solo arranca si llega a salir de la avenida antes de su verde
+  (según su velocidad y la lluvia), y un peatón solo baja a la calzada si le alcanza el
+  tiempo. Un test verifica que con verde en la avenida no quede nadie en las calzadas.
+- **Postal en ventanas angostas:** si el detalle no entra al lado del título, baja a un
+  segundo renglón.
+- **Foco en el modo foto:** al entrar va a "Sacar postal", en la vista previa a
+  "Descargar" (la barra queda inerte) y al salir vuelve al botón "Foto".
+- **Sombra de las palmeras con viento:** la pasada de sombra usa un material de
+  profundidad con el mismo corrimiento.
+
 ### Sonido por zonas
 
 - **Tres capas sintetizadas** (`audio/synth.ts`): rumor de tránsito con autos que
@@ -703,6 +729,11 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
   ✅ Cerrado el 2026-09-11.
 - **Hito 5 — Pulido:** audio, transiciones, pantalla de carga, mobile.
   ✅ Cerrado el 2026-09-11.
+
+- **Tanda "la ciudad completa"** (pedido de Fer después del Hito 5): plaza del
+  Obelisco como la real, calle viva, personaje y NPCs, animales y secretos, costanera,
+  techos y mural, lluvia y viento, modo foto y sonido por zonas. ✅ 2026-09-11. Queda
+  para después el detalle propio de cada lugar.
 
 No avanzar a un hito sin cerrar el anterior.
 

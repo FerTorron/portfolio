@@ -42,11 +42,16 @@ const AWAY = FLY_SPEED * FLY_TIME;
 
 export class Pigeons {
   readonly birds: Pigeon[] = [];
+  /** Por bandada, recalculados en cada frame sin crear arrays nuevos. */
+  private readonly scared: boolean[];
+  private readonly calm: boolean[];
 
   constructor(
     private readonly flocks: readonly PigeonFlock[],
     seed = 13,
   ) {
+    this.scared = flocks.map(() => false);
+    this.calm = flocks.map(() => false);
     const random = seeded(seed);
     flocks.forEach((flock, index) => {
       for (let i = 0; i < flock.count; i++) {
@@ -62,8 +67,12 @@ export class Pigeons {
 
   update(deltaSeconds: number, playerX: number, playerZ: number) {
     const dt = Math.min(Math.max(deltaSeconds, 0), 0.1);
-    const scared = this.flocks.map((f) => Math.hypot(playerX - f.x, playerZ - f.z) < SCARE_DISTANCE + f.radius);
-    const calm = this.flocks.map((f) => Math.hypot(playerX - f.x, playerZ - f.z) > CALM_DISTANCE + f.radius);
+    const { scared, calm } = this;
+    this.flocks.forEach((f, i) => {
+      const distance = Math.hypot(playerX - f.x, playerZ - f.z);
+      scared[i] = distance < SCARE_DISTANCE + f.radius;
+      calm[i] = distance > CALM_DISTANCE + f.radius;
+    });
     for (const bird of this.birds) {
       bird.timer += dt;
       if ((bird.state === 'suelo' || bird.state === 'volviendo') && scared[bird.flock]) {

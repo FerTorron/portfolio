@@ -1,7 +1,7 @@
 import type { Rect } from '../collision';
 import { AVENUE, PEDESTRIAN_ROUTES, TRAFFIC, avenueToWorldX, seeded, type PedestrianRoute } from './layout';
 import { ellipseLoop, emptySample, rectLoop, type LoopPath, type PathSample } from './paths';
-import { pedestriansMayCross } from './signals';
+import { pedestriansMayCross, secondsToAvenueGreen } from './signals';
 import { distanceCrossing } from './traffic';
 
 /*
@@ -22,8 +22,14 @@ const COURTESY = 0.25;
 /** A cuánto del cordón queda el frente de quien espera. */
 const GATE_MARGIN = 0.4;
 
-export type WalkFn = (timeSeconds: number, intersection: number) => boolean;
-const cycleWalk: WalkFn = (time, intersection) => pedestriansMayCross(time, TRAFFIC.lights[intersection]?.offset ?? 0);
+/** Si se puede bajar a la calzada, sabiendo cuántos segundos hacen falta para cruzarla. */
+export type WalkFn = (timeSeconds: number, intersection: number, needSeconds: number) => boolean;
+const cycleWalk: WalkFn = (time, intersection, need) => {
+  const offset = TRAFFIC.lights[intersection]?.offset ?? 0;
+  return pedestriansMayCross(time, offset) && secondsToAvenueGreen(time, offset) >= need;
+};
+/** Ancho de una calzada de la avenida, más un poco de aire. */
+const ROAD_CROSS = AVENUE.westRoad[1] - AVENUE.westRoad[0] + 1;
 
 interface MutableRect {
   minX: number;
@@ -140,7 +146,7 @@ export class Pedestrians {
         if (hit !== null) room = Math.min(room, hit);
 
         for (const gate of gates) {
-          if (this.walk(timeSeconds, gate.intersection)) continue;
+          if (this.walk(timeSeconds, gate.intersection, ROAD_CROSS / person.maxSpeed)) continue;
           const front = person.distance + PEDESTRIAN_HALF;
           const toGate = mod(gate.distance - front + loop.length / 2, loop.length) - loop.length / 2;
           // Con el frente ya sobre la calle, termina de cruzar esa mano.

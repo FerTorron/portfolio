@@ -235,6 +235,10 @@ export class City extends BaseScene<CityWorld> {
     return honks;
   }
 
+  protected override onZoomChanged(zoom: number) {
+    this.rain.setArea(Math.max(1, zoom));
+  }
+
   protected override onSunChanged(azimuthDeg: number) {
     // applyLight también corre desde el panel de debug; en el constructor ya existe todo.
     this.landmarks?.setSunAzimuth(azimuthDeg);

@@ -51,6 +51,20 @@ export class Lighting {
 
     this.fill.name = 'relleno';
     scene.add(sun, sun.target, this.fill);
+    this.setExtent(shadowExtent);
+  }
+
+  /** Mitad del lado cubierto por la sombra: crece cuando la cámara se aleja. */
+  setExtent(extent: number) {
+    const cam = this.sun.shadow.camera;
+    if (cam.right === extent) return;
+    cam.left = -extent;
+    cam.right = extent;
+    cam.top = extent;
+    cam.bottom = -extent;
+    cam.near = SUN_DISTANCE - extent * 3;
+    cam.far = SUN_DISTANCE + extent * 3;
+    cam.updateProjectionMatrix();
   }
 
   setSun({ elevation, azimuth, intensity, color }: SunSettings) {

@@ -98,12 +98,15 @@ export interface PalmWind {
   update(timeSeconds: number, strength: number, yawDeg: number): void;
 }
 
-function attachWind(material: THREE.MeshLambertMaterial): PalmWind {
+/** El mismo corrimiento en el color y en la pasada de sombra: la sombra de la copa se mueve con ella. */
+function attachWind(materials: readonly THREE.Material[]): PalmWind {
   const uniforms = { uWindTime: { value: 0 }, uWind: { value: 0.35 }, uWindRight: { value: new THREE.Vector3(1, 0, 0) } };
-  material.onBeforeCompile = (shader) => {
-    Object.assign(shader.uniforms, uniforms);
-    shader.vertexShader = WIND_GLSL_PARS + shader.vertexShader.replace('#include <begin_vertex>', WIND_GLSL);
-  };
+  for (const material of materials) {
+    material.onBeforeCompile = (shader) => {
+      Object.assign(shader.uniforms, uniforms);
+      shader.vertexShader = WIND_GLSL_PARS + shader.vertexShader.replace('#include <begin_vertex>', WIND_GLSL);
+    };
+  }
   return {
     update(timeSeconds, strength, yawDeg) {
       // Cuatro pasos por segundo: el movimiento salta de a un píxel, como en un sprite animado.
@@ -117,7 +120,8 @@ function attachWind(material: THREE.MeshLambertMaterial): PalmWind {
 
 export function createCityPalms(p: Palette, positions: readonly (readonly [number, number])[]) {
   const material = new THREE.MeshLambertMaterial({ map: canvasTexture(paintPalm(p)), alphaTest: 0.5 });
-  const wind = attachWind(material);
+  const depth = new THREE.MeshDepthMaterial({ depthPacking: THREE.RGBADepthPacking, map: material.map, alphaTest: 0.5 });
+  const wind = attachWind([material, depth]);
   const mesh = new THREE.InstancedMesh(palmGeometry(), material, positions.length);
   const matrix = new THREE.Matrix4();
   positions.forEach(([x, z], i) => mesh.setMatrixAt(i, matrix.makeTranslation(x, 0, z)));
@@ -126,5 +130,6 @@ export function createCityPalms(p: Palette, positions: readonly (readonly [numbe
   mesh.name = 'palmeras';
   mesh.castShadow = true;
   mesh.receiveShadow = true;
+  mesh.customDepthMaterial = depth;
   return { mesh, wind };
 }

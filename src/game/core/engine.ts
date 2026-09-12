@@ -37,6 +37,9 @@ export interface PixelReport extends PixelGrid, BlockUniformity {
 
 const isDevicePixel = (value: number) => Math.abs(value - Math.round(value)) < 0.02;
 
+/** Cuánto más alto que el objetivo se puede ver alejando la cámara. */
+const MAX_ZOOM_OUT = 2;
+
 export class Engine {
   readonly renderer: THREE.WebGLRenderer;
   readonly scene = new THREE.Scene();
@@ -51,6 +54,8 @@ export class Engine {
   onUpdate: ((deltaSeconds: number, timeSeconds: number) => void) | null = null;
 
   private targetInternalHeight: number;
+  /** Positivo aleja (escala más chica), negativo acerca. Ver zoomBy. */
+  private zoomSteps = 0;
   private deviceWidth = 1;
   private deviceHeight = 1;
   private readonly loop = new Loop((dt, t) => this.frame(dt, t));
@@ -278,8 +283,23 @@ export class Engine {
     this.applySize();
   }
 
+  /**
+   * Zoom con la ruedita: 1 aleja y -1 acerca, cambiando la escala entera de a uno.
+   * Se puede alejar hasta ver el doble de alto que el objetivo y acercar un paso.
+   */
+  zoomBy(direction: 1 | -1) {
+    this.zoomSteps += direction;
+    this.applySize();
+  }
+
   private applySize() {
-    const grid = computePixelGrid(this.deviceWidth, this.deviceHeight, this.targetInternalHeight);
+    const base = computePixelGrid(this.deviceWidth, this.deviceHeight, this.targetInternalHeight);
+    const shortSide = Math.min(this.deviceWidth, this.deviceHeight);
+    const minScale = Math.max(1, Math.ceil(shortSide / (this.targetInternalHeight * MAX_ZOOM_OUT)));
+    const scale = Math.min(base.scale + 1, Math.max(minScale, base.scale - this.zoomSteps));
+    // Pasos de más contra un tope no se acumulan: el primer paso de vuelta ya cambia la vista.
+    this.zoomSteps = base.scale - scale;
+    const grid = scale === base.scale ? base : computePixelGrid(this.deviceWidth, this.deviceHeight, shortSide / scale);
     this.grid = grid;
 
     // El buffer se dimensiona en píxeles físicos exactos y el tamaño CSS sale de

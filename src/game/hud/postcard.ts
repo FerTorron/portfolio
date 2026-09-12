@@ -9,17 +9,25 @@ import { hexToRgb } from '@/game/world/minimap';
  * fuente pixel y todo agrandado a escala entera.
  */
 
-export const POSTCARD = { border: 10, band: 20, scale: 3 } as const;
+export const POSTCARD = { border: 10, band: 20, line: 10, scale: 3 } as const;
+const TITLE = 'SALUDOS DESDE VICE AIRES';
+
+/** En ventanas angostas el detalle no entra al lado del título: va en un segundo renglón. */
+export function postcardLines(frameWidth: number, detail: string) {
+  return measureText(TITLE) + 12 + measureText(detail) > frameWidth ? 2 : 1;
+}
 
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
 const STOPS = [0, 0.38, 0.72, 1] as const;
 
-export function postcardSize(frameWidth: number, frameHeight: number) {
-  return { width: frameWidth + POSTCARD.border * 2, height: frameHeight + POSTCARD.border + POSTCARD.band };
+export function postcardSize(frameWidth: number, frameHeight: number, lines = 1) {
+  return { width: frameWidth + POSTCARD.border * 2, height: frameHeight + POSTCARD.border + POSTCARD.band + (lines - 1) * POSTCARD.line };
 }
 
 export function composePostcard(frame: HTMLCanvasElement, sky: readonly string[] | null, p: Palette, detalle: string) {
-  const { width, height } = postcardSize(frame.width, frame.height);
+  const detail = detalle.toUpperCase();
+  const lines = postcardLines(frame.width, detail);
+  const { width, height } = postcardSize(frame.width, frame.height, lines);
   const { border, band, scale } = POSTCARD;
   const small = document.createElement('canvas');
   small.width = width;
@@ -68,9 +76,9 @@ export function composePostcard(frame: HTMLCanvasElement, sky: readonly string[]
   painter.rect(border - 1, border - 1, 1, frame.height + 2, p.night);
   painter.rect(border + frame.width, border - 1, 1, frame.height + 2, p.night);
   const textY = border + frame.height + Math.round((band - 7) / 2);
-  drawText(painter, 'SALUDOS DESDE VICE AIRES', border, textY, p.pink);
-  const detail = detalle.toUpperCase();
-  drawText(painter, detail, width - border - measureText(detail), textY, p.night);
+  drawText(painter, TITLE, border, textY, p.pink);
+  if (lines === 1) drawText(painter, detail, width - border - measureText(detail), textY, p.night);
+  else drawText(painter, detail, border, textY + POSTCARD.line, p.night);
 
   const big = document.createElement('canvas');
   big.width = width * scale;
