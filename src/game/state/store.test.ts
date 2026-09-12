@@ -37,11 +37,12 @@ describe('store del juego', () => {
     const first = createGameStore(storage);
     first.getState().abrirZona('cabina');
     first.getState().cerrarZona();
-    first.getState().setPersonaje({ skin: 'sand', shirt: 'teal', hair: 'night' });
+    const elegido = { ...PERSONAJE_POR_DEFECTO, skin: 'sand', shirt: 'teal', hair: 'night', pelo: 'rulos', gorro: 'sombrero' } as const;
+    first.getState().setPersonaje(elegido);
 
     const second = createGameStore(storage);
     expect(second.getState().visitadas).toEqual(['cabina']);
-    expect(second.getState().personaje).toEqual({ skin: 'sand', shirt: 'teal', hair: 'night' });
+    expect(second.getState().personaje).toEqual(elegido);
     expect(second.getState().zonaAbierta).toBeNull();
   });
 
@@ -50,6 +51,9 @@ describe('store del juego', () => {
     expect(parseVisitadas('obelisco')).toEqual([]);
     expect(parsePersonaje({ skin: '#ffffff', shirt: 'teal' })).toEqual({ ...PERSONAJE_POR_DEFECTO, shirt: 'teal' });
     expect(parsePersonaje(null)).toEqual(PERSONAJE_POR_DEFECTO);
+    // Lo guardado antes de que hubiera estilos sigue valiendo.
+    expect(parsePersonaje({ skin: 'sand', shirt: 'teal', hair: 'night' })).toEqual({ ...PERSONAJE_POR_DEFECTO, skin: 'sand', shirt: 'teal', hair: 'night' });
+    expect(parsePersonaje({ pelo: 'mohicano', gorro: 'gorra' })).toEqual({ ...PERSONAJE_POR_DEFECTO, gorro: 'gorra' });
 
     const storage = new MemoryStorage();
     storage.setItem('vice-aires:visitadas', '{roto');

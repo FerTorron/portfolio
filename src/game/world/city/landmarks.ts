@@ -338,7 +338,7 @@ export function createLandmarks(p: Palette, iso: IsoCamera, buildings: readonly 
     frameWidth: 32,
     frameHeight: 48,
     palette: p,
-    swap: { skin: p.coral, shirt: p.sky, hair: p.night },
+    swap: { skin: p.coral, shirt: p.sky, hair: p.night, pants: p.violet },
     depthBias: 0.25,
   });
   const washerBase = new THREE.Vector3(lavadero.x1 - 1.5, 0, lavaderoZ + 2.8);

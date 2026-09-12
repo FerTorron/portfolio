@@ -1,5 +1,6 @@
 import { createStore } from 'zustand/vanilla';
 import { PALETTE_TOKENS, type PaletteToken } from '@/game/core/palette';
+import { BOTTOMS, BUILDS, HAIR_STYLES, HATS, type CharacterStyle } from '@/game/entities/art/player-sheet';
 import { UBICACIONES, type Ubicacion } from '@/lib/ubicaciones';
 
 /*
@@ -13,9 +14,35 @@ export interface Personaje {
   skin: PaletteToken;
   shirt: PaletteToken;
   hair: PaletteToken;
+  pants: PaletteToken;
+  pelo: CharacterStyle['hair'];
+  gorro: CharacterStyle['hat'];
+  cuerpo: CharacterStyle['build'];
+  abajo: CharacterStyle['bottom'];
 }
 
-export const PERSONAJE_POR_DEFECTO: Personaje = { skin: 'peach', shirt: 'pink', hair: 'line' };
+export type ColorSlot = 'skin' | 'shirt' | 'hair' | 'pants';
+export type EstiloSlot = 'pelo' | 'gorro' | 'cuerpo' | 'abajo';
+
+export const PERSONAJE_POR_DEFECTO: Personaje = {
+  skin: 'peach',
+  shirt: 'pink',
+  hair: 'line',
+  pants: 'violet',
+  pelo: 'corto',
+  gorro: 'ninguno',
+  cuerpo: 'medio',
+  abajo: 'pantalon',
+};
+
+export const OPCIONES_ESTILO = { pelo: HAIR_STYLES, gorro: HATS, cuerpo: BUILDS, abajo: BOTTOMS } as const;
+
+export const estiloDe = (personaje: Personaje): CharacterStyle => ({
+  hair: personaje.pelo,
+  hat: personaje.gorro,
+  build: personaje.cuerpo,
+  bottom: personaje.abajo,
+});
 
 const VISITADAS_KEY = 'vice-aires:visitadas';
 const PERSONAJE_KEY = 'vice-aires:personaje';
@@ -83,14 +110,29 @@ export function parseVisitadas(value: unknown): Ubicacion[] {
 export function parsePersonaje(value: unknown): Personaje {
   if (typeof value !== 'object' || value === null) return PERSONAJE_POR_DEFECTO;
   const record = value as Record<string, unknown>;
-  const token = (slot: keyof Personaje): PaletteToken => {
+  const token = (slot: ColorSlot): PaletteToken => {
     const candidate = record[slot];
     return PALETTE_TOKENS.find((t) => t === candidate) ?? PERSONAJE_POR_DEFECTO[slot];
   };
-  return { skin: token('skin'), shirt: token('shirt'), hair: token('hair') };
+  const choice = <S extends EstiloSlot>(slot: S): Personaje[S] => {
+    const options: readonly string[] = OPCIONES_ESTILO[slot];
+    const candidate = record[slot];
+    return (typeof candidate === 'string' && options.includes(candidate) ? candidate : PERSONAJE_POR_DEFECTO[slot]) as Personaje[S];
+  };
+  return {
+    skin: token('skin'),
+    shirt: token('shirt'),
+    hair: token('hair'),
+    pants: token('pants'),
+    pelo: choice('pelo'),
+    gorro: choice('gorro'),
+    cuerpo: choice('cuerpo'),
+    abajo: choice('abajo'),
+  };
 }
 
-const samePersonaje = (a: Personaje, b: Personaje) => a.skin === b.skin && a.shirt === b.shirt && a.hair === b.hair;
+const samePersonaje = (a: Personaje, b: Personaje) =>
+  (Object.keys(PERSONAJE_POR_DEFECTO) as (keyof Personaje)[]).every((key) => a[key] === b[key]);
 
 export function createGameStore(storage: KeyValueStorage | null = browserStorage()) {
   const store = createStore<GameState>()((set) => ({

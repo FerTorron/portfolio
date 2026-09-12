@@ -31,6 +31,8 @@ export function createSpriteMaterial(
     uSwapShirtShade: { value: new THREE.Color() },
     uSwapHair: { value: new THREE.Color() },
     uSwapHairShade: { value: new THREE.Color() },
+    uSwapPants: { value: new THREE.Color() },
+    uSwapPantsShade: { value: new THREE.Color() },
     uSpriteDepthBias: { value: depthBias },
     uShadowSampleOffset: { value: new THREE.Vector3(0, 1, 0) },
   };
@@ -76,6 +78,8 @@ export function createSpriteMaterial(
     uniforms.uSwapShirtShade.value.copy(shadeOf(colors.shirt, palette));
     uniforms.uSwapHair.value.set(colors.hair);
     uniforms.uSwapHairShade.value.copy(shadeOf(colors.hair, palette));
+    uniforms.uSwapPants.value.set(colors.pants);
+    uniforms.uSwapPantsShade.value.copy(shadeOf(colors.pants, palette));
   };
   setSwapColors(swap);
 

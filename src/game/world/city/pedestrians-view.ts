@@ -7,22 +7,17 @@ import {
   FRAME_WIDTH,
   SHEET_COLUMNS,
   WALK_FRAMES,
-  createPlayerSheet,
+  cachedCharacterSheet,
   type Facing,
 } from '@/game/entities/art/player-sheet';
 import { CharacterSprite } from '@/game/entities/sprite';
 import { SPRITE_DEPTH_BIAS } from '../scene';
+import { npcLook } from './npc-looks';
 import type { Pedestrians } from './pedestrians';
 
 const STRIDE = 0.45;
 
-const pick = <T>(list: readonly T[], seed: number): T => {
-  const value = list[seed % list.length];
-  if (value === undefined) throw new Error('Lista vacía');
-  return value;
-};
-
-/** Un sprite por peatón, con la hoja del jugador y colores propios. */
+/** Un sprite por peatón, cada uno con su peinado, gorro, ropa y colores. */
 export class PedestriansView {
   readonly objects: THREE.Object3D[] = [];
   private readonly sprites: CharacterSprite[] = [];
@@ -34,24 +29,16 @@ export class PedestriansView {
     p: Palette,
     private readonly crowd: Pedestrians,
   ) {
-    const sheet = createPlayerSheet(p);
-    const skins = [p.peach, p.sand, p.orange, p.coral];
-    const shirts = [p.sky, p.teal, p.amber, p.violet, p.cream, p.coral, p.orange, p.pink];
-    // Sin crema: con la cara de frente se lee como una cabeza pelada.
-    const hairs = [p.night, p.line, p.orange, p.amber, p.panel, p.coral];
     for (const person of crowd.people) {
+      const { style, swap } = npcLook(p, person.look);
       const sprite = new CharacterSprite({
-        sheet,
+        sheet: cachedCharacterSheet(p, style),
         columns: SHEET_COLUMNS,
         rows: FACINGS.length,
         frameWidth: FRAME_WIDTH,
         frameHeight: FRAME_HEIGHT,
         palette: p,
-        swap: {
-          skin: pick(skins, person.look),
-          shirt: pick(shirts, Math.floor(person.look / 4)),
-          hair: pick(hairs, Math.floor(person.look / 64)),
-        },
+        swap,
         depthBias: SPRITE_DEPTH_BIAS,
       });
       sprite.object.name = 'peaton';

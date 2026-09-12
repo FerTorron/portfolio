@@ -78,6 +78,7 @@ export function createDebugPanel(
   player.addColor(s.player, 'skin').name('piel').onChange(applyPlayer);
   player.addColor(s.player, 'shirt').name('remera').onChange(applyPlayer);
   player.addColor(s.player, 'hair').name('pelo').onChange(applyPlayer);
+  player.addColor(s.player, 'pants').name('pantalón').onChange(applyPlayer);
   readout(player, 'jugador', 'posición');
   player.add({ volver: () => test.resetPlayer() }, 'volver').name('Volver al centro');
 

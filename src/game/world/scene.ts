@@ -9,7 +9,9 @@ import {
   FRAME_HEIGHT,
   FRAME_WIDTH,
   SHEET_COLUMNS,
+  cachedCharacterSheet,
   createPlayerSheet,
+  type CharacterStyle,
 } from '@/game/entities/art/player-sheet';
 import { defaultSwapColors } from '@/game/entities/palette-swap';
 import { Player } from '@/game/entities/player';
@@ -42,6 +44,7 @@ export interface SceneSettings {
     skin: string;
     shirt: string;
     hair: string;
+    pants: string;
   };
   zones: { showMarkers: boolean };
   light: {
@@ -83,6 +86,8 @@ export interface GameScene {
   readonly minimap?: MinimapData;
   update(deltaSeconds: number, axis: Axis): void;
   resetPlayer(): void;
+  /** Peinado, gorro, contextura y lo que lleva abajo: cambia la hoja del sprite. */
+  setPlayerStyle(style: CharacterStyle): void;
   /** Gira la vista 90°: 1 hacia la derecha (R), -1 hacia la izquierda (Q). */
   rotateView(direction: 1 | -1): void;
   applyRender(): void;
@@ -183,7 +188,7 @@ export abstract class BaseScene<W extends SceneWorld = SceneWorld> implements Ga
     this.markers = new ZoneMarkers(world.zones, this.palette);
     scene.add(this.markers.rings, this.markers.arrows);
 
-    const { skin, shirt, hair } = this.settings.player;
+    const { skin, shirt, hair, pants } = this.settings.player;
     const sprite = new CharacterSprite({
       sheet: createPlayerSheet(this.palette),
       columns: SHEET_COLUMNS,
@@ -191,7 +196,7 @@ export abstract class BaseScene<W extends SceneWorld = SceneWorld> implements Ga
       frameWidth: FRAME_WIDTH,
       frameHeight: FRAME_HEIGHT,
       palette: this.palette,
-      swap: { skin, shirt, hair },
+      swap: { skin, shirt, hair, pants },
       depthBias: SPRITE_DEPTH_BIAS,
     });
     sprite.object.name = 'jugador';
@@ -266,6 +271,10 @@ export abstract class BaseScene<W extends SceneWorld = SceneWorld> implements Ga
     this.player.teleport(this.world.spawn.x, this.world.spawn.z, this.engine.iso);
   }
 
+  setPlayerStyle(style: CharacterStyle) {
+    this.player.sprite.setSheet(cachedCharacterSheet(this.palette, style));
+  }
+
   rotateView(direction: 1 | -1) {
     if (this.settings.camera.mode === 'orbita') return;
     // Tocar de nuevo a mitad de un giro suma otro: arranca desde el ángulo actual.
@@ -302,7 +311,7 @@ export abstract class BaseScene<W extends SceneWorld = SceneWorld> implements Ga
     this.collisionOverlay.visible = s.showCollision;
     this.engine.subpixel = s.subpixel;
     this.player.sprite.setDepthBias(s.depthBias);
-    this.player.sprite.setSwapColors({ skin: s.skin, shirt: s.shirt, hair: s.hair });
+    this.player.sprite.setSwapColors({ skin: s.skin, shirt: s.shirt, hair: s.hair, pants: s.pants });
   }
 
   applyZones() {

@@ -82,6 +82,12 @@ export class CharacterSprite {
     this.updateShadowYaw();
   }
 
+  /** Cambia la hoja entera (otro peinado o gorro) con el mismo layout de frames. */
+  setSheet(sheet: HTMLCanvasElement) {
+    this.texture.image = sheet;
+    this.texture.needsUpdate = true;
+  }
+
   setSwapColors(colors: SwapColors) {
     this.spriteMaterial.setSwapColors(colors);
   }

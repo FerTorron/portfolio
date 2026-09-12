@@ -1,11 +1,12 @@
 import * as THREE from 'three';
 import type { IsoCamera } from '@/game/core/camera';
 import type { Palette } from '@/game/core/palette';
-import { FACINGS, FRAME_HEIGHT, FRAME_WIDTH, SHEET_COLUMNS, createPlayerSheet, type Facing } from '@/game/entities/art/player-sheet';
+import { FACINGS, FRAME_HEIGHT, FRAME_WIDTH, SHEET_COLUMNS, cachedCharacterSheet, type Facing } from '@/game/entities/art/player-sheet';
 import { CharacterSprite } from '@/game/entities/sprite';
 import { SPRITE_DEPTH_BIAS } from '../scene';
 import { STOP_CAPACITY, type BusStopQueues } from './bus-stops';
-import { seeded, type CityProps } from './layout';
+import type { CityProps } from './layout';
+import { npcLook } from './npc-looks';
 
 /** Dónde para cada uno a lo largo del refugio: los dos primeros de pie, el tercero frente al banco. */
 const SLOT_DZ = [-2, -0.7, 1.4] as const;
@@ -23,23 +24,18 @@ export class BusStopsView {
     private readonly queues: BusStopQueues,
     iso: IsoCamera,
   ) {
-    const sheet = createPlayerSheet(p);
-    const random = seeded(31);
-    const pick = (list: readonly string[]) => list[Math.floor(random() * list.length)] ?? p.cream;
-    const skins = [p.peach, p.sand, p.orange, p.coral];
-    const shirts = [p.sky, p.teal, p.amber, p.violet, p.cream, p.coral, p.orange, p.pink];
-    const hairs = [p.night, p.line, p.orange, p.amber, p.panel, p.coral];
     stops.forEach((stop, s) => {
       const toRoadX = stop.side === 'west' ? 1 : -1;
       for (let slot = 0; slot < STOP_CAPACITY; slot++) {
+        const { style, swap } = npcLook(p, 900 + s * STOP_CAPACITY + slot);
         const sprite = new CharacterSprite({
-          sheet,
+          sheet: cachedCharacterSheet(p, style),
           columns: SHEET_COLUMNS,
           rows: FACINGS.length,
           frameWidth: FRAME_WIDTH,
           frameHeight: FRAME_HEIGHT,
           palette: p,
-          swap: { skin: pick(skins), shirt: pick(shirts), hair: pick(hairs) },
+          swap,
           depthBias: SPRITE_DEPTH_BIAS,
         });
         sprite.object.name = 'esperando-colectivo';

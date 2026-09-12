@@ -3,10 +3,10 @@ import { outlineCanvas, paintCanvas, type Painter } from '@/game/core/texture';
 import { SWAP_INDEX } from '../palette-swap';
 
 /*
- * Spritesheet provisorio del jugador, generado por código. Filas: abajo, izquierda,
- * derecha, arriba. Columnas: quieto y 4 frames de caminata. Piel, remera y pelo
- * usan colores índice (ver palette-swap.ts). Se puede reemplazar por un PNG
- * dibujado a mano con el mismo layout.
+ * Spritesheet de personajes, generado por código. Filas: abajo, izquierda, derecha,
+ * arriba. Columnas: quieto y 4 frames de caminata. Piel, remera, pelo y pantalón
+ * usan colores índice (ver palette-swap.ts). El estilo (peinado, gorro, contextura y
+ * lo que lleva abajo) cambia el dibujo: cada combinación es una hoja distinta.
  */
 
 export const FRAME_WIDTH = 32;
@@ -18,7 +18,23 @@ export const SHEET_COLUMNS = 1 + WALK_FRAMES;
 
 export type View = 'front' | 'back' | 'side';
 
-// Cabezas de 16×16. H/h pelo, S/s piel, E ojos. La vista lateral mira a la izquierda.
+export const HAIR_STYLES = ['corto', 'largo', 'rulos', 'rapado'] as const;
+export const HATS = ['ninguno', 'gorra', 'sombrero'] as const;
+export const BUILDS = ['medio', 'robusto'] as const;
+export const BOTTOMS = ['pantalon', 'short', 'pollera'] as const;
+
+export interface CharacterStyle {
+  hair: (typeof HAIR_STYLES)[number];
+  hat: (typeof HATS)[number];
+  build: (typeof BUILDS)[number];
+  bottom: (typeof BOTTOMS)[number];
+}
+
+export const DEFAULT_STYLE: CharacterStyle = { hair: 'corto', hat: 'ninguno', build: 'medio', bottom: 'pantalon' };
+
+export const styleKey = (s: CharacterStyle) => `${s.hair}-${s.hat}-${s.build}-${s.bottom}`;
+
+// Cabezas de 16×16 (pelo corto). H/h pelo, S/s piel, E ojos. La vista lateral mira a la izquierda.
 export const HEADS: Record<View, readonly string[]> = {
   front: [
     '....HHHHHHHH....',
@@ -76,6 +92,17 @@ export const HEADS: Record<View, readonly string[]> = {
   ],
 };
 
+/** La cabeza según el peinado. El rapado baja un píxel la coronilla y deja el pelo en sombra. */
+export function headGrid(view: View, hair: CharacterStyle['hair']): readonly string[] {
+  const grid = HEADS[view];
+  if (hair !== 'rapado') return grid;
+  return grid.map((row, y) => {
+    if (y === 0) return '.'.repeat(16);
+    const source = y === 1 ? (grid[0] ?? row) : row;
+    return source.replaceAll('H', 'h');
+  });
+}
+
 interface Colors {
   skin: string;
   skinShade: string;
@@ -98,8 +125,8 @@ function colorsFor(p: Palette): Colors {
     shirtShade: SWAP_INDEX.shirt.shade,
     hair: SWAP_INDEX.hair.base,
     hairShade: SWAP_INDEX.hair.shade,
-    pants: p.violet,
-    pantsShade: p.line,
+    pants: SWAP_INDEX.pants.base,
+    pantsShade: SWAP_INDEX.pants.shade,
     shoe: p.cream,
     shoeShade: p.peach,
     eye: p.night,
@@ -119,33 +146,100 @@ function paintGrid(painter: Painter, grid: readonly string[], ox: number, oy: nu
   });
 }
 
+/** Pelo largo: cae detrás de la cabeza hasta los hombros. Se pinta antes que la cabeza. */
+function paintLongHair({ rect }: Painter, view: View, ox: number, oy: number, c: Colors) {
+  if (view === 'front') {
+    rect(ox, oy + 9, 2, 10, c.hair);
+    rect(ox + 14, oy + 9, 2, 10, c.hairShade);
+  } else if (view === 'back') {
+    rect(ox + 1, oy + 12, 14, 7, c.hair);
+    rect(ox + 11, oy + 12, 4, 7, c.hairShade);
+  } else {
+    rect(ox + 8, oy + 10, 7, 9, c.hairShade);
+    rect(ox + 8, oy + 10, 3, 9, c.hair);
+  }
+}
+
+/** Rulos: bultos alrededor de la coronilla. Se pintan después de la cabeza. */
+function paintCurls({ px }: Painter, view: View, ox: number, oy: number, c: Colors) {
+  for (const x of [3, 6, 9, 12]) px(ox + x, oy - 1, c.hair);
+  const sides = view === 'side' ? [16] : [-1, 16];
+  for (const side of sides) {
+    for (const y of [3, 5, 7, 9]) px(ox + side, oy + y, side < 0 ? c.hair : c.hairShade);
+  }
+  for (const [x, y] of [
+    [5, 2],
+    [10, 3],
+    [7, 1],
+  ] as const) {
+    if (view !== 'front' || y < 4) px(ox + x, oy + y, c.hairShade);
+  }
+}
+
+function paintHat({ rect, px }: Painter, hat: CharacterStyle['hat'], view: View, ox: number, oy: number, p: Palette) {
+  if (hat === 'gorra') {
+    if (view === 'side') {
+      rect(ox + 2, oy, 13, 5, p.teal);
+      rect(ox + 11, oy, 4, 5, p.sky);
+      rect(ox - 3, oy + 4, 7, 2, p.teal);
+    } else {
+      rect(ox + 1, oy, 14, 5, p.teal);
+      rect(ox + 11, oy, 4, 5, p.sky);
+      if (view === 'front') rect(ox, oy + 5, 16, 1, p.line);
+      else px(ox + 7, oy + 4, p.amber);
+    }
+  } else if (hat === 'sombrero') {
+    const brim = view === 'side' ? { x: ox - 3, w: 21 } : { x: ox - 3, w: 22 };
+    rect(brim.x, oy + 4, brim.w, 2, p.cream);
+    rect(ox + 3, oy - 2, 10, 6, p.cream);
+    rect(ox + 3, oy + 2, 10, 1, p.coral);
+    rect(ox + 10, oy - 2, 3, 4, p.sand);
+  }
+}
+
 /**
  * Fase de la caminata: -1 quieto; 0 pie cercano adelante; 1 pies juntos;
  * 2 pie cercano atrás; 3 pies juntos. En los pasos con pies juntos el cuerpo sube 1 px.
  */
-export function paintCharacterFrame(p: Palette, view: View, column: number) {
+export function paintCharacterFrame(p: Palette, view: View, column: number, style: CharacterStyle = DEFAULT_STYLE) {
   const c = colorsFor(p);
   const phase = column === 0 ? -1 : (column - 1) % WALK_FRAMES;
   const bob = phase === 1 || phase === 3 ? -1 : 0;
+  const wide = style.build === 'robusto' ? 1 : 0;
+  // Muslo y pantorrilla: con short o pollera se ven las piernas.
+  const upper = style.bottom === 'pollera' ? [c.skin, c.skinShade] : [c.pants, c.pantsShade];
+  const lower = style.bottom === 'pantalon' ? [c.pants, c.pantsShade] : [c.skin, c.skinShade];
+  const [upperBase = c.pants, upperShade = c.pantsShade] = upper;
+  const [lowerBase = c.pants, lowerShade = c.pantsShade] = lower;
 
   const canvas = paintCanvas(FRAME_WIDTH, FRAME_HEIGHT, (painter) => {
-    const { rect } = painter;
+    const { rect, px } = painter;
+    const headX = 8;
+    const headY = 3 + bob;
+
+    if (style.hair === 'largo') paintLongHair(painter, view, headX, headY, c);
 
     if (view === 'side') {
       // Pierna lejana (en sombra) y después la cercana.
       const stride = phase === 0 ? -3 : phase === 2 ? 3 : 0;
-      rect(15, 33, 4, 5, c.pantsShade);
-      rect(16 - stride, 38, 4, 6, c.pantsShade);
+      rect(15, 33, 4, 5, upperShade);
+      rect(16 - stride, 38, 4, 6, lowerShade);
       rect(15 - stride, 44, 5, 3, c.shoeShade);
-      rect(13, 33, 4, 5, c.pants);
-      rect(13 + stride, 38, 4, 6, c.pants);
+      rect(13, 33, 4, 5, upperBase);
+      rect(13 + stride, 38, 4, 6, lowerBase);
       rect(11 + stride, 44, 6, 2, c.shoe);
       rect(11 + stride, 46, 6, 1, c.shoeShade);
 
       rect(15, 18 + bob, 4, 2, c.skinShade); // cuello
-      rect(12, 20 + bob, 8, 13, c.shirt);
-      rect(18, 20 + bob, 2, 13, c.shirtShade);
-      rect(12, 33 + bob, 8, 1, c.pantsShade); // cintura
+      rect(12 - wide, 20 + bob, 8 + wide * 2, 13, c.shirt);
+      rect(18 + wide, 20 + bob, 2, 13, c.shirtShade);
+      if (style.bottom === 'pollera') {
+        rect(11 - wide, 33 + bob, 9 + wide * 2, 3, c.pants);
+        rect(10 - wide, 36 + bob, 11 + wide * 2, 3, c.pants);
+        rect(18 + wide, 33 + bob, 2, 6, c.pantsShade);
+      } else {
+        rect(12 - wide, 33 + bob, 8 + wide * 2, 1, c.pantsShade); // cintura
+      }
 
       // Brazo cercano: se balancea al revés que la pierna cercana.
       const swing = phase === 0 ? 2 : phase === 2 ? -2 : 0;
@@ -154,36 +248,49 @@ export function paintCharacterFrame(p: Palette, view: View, column: number) {
       rect(17 + swing, 25 + bob, 1, 6, c.skinShade);
       rect(14 + swing, 31 + bob, 4, 2, c.skinShade);
 
-      paintGrid(painter, HEADS.side, 8, 3 + bob, c);
+      paintGrid(painter, headGrid('side', style.hair), headX, headY, c);
+      if (style.hair === 'rulos') paintCurls(painter, view, headX, headY, c);
+      paintHat(painter, style.hat, view, headX, headY, p);
       return;
     }
 
     // Vista de frente o de espaldas: la pierna que da el paso levanta el pie 2 px.
     const leftUp = phase === 0 ? 2 : 0;
     const rightUp = phase === 2 ? 2 : 0;
-    rect(12, 33, 4, 11 - leftUp, c.pants);
-    rect(15, 33, 1, 11 - leftUp, c.pantsShade);
-    rect(16, 33, 4, 11 - rightUp, c.pants);
-    rect(19, 33, 1, 11 - rightUp, c.pantsShade);
-    rect(11, 44 - leftUp, 5, 2, c.shoe);
-    rect(11, 46 - leftUp, 5, 1, c.shoeShade);
-    rect(16, 44 - rightUp, 5, 2, c.shoe);
-    rect(16, 46 - rightUp, 5, 1, c.shoeShade);
+    for (const [x, up] of [
+      [12, leftUp],
+      [16, rightUp],
+    ] as const) {
+      rect(x, 33, 4, 5, upperBase);
+      rect(x + 3, 33, 1, 5, upperShade);
+      rect(x, 38, 4, 6 - up, lowerBase);
+      rect(x + 3, 38, 1, 6 - up, lowerShade);
+      rect(x - 1, 44 - up, 5, 2, c.shoe);
+      rect(x - 1, 46 - up, 5, 1, c.shoeShade);
+    }
 
     rect(14, 18 + bob, 4, 2, c.skinShade); // cuello
-    rect(10, 20 + bob, 12, 13, c.shirt);
-    rect(20, 20 + bob, 2, 13, c.shirtShade);
-    rect(10, 33 + bob, 12, 1, c.pantsShade); // cintura
+    rect(10 - wide, 20 + bob, 12 + wide * 2, 13, c.shirt);
+    rect(20 + wide, 20 + bob, 2, 13, c.shirtShade);
+    if (view === 'front') rect(14, 20 + bob, 4, 1, c.shirtShade); // cuello de la remera
+    if (style.bottom === 'pollera') {
+      rect(10 - wide, 33 + bob, 12 + wide * 2, 3, c.pants);
+      rect(9 - wide, 36 + bob, 14 + wide * 2, 3, c.pants);
+      rect(20 + wide, 33 + bob, 2 + (wide ? 1 : 0), 6, c.pantsShade);
+    } else {
+      rect(10 - wide, 33 + bob, 12 + wide * 2, 1, c.pantsShade); // cintura
+      if (view === 'front') px(15, 33 + bob, p.amber); // hebilla
+    }
 
     // Brazos: el opuesto a la pierna que avanza sube 1 px.
     const armLeftUp = phase === 2 ? 1 : 0;
     const armRightUp = phase === 0 ? 1 : 0;
     for (const [x, up, shadeX] of [
-      [7, armLeftUp, 7],
-      [22, armRightUp, 24],
+      [7 - wide, armLeftUp, 7 - wide],
+      [22 + wide, armRightUp, 24 + wide],
     ] as const) {
       const top = 21 + bob - up;
-      rect(x + (x === 7 ? 1 : 0), top, 2, 1, c.shirt);
+      rect(x + (x < 16 ? 1 : 0), top, 2, 1, c.shirt);
       rect(x, top + 1, 3, 3, c.shirt);
       rect(shadeX, top + 1, 1, 3, c.shirtShade);
       rect(x, top + 4, 3, 6, c.skin);
@@ -191,14 +298,16 @@ export function paintCharacterFrame(p: Palette, view: View, column: number) {
       rect(x, top + 10, 3, 2, c.skinShade);
     }
 
-    paintGrid(painter, view === 'front' ? HEADS.front : HEADS.back, 8, 3 + bob, c);
+    paintGrid(painter, headGrid(view, style.hair), headX, headY, c);
+    if (style.hair === 'rulos') paintCurls(painter, view, headX, headY, c);
+    paintHat(painter, style.hat, view, headX, headY, p);
   });
 
   outlineCanvas(canvas, p.line);
   return canvas;
 }
 
-export function createPlayerSheet(p: Palette): HTMLCanvasElement {
+export function createCharacterSheet(p: Palette, style: CharacterStyle = DEFAULT_STYLE): HTMLCanvasElement {
   const sheet = document.createElement('canvas');
   sheet.width = FRAME_WIDTH * SHEET_COLUMNS;
   sheet.height = FRAME_HEIGHT * FACINGS.length;
@@ -209,7 +318,7 @@ export function createPlayerSheet(p: Palette): HTMLCanvasElement {
   FACINGS.forEach((facing, row) => {
     const view: View = facing === 'down' ? 'front' : facing === 'up' ? 'back' : 'side';
     for (let column = 0; column < SHEET_COLUMNS; column++) {
-      const frame = paintCharacterFrame(p, view, column);
+      const frame = paintCharacterFrame(p, view, column, style);
       const x = column * FRAME_WIDTH;
       const y = row * FRAME_HEIGHT;
       if (facing === 'right') {
@@ -224,5 +333,25 @@ export function createPlayerSheet(p: Palette): HTMLCanvasElement {
       }
     }
   });
+  return sheet;
+}
+
+export const createPlayerSheet = (p: Palette) => createCharacterSheet(p, DEFAULT_STYLE);
+
+/** Hojas compartidas por estilo: los peatones con el mismo dibujo usan la misma. */
+const sheetCache = new WeakMap<Palette, Map<string, HTMLCanvasElement>>();
+
+export function cachedCharacterSheet(p: Palette, style: CharacterStyle) {
+  let byStyle = sheetCache.get(p);
+  if (!byStyle) {
+    byStyle = new Map();
+    sheetCache.set(p, byStyle);
+  }
+  const key = styleKey(style);
+  let sheet = byStyle.get(key);
+  if (!sheet) {
+    sheet = createCharacterSheet(p, style);
+    byStyle.set(key, sheet);
+  }
   return sheet;
 }

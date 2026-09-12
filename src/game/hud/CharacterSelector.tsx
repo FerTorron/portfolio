@@ -1,8 +1,16 @@
 import { useEffect, useId, useMemo, useRef, type MouseEvent } from 'react';
 import { useStore } from 'zustand';
 import { readPalette, type PaletteToken } from '@/game/core/palette';
-import { createPlayerSheet } from '@/game/entities/art/player-sheet';
-import { PERSONAJE_POR_DEFECTO, type GameStore, type Personaje } from '@/game/state/store';
+import { cachedCharacterSheet } from '@/game/entities/art/player-sheet';
+import {
+  OPCIONES_ESTILO,
+  PERSONAJE_POR_DEFECTO,
+  estiloDe,
+  type ColorSlot,
+  type EstiloSlot,
+  type GameStore,
+  type Personaje,
+} from '@/game/state/store';
 import { drawCharacterPreview } from './character-preview';
 import { countRender } from './render-count';
 
@@ -26,13 +34,36 @@ const NOMBRES: Record<PaletteToken, string> = {
   violet: 'Violeta',
 };
 
-const OPCIONES: readonly { slot: keyof Personaje; label: string; tokens: readonly PaletteToken[] }[] = [
+const COLORES: readonly { slot: ColorSlot; label: string; tokens: readonly PaletteToken[] }[] = [
   { slot: 'skin', label: 'Piel', tokens: ['cream', 'sand', 'peach', 'amber', 'orange', 'coral'] },
   { slot: 'hair', label: 'Pelo', tokens: ['night', 'line', 'violet', 'pink', 'orange', 'amber', 'teal', 'cream'] },
   { slot: 'shirt', label: 'Remera', tokens: ['pink', 'coral', 'orange', 'amber', 'teal', 'sky', 'violet', 'night', 'cream'] },
+  { slot: 'pants', label: 'Pantalón', tokens: ['violet', 'line', 'panel', 'night', 'sky', 'teal', 'sand', 'coral'] },
 ];
 
-/** Selector de personaje (tecla C): cambia los colores del sprite en vivo y los guarda. */
+const NOMBRES_ESTILO: Record<string, string> = {
+  corto: 'Corto',
+  largo: 'Largo',
+  rulos: 'Rulos',
+  rapado: 'Rapado',
+  ninguno: 'Sin gorro',
+  gorra: 'Gorra',
+  sombrero: 'Sombrero',
+  medio: 'Media',
+  robusto: 'Robusta',
+  pantalon: 'Pantalón',
+  short: 'Short',
+  pollera: 'Pollera',
+};
+
+const ESTILOS: readonly { slot: EstiloSlot; label: string }[] = [
+  { slot: 'pelo', label: 'Peinado' },
+  { slot: 'gorro', label: 'Gorro' },
+  { slot: 'cuerpo', label: 'Contextura' },
+  { slot: 'abajo', label: 'Abajo' },
+];
+
+/** Selector de personaje (tecla C): cambia colores y estilo del sprite en vivo y los guarda. */
 export default function CharacterSelector({ store }: Props) {
   countRender('selector');
   const abierto = useStore(store, (s) => s.selectorAbierto);
@@ -41,7 +72,6 @@ export default function CharacterSelector({ store }: Props) {
   const previewRef = useRef<HTMLCanvasElement>(null);
   const titleId = useId();
   const palette = useMemo(() => readPalette(), []);
-  const sheet = useMemo(() => createPlayerSheet(palette), [palette]);
 
   useEffect(() => {
     const dialog = dialogRef.current;
@@ -65,12 +95,17 @@ export default function CharacterSelector({ store }: Props) {
   useEffect(() => {
     const canvas = previewRef.current;
     if (!canvas) return;
-    const colors = { skin: palette[personaje.skin], shirt: palette[personaje.shirt], hair: palette[personaje.hair] };
-    drawCharacterPreview(canvas, sheet, colors, palette);
-  }, [personaje, palette, sheet]);
+    const colors = {
+      skin: palette[personaje.skin],
+      shirt: palette[personaje.shirt],
+      hair: palette[personaje.hair],
+      pants: palette[personaje.pants],
+    };
+    drawCharacterPreview(canvas, cachedCharacterSheet(palette, estiloDe(personaje)), colors, palette);
+  }, [personaje, palette]);
 
-  const elegir = (slot: keyof Personaje, token: PaletteToken) => {
-    store.getState().setPersonaje({ ...store.getState().personaje, [slot]: token });
+  const elegir = <S extends keyof Personaje>(slot: S, value: Personaje[S]) => {
+    store.getState().setPersonaje({ ...store.getState().personaje, [slot]: value });
   };
   const cerrar = () => store.getState().cerrarSelector();
 
@@ -92,7 +127,7 @@ export default function CharacterSelector({ store }: Props) {
         if (pressedOnBackdrop.current && isOnBackdrop(event)) cerrar();
         pressedOnBackdrop.current = false;
       }}
-      className="hud-dialog pointer-events-auto m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100vw-2rem))] overflow-y-auto border-4 border-night bg-cream p-0 text-night shadow-[8px_8px_0_var(--night)] backdrop:bg-night/70"
+      className="hud-dialog pointer-events-auto m-auto max-h-[calc(100dvh-2rem)] w-[min(40rem,calc(100vw-2rem))] overflow-y-auto border-4 border-night bg-cream p-0 text-night shadow-[8px_8px_0_var(--night)] backdrop:bg-night/70"
     >
       <div className="sky-sunset h-3" aria-hidden="true" />
       <div className="grid gap-6 p-6 sm:grid-cols-[auto_1fr] sm:p-8">
@@ -102,13 +137,35 @@ export default function CharacterSelector({ store }: Props) {
           height={48}
           role="img"
           aria-label="Vista previa del personaje"
-          className="mx-auto h-48 w-32 border-2 border-night bg-sand [image-rendering:pixelated]"
+          className="mx-auto h-48 w-32 border-2 border-night bg-sand [image-rendering:pixelated] sm:sticky sm:top-0"
         />
         <div className="grid content-start gap-4">
           <h2 id={titleId} tabIndex={-1} className="font-display text-3xl uppercase leading-none outline-none">
             Tu personaje
           </h2>
-          {OPCIONES.map(({ slot, label, tokens }) => (
+          {ESTILOS.map(({ slot, label }) => (
+            <fieldset key={slot}>
+              <legend className="font-mono text-sm">{label}</legend>
+              <div className="mt-2 flex flex-wrap gap-2">
+                {OPCIONES_ESTILO[slot].map((opcion) => (
+                  <label key={opcion} className="cursor-pointer">
+                    <input
+                      type="radio"
+                      name={`${titleId}-${slot}`}
+                      value={opcion}
+                      checked={personaje[slot] === opcion}
+                      onChange={() => elegir(slot, opcion as Personaje[typeof slot])}
+                      className="peer sr-only"
+                    />
+                    <span className="block border-2 border-night px-3 py-1 font-mono text-sm peer-checked:bg-night peer-checked:text-cream peer-focus-visible:outline-2 peer-focus-visible:outline-offset-4 peer-focus-visible:outline-pink">
+                      {NOMBRES_ESTILO[opcion] ?? opcion}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </fieldset>
+          ))}
+          {COLORES.map(({ slot, label, tokens }) => (
             <fieldset key={slot}>
               <legend className="font-mono text-sm">{label}</legend>
               <div className="mt-2 flex flex-wrap gap-2">

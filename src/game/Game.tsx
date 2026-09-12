@@ -11,7 +11,7 @@ import HUD from './hud/HUD';
 import LoadingScreen from './hud/LoadingScreen';
 import type { PlayerTracker } from './hud/Minimap';
 import MobileGate, { prefiereLectura } from './hud/MobileGate';
-import { createGameStore, type Personaje } from './state/store';
+import { createGameStore, estiloDe, type Personaje } from './state/store';
 import { City } from './world/city/city';
 import { DayClock } from './world/day-clock';
 import { skyGradient } from './world/daylight';
@@ -75,7 +75,9 @@ export default function Game({ data }: Props) {
         player.skin = palette[personaje.skin];
         player.shirt = palette[personaje.shirt];
         player.hair = palette[personaje.hair];
+        player.pants = palette[personaje.pants];
         scene.applyPlayer();
+        scene.setPlayerStyle(estiloDe(personaje));
       };
       applyPersonaje(store.getState().personaje);
       tracker.x = scene.player.position.x;
