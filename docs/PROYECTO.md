@@ -772,6 +772,34 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
   se lo pasa a `GameAudio.setAmbience` en cada frame, que solo toca el volumen si
   cambió algo audible.
 
+### Autos que suenan y tránsito según la hora
+
+- **Lo que pidió Fer:** se oía "más que nada un viento o el mar", faltaban autos y
+  bocinas, y de noche tendría que haber menos tránsito y menos ruido.
+- **Por qué sonaba a viento:** el loop de tránsito y el ambiente general eran casi
+  todo ruido marrón. Ahora el loop de tránsito son motores lejanos (dientes de sierra
+  graves que suben y bajan) con roce de ruedas, y el ambiente general tiene el ruido
+  grave y las olas muy bajos.
+- **Densidad por hora** (`city/street-sound.ts`, `trafficDensity`): 0,25 de madrugada,
+  1 en las horas pico de las 9 y las 18, 0,85 al mediodía. Cada vehículo tiene un
+  `rank` (reparto áureo dentro de su circuito) y circula mientras `rank < density`.
+  Sale o vuelve a circular solo a más de 48 u del jugador, así nunca desaparece a la
+  vista. Vuelve solo con 10 u libres adelante y atrás y sin pisar a nadie del otro
+  grupo. Afuera de circulación no se dibuja y su caja se va lejos. El de adelante se
+  busca por distancia, porque con vehículos que entran y salen el orden del arreglo no
+  alcanza. El rumor de fondo también baja con la densidad, hasta un 30%.
+- **Sonidos de la calle** (`StreetSounds`, puro con tests):
+  - Cada vehículo que entra a 13 u del jugador (desde la vereda, los tres carriles de
+    esa mano) y va a más de 3 u/s suena una vez
+    (motor con Doppler; colectivo más grave). El volumen y el paneo salen del punto
+    más cercano de su recorrido: con la distancia al entrar al radio sonaba casi mudo.
+  - La bocina de quien queda frenado por alguien se oye según la distancia (antes
+    sonaba igual desde cualquier punto del mapa).
+  - Bocinazos sueltos de un vehículo cercano cada 10 a 30 s, espaciados por la
+    densidad: de madrugada casi no hay. Tres timbres: bocina, "pi-pi" y la grave del
+    colectivo.
+  - `GameAudio.playStreet` los reproduce con volumen y paneo por instancia (Howler).
+
 ### Verificación
 
 - Panel de debug: siempre en dev, en producción con `?debug`. "Verificar píxeles"

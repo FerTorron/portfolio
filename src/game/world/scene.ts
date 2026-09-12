@@ -80,6 +80,15 @@ export interface AmbienceLevels {
   grillos: number;
 }
 
+export type StreetSoundKind = 'auto' | 'colectivo' | 'bocina' | 'bocinaDoble' | 'bocinaColectivo';
+
+/** Sonido puntual de la calle: qué es, qué tan fuerte (0 a 1) y de qué lado (-1 izquierda, 1 derecha). */
+export interface StreetSound {
+  kind: StreetSoundKind;
+  volume: number;
+  pan: number;
+}
+
 /** Lo que usan Game.tsx y el panel de debug de cualquier escena. */
 export interface GameScene {
   readonly settings: SceneSettings;
@@ -112,8 +121,8 @@ export interface GameScene {
   setWeather?(intensity: number): void;
   /** Volumen de cada capa del ambiente (0 a 1) según dónde está el jugador. */
   ambience?(): AmbienceLevels;
-  /** Bocinazos desde la última consulta (para el sonido). */
-  consumeHonks?(): number;
+  /** Autos que pasaron cerca y bocinas desde la última consulta. */
+  consumeStreetSounds?(): readonly StreetSound[];
   /** Lo que Engine.dispose no encuentra solo (texturas guardadas en uniforms). */
   dispose?(): void;
 }

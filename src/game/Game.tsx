@@ -34,8 +34,6 @@ const createScene = (engine: Engine): GameScene =>
   new URLSearchParams(window.location.search).get('escena') === 'prueba' ? new StyleTest(engine) : new City(engine);
 
 const STILL: Axis = { x: 0, y: 0 };
-/** Segundos mínimos entre bocinazos: con un embotellamiento sonarían todos juntos. */
-const HONK_COOLDOWN = 2.5;
 
 export default function Game({ data }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -128,7 +126,6 @@ export default function Game({ data }: Props) {
       let lastFrame = 0;
       let lastClockMinutes = clock.minutes();
       let fastForward = 0;
-      let honkCooldown = 0;
       running.onUpdate = (dt) => {
         // El joystick táctil manda mientras se usa; con un overlay abierto nadie camina.
         const touching = touchAxis.x !== 0 || touchAxis.y !== 0;
@@ -164,12 +161,8 @@ export default function Game({ data }: Props) {
         const frame = scene.player.frame;
         if (frame !== lastFrame && (frame === 1 || frame === 3)) audio?.play('paso');
         lastFrame = frame;
-        honkCooldown = Math.max(0, honkCooldown - dt);
-        const honks = scene.consumeHonks?.() ?? 0;
-        if (honks > 0 && honkCooldown === 0) {
-          audio?.play('bocina');
-          honkCooldown = HONK_COOLDOWN;
-        }
+        // Autos que pasan cerca y bocinas, con volumen por distancia y de qué lado suenan.
+        for (const sound of scene.consumeStreetSounds?.() ?? []) audio?.playStreet(sound);
       };
 
       // E (o el botón táctil) abre la zona cercana o cierra la que está abierta.

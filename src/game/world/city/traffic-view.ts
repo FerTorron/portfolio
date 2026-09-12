@@ -48,6 +48,8 @@ export class TrafficView {
   private readonly snapped = new THREE.Vector3();
   private readonly rotation = new THREE.Quaternion();
   private readonly scale = new THREE.Vector3(1, 1, 1);
+  /** Los vehículos que no circulan a esta hora quedan con escala cero. */
+  private readonly hidden = new THREE.Vector3(0, 0, 0);
   private readonly up = new THREE.Vector3(0, 1, 0);
 
   constructor(
@@ -107,15 +109,16 @@ export class TrafficView {
       const { x, z, dirX, dirZ } = vehicle.sample;
       const yaw = Math.round(Math.atan2(dirX, dirZ) / TURN_STEP) * TURN_STEP;
       this.rotation.setFromAxisAngle(this.up, yaw);
+      const scale = vehicle.active ? this.scale : this.hidden;
       const slot = this.slots[i];
       if (slot) {
         this.position.set(x, 0, z);
         iso.snapToPixelGrid(this.position, this.snapped);
-        slot.mesh.setMatrixAt(slot.index, this.matrix.compose(this.snapped, this.rotation, this.scale));
+        slot.mesh.setMatrixAt(slot.index, this.matrix.compose(this.snapped, this.rotation, scale));
       }
       this.position.set(x + (dirX * vehicle.length) / 2, 0, z + (dirZ * vehicle.length) / 2);
       iso.snapToPixelGrid(this.position, this.snapped);
-      this.beams.setMatrixAt(i, this.matrix.compose(this.snapped, this.rotation, this.scale));
+      this.beams.setMatrixAt(i, this.matrix.compose(this.snapped, this.rotation, scale));
     });
     for (const mesh of this.meshes) mesh.instanceMatrix.needsUpdate = true;
   }

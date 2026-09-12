@@ -120,6 +120,42 @@ describe('tránsito', () => {
     expect(boarded).toEqual(BUS_STOPS.map(() => true));
   });
 
+  it('con poco tránsito circulan menos, entran y salen lejos del jugador y no se pisan', () => {
+    const traffic = new Traffic();
+    const focus = { x: 70, z: 150 };
+    traffic.focusX = focus.x;
+    traffic.focusZ = focus.z;
+    traffic.density = 0.3;
+    const wasActive = traffic.vehicles.map((v) => v.active);
+    const byLane = new Map<number, Vehicle[]>();
+    for (const v of traffic.vehicles) byLane.set(v.lane, [...(byLane.get(v.lane) ?? []), v]);
+    let toggledInSight = 0;
+    let minGap = Infinity;
+    run(traffic, 240, [], () => {
+      traffic.vehicles.forEach((v, i) => {
+        if (v.active !== wasActive[i] && Math.hypot(v.sample.x - focus.x, v.sample.z - focus.z) < 40) toggledInSight++;
+        wasActive[i] = v.active;
+      });
+      for (const [lane, list] of byLane) {
+        const length = traffic.loopLengths[lane] ?? 1;
+        const active = list.filter((v) => v.active).sort((a, b) => a.distance - b.distance);
+        if (active.length < 2) continue;
+        active.forEach((v, i) => {
+          const next = active[(i + 1) % active.length];
+          if (next) minGap = Math.min(minGap, mod(next.distance - v.distance, length) - (next.length + v.length) / 2);
+        });
+      }
+    });
+    expect(traffic.vehicles.filter((v) => v.active).length).toBeLessThan(traffic.vehicles.length * 0.5);
+    expect(traffic.vehicles.filter((v) => !v.active).every((v) => v.rect.minX < -1000)).toBe(true);
+    expect(toggledInSight).toBe(0);
+    expect(minGap).toBeGreaterThan(0);
+
+    traffic.density = 1;
+    run(traffic, 400);
+    expect(traffic.vehicles.every((v) => v.active)).toBe(true);
+  });
+
   it('la caja de cada vehículo en recta mide lo que el modelo', () => {
     const traffic = new Traffic();
     for (const v of traffic.vehicles) {

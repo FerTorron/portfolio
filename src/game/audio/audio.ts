@@ -1,9 +1,12 @@
 import { Howl, Howler } from 'howler';
-import type { AmbienceLevels } from '@/game/world/scene';
-import { arpeggio, blip, cityAmbience, crickets, footstep, horn, rain, shutter, trafficRumble, wavDataUri, waves } from './synth';
+import type { AmbienceLevels, StreetSound, StreetSoundKind } from '@/game/world/scene';
+import { arpeggio, blip, busHorn, carPass, cityAmbience, crickets, footstep, horn, hornDouble, rain, shutter, trafficRumble, wavDataUri, waves } from './synth';
 
 /** Volumen máximo de cada capa del ambiente. */
 const LAYER_VOLUME: Record<keyof AmbienceLevels, number> = { trafico: 0.3, olas: 0.35, grillos: 0.18 };
+
+/** Volumen de cada sonido de la calle a distancia cero; el evento lo escala. */
+const STREET_VOLUME: Record<StreetSoundKind, number> = { auto: 0.26, colectivo: 0.3, bocina: 0.24, bocinaDoble: 0.22, bocinaColectivo: 0.26 };
 
 /*
  * Sonido de Vice Aires con Howler. Los WAV se sintetizan al arrancar (synth.ts): no
@@ -11,7 +14,7 @@ const LAYER_VOLUME: Record<keyof AmbienceLevels, number> = { trafico: 0.3, olas:
  * o toque; hasta entonces el ambiente queda esperando.
  */
 
-export type Efecto = 'paso' | 'zona' | 'abrir' | 'cerrar' | 'respeto' | 'respetoTotal' | 'bocina' | 'girar' | 'foto';
+export type Efecto = 'paso' | 'zona' | 'abrir' | 'cerrar' | 'respeto' | 'respetoTotal' | 'girar' | 'foto';
 
 const C5 = 523.25;
 const D5 = 587.33;
@@ -21,7 +24,9 @@ export class GameAudio {
   private readonly rain: Howl;
   private readonly layers: Record<keyof AmbienceLevels, Howl>;
   private readonly effects: Record<Efecto, Howl[]>;
+  private readonly street: Record<StreetSoundKind, Howl[]>;
   private step = 0;
+  private streetVariant = 0;
 
   constructor(muted: boolean) {
     const howl = (samples: Float32Array, volume: number, loop = false) =>
@@ -37,9 +42,15 @@ export class GameAudio {
       cerrar: [howl(blip(700, 350, 0.1), 0.2)],
       respeto: [howl(arpeggio(D5, [0, 4, 7, 12], 0.08), 0.34)],
       respetoTotal: [howl(arpeggio(C5, [0, 4, 7, 12, 16, 19, 24], 0.1), 0.4)],
-      bocina: [howl(horn(), 0.22)],
       girar: [howl(blip(420, 640, 0.09), 0.14)],
       foto: [howl(shutter(), 0.3)],
+    };
+    this.street = {
+      auto: [0, 1, 2].map((variant) => howl(carPass(variant), 1)),
+      colectivo: [howl(carPass(0, true), 1)],
+      bocina: [howl(horn(), 1)],
+      bocinaDoble: [howl(hornDouble(), 1)],
+      bocinaColectivo: [howl(busHorn(), 1)],
     };
     Howler.mute(muted);
     this.ambience.play();
@@ -73,6 +84,17 @@ export class GameAudio {
     variants[index]?.play();
   }
 
+  /** Un auto que pasa o una bocina, con su volumen y de qué lado suena. */
+  playStreet({ kind, volume, pan }: StreetSound) {
+    if (volume <= 0.01) return;
+    const variants = this.street[kind];
+    const sound = variants[this.streetVariant++ % variants.length];
+    if (!sound) return;
+    const id = sound.play();
+    sound.volume(STREET_VOLUME[kind] * volume, id);
+    sound.stereo(pan, id);
+  }
+
   setMuted(muted: boolean) {
     Howler.mute(muted);
   }
@@ -81,6 +103,6 @@ export class GameAudio {
     this.ambience.unload();
     this.rain.unload();
     for (const layer of Object.values(this.layers)) layer.unload();
-    for (const variants of Object.values(this.effects)) for (const sound of variants) sound.unload();
+    for (const variants of [...Object.values(this.effects), ...Object.values(this.street)]) for (const sound of variants) sound.unload();
   }
 }

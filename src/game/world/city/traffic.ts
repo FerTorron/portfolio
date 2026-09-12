@@ -38,6 +38,13 @@ const HONK_AFTER = 0.9;
 /** Segundos que un colectivo queda en la parada y desde cuándo la gente sube. */
 const BUS_DWELL = 4;
 const BOARDING_AFTER = 1.5;
+/** Los vehículos entran o salen de circulación (según la hora) solo a esta distancia del jugador: nunca a la vista. */
+const TOGGLE_DISTANCE = 48;
+/** Aire libre adelante y atrás que necesita un vehículo para volver a circular. */
+const REENTRY_GAP = 10;
+/** Reparte el orden de salida dentro de cada circuito: con poco tránsito quedan espaciados. */
+const GOLDEN = 0.6180339887;
+const HIDDEN = -1e6;
 
 export type TrafficGroup = 'avenida' | 'transversal';
 export type LightFn = (timeSeconds: number, light: number, phase: SignalPhase) => LightState;
@@ -78,6 +85,10 @@ export interface Vehicle {
   /** Última parada atendida (-1 ninguna) y tiempo en la parada actual. */
   servedStop: number;
   dwell: number;
+  /** Circula a esta hora; si no, ni se ve ni ocupa lugar. */
+  active: boolean;
+  /** Circula mientras `rank < density`: con menos tránsito, los de rank alto salen primero. */
+  readonly rank: number;
   readonly sample: PathSample;
   /** Caja alineada a los ejes que ocupa; es obstáculo para el jugador. */
   readonly rect: MutableRect;
@@ -185,6 +196,14 @@ function place(vehicle: Vehicle, loop: LoopPath) {
   vehicle.rect.maxZ = s.z + extentZ;
 }
 
+/** Fuera de circulación la caja se va lejos: no frena a nadie ni la ve el jugador. */
+function hide(rect: MutableRect) {
+  rect.minX = HIDDEN;
+  rect.maxX = HIDDEN;
+  rect.minZ = HIDDEN;
+  rect.maxZ = HIDDEN;
+}
+
 export class Traffic {
   readonly vehicles: Vehicle[] = [];
   readonly rects: Rect[] = [];
@@ -192,10 +211,15 @@ export class Traffic {
   readonly loopLengths: number[] = [];
   /** Por parada: hay un colectivo detenido hace rato y la gente está subiendo. */
   readonly stopBoarding: boolean[] = BUS_STOPS.map(() => false);
-  /** Bocinazos acumulados; quien los reproduce los resta. */
-  honks = 0;
+  /** Vehículos que tocaron bocina desde la última consulta; quien los reproduce vacía la lista. */
+  readonly honkers: Vehicle[] = [];
   /** Multiplica la velocidad máxima: con lluvia se anda más despacio. */
   speedFactor = 1;
+  /** Fracción de vehículos que circulan (según la hora). */
+  density = 1;
+  /** Dónde está el jugador: lejos de acá los vehículos entran y salen de circulación. */
+  focusX = Infinity;
+  focusZ = Infinity;
   private readonly circuits: Circuit[] = [];
   private readonly groupRects: Record<TrafficGroup, Rect[]> = { avenida: [], transversal: [] };
   private readonly probe = emptySample();
@@ -252,6 +276,8 @@ export class Traffic {
         honked: false,
         servedStop: -1,
         dwell: 0,
+        active: true,
+        rank: (i * GOLDEN) % 1,
         sample: emptySample(),
         rect: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 },
       };
@@ -272,15 +298,17 @@ export class Traffic {
     this.stopBoarding.fill(false);
     for (const { loop, stops, busStops, vehicles, group } of this.circuits) {
       const rivals = this.groupRects[group === 'avenida' ? 'transversal' : 'avenida'];
+      this.updateCirculation(vehicles, loop, rivals);
       for (let i = 0; i < vehicles.length; i++) {
         const vehicle = vehicles[i];
-        const leader = vehicles[(i + 1) % vehicles.length];
-        if (!vehicle || !leader) continue;
+        if (!vehicle?.active) continue;
+        // El de adelante se busca por distancia: con vehículos que entran y salen, el orden del arreglo no alcanza.
+        const leader = this.leaderOf(vehicle, vehicles, loop.length);
 
         // soft: hasta dónde conviene llegar frenando cómodo. hard: lo que no se puede pasar.
         let soft = Infinity;
         let hard = Infinity;
-        if (leader !== vehicle) {
+        if (leader) {
           const gap = mod(leader.distance - vehicle.distance, loop.length) - (leader.length + vehicle.length) / 2;
           soft = gap - MIN_GAP;
           hard = gap - 0.25;
@@ -343,7 +371,7 @@ export class Traffic {
           if (vehicle.speed < 0.05) vehicle.blockedFor += dt;
           if (vehicle.blockedFor > HONK_AFTER && !vehicle.honked) {
             vehicle.honked = true;
-            this.honks++;
+            this.honkers.push(vehicle);
           }
         } else {
           vehicle.blockedFor = 0;
@@ -361,6 +389,55 @@ export class Traffic {
         place(vehicle, loop);
       }
     }
+  }
+
+  /**
+   * Saca de circulación a quien sobra según `density` y devuelve a quien falta, siempre
+   * lejos del jugador. Vuelve solo si hay aire adelante y atrás y no pisa a nadie del otro grupo.
+   */
+  private updateCirculation(vehicles: readonly Vehicle[], loop: LoopPath, rivals: readonly Rect[]) {
+    for (const vehicle of vehicles) {
+      const wanted = vehicle.rank < this.density;
+      if (wanted === vehicle.active) continue;
+      if (Math.hypot(vehicle.sample.x - this.focusX, vehicle.sample.z - this.focusZ) < TOGGLE_DISTANCE) continue;
+      if (!wanted) {
+        vehicle.active = false;
+        vehicle.speed = 0;
+        vehicle.blockedFor = 0;
+        vehicle.dwell = 0;
+        hide(vehicle.rect);
+        continue;
+      }
+      const roomy = vehicles.every(
+        (other) =>
+          other === vehicle ||
+          !other.active ||
+          Math.abs(wrapSigned(other.distance - vehicle.distance, loop.length)) - (other.length + vehicle.length) / 2 >= REENTRY_GAP,
+      );
+      if (!roomy) continue;
+      place(vehicle, loop);
+      const r = vehicle.rect;
+      if (rivals.some((b) => b.minX < r.maxX && b.maxX > r.minX && b.minZ < r.maxZ && b.maxZ > r.minZ)) {
+        hide(vehicle.rect);
+        continue;
+      }
+      vehicle.active = true;
+    }
+  }
+
+  /** El vehículo en circulación más cercano adelante sobre el circuito, o null si va solo. */
+  private leaderOf(vehicle: Vehicle, vehicles: readonly Vehicle[], length: number) {
+    let leader: Vehicle | null = null;
+    let nearest = Infinity;
+    for (const other of vehicles) {
+      if (other === vehicle || !other.active) continue;
+      const ahead = mod(other.distance - vehicle.distance, length);
+      if (ahead < nearest) {
+        nearest = ahead;
+        leader = other;
+      }
+    }
+    return leader;
   }
 
   /**

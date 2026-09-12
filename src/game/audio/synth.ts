@@ -86,20 +86,67 @@ export function arpeggio(base: number, semitones: readonly number[], noteSeconds
   return normalize(out, 0.65);
 }
 
-/** Bocina de auto: dos cuadradas desafinadas con un poco de vibrato. */
-export function horn(seconds = 0.32) {
+/**
+ * Bocina: dos cuadradas desafinadas con un poco de vibrato, apenas filtradas para que no
+ * piquen. `beeps` corta el sonido en toques iguales (el "pi-pi" de un auto apurado).
+ */
+export function horn(seconds = 0.32, low = 392, high = 466, beeps = 1) {
   const out = new Float32Array(samplesFor(seconds));
+  const beep = seconds / (beeps * 1.6 - 0.6);
   let a = 0;
   let b = 0;
+  let smooth = 0;
   for (let i = 0; i < out.length; i++) {
     const t = i / SAMPLE_RATE;
     const wobble = 1 + Math.sin(t * 38) * 0.01;
-    a += (392 * wobble) / SAMPLE_RATE;
-    b += (466 * wobble) / SAMPLE_RATE;
-    const gate = t < seconds - 0.04 ? Math.min(1, t / 0.01) : Math.max(0, (seconds - t) / 0.04);
-    out[i] = (square(a) + square(b)) * 0.25 * gate;
+    a += (low * wobble) / SAMPLE_RATE;
+    b += (high * wobble) / SAMPLE_RATE;
+    // Cada toque dura `beep` y la pausa entre toques, 0,6 de eso.
+    const local = t % (beep * 1.6);
+    const on = local < beep ? Math.min(1, local / 0.01, (beep - local) / 0.03) : 0;
+    smooth += 0.35 * ((square(a) + square(b)) * 0.25 * on - smooth);
+    out[i] = smooth;
   }
   return normalize(out, 0.5);
+}
+
+/** Dos toques cortos y más agudos. */
+export const hornDouble = () => horn(0.3, 440, 554, 2);
+
+/** La bocina grave y larga de un colectivo. */
+export const busHorn = () => horn(0.6, 233, 277);
+
+/**
+ * Un auto que pasa: motor grave (diente de sierra filtrado con algo de irregularidad) y
+ * roce de las ruedas, que suben, pasan y se alejan con el tono cayendo (Doppler).
+ * `heavy`: colectivo, más grave y más lento.
+ */
+export function carPass(variant = 0, heavy = false) {
+  const seconds = heavy ? 2 : 1.5;
+  const out = new Float32Array(samplesFor(seconds));
+  const random = noise(311 + variant * 977 + (heavy ? 5 : 0));
+  const center = seconds * 0.45;
+  const width = heavy ? 0.45 : 0.32;
+  const base = heavy ? 48 : 78 + variant * 9;
+  let phase = 0;
+  let body = 0;
+  let hiss = 0;
+  let hissSlow = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SAMPLE_RATE;
+    const fromCenter = t - center;
+    const closeness = 1 / (1 + (fromCenter / width) ** 2);
+    phase += (base * (1 + 0.07 * Math.tanh(-fromCenter * 4))) / SAMPLE_RATE;
+    const saw = 2 * (phase % 1) - 1;
+    const firing = 1 + 0.25 * Math.sin(phase * Math.PI);
+    body += 0.18 * (saw * firing - body);
+    const r = random();
+    hiss += 0.35 * (r - hiss);
+    hissSlow += 0.08 * (hiss - hissSlow);
+    const edges = Math.min(1, t / 0.05, (seconds - t) / 0.05);
+    out[i] = (body * 1.2 + saw * 0.06 + (hiss - hissSlow) * 0.5) * closeness * edges;
+  }
+  return normalize(out, 0.6);
 }
 
 /**
@@ -117,9 +164,10 @@ export function cityAmbience(seconds = 8) {
     const t = i / SAMPLE_RATE;
     brown = (brown + random() * 0.02) * 0.995;
     surf += 0.08 * (random() - surf);
-    // Olas: dos ciclos por loop, así el cruce de la costura cae en la misma fase.
+    // Olas: dos ciclos por loop, así el cruce de la costura cae en la misma fase. El ruido
+    // grave y las olas quedan bajos: fuertes sonaban a viento (las olas tienen su capa).
     const swell = 0.5 - 0.5 * Math.cos((t / seconds) * Math.PI * 4);
-    raw[i] = brown * 3 + surf * 0.35 * swell * swell;
+    raw[i] = brown * 1.1 + surf * 0.12 * swell * swell;
   }
   // Pájaros: silbidos cortos que suben de tono.
   for (const start of [1.3, 1.5, 5.2]) {
@@ -152,22 +200,44 @@ function seamless(raw: Float32Array, length: number, seam: number) {
   return out;
 }
 
-/** Tránsito: rumor grave con autos que pasan, suben y se alejan. */
+/**
+ * Tránsito de fondo: varios motores lejanos en marcha (dientes de sierra graves que suben
+ * y bajan de a poco), roce de ruedas que crece cuando pasa alguno, y apenas ruido grave.
+ * Antes era casi todo ruido y sonaba a viento o a mar.
+ */
 export function trafficRumble(seconds = 8) {
   const length = samplesFor(seconds);
   const seam = samplesFor(0.75);
   const raw = new Float32Array(length + seam);
   const random = noise(41);
+  const engines = [
+    [62, 0.13, 0.4],
+    [81, 0.21, 1.9],
+    [97, 0.17, 3.3],
+    [118, 0.29, 5.1],
+  ] as const;
+  const phases = engines.map(() => 0);
+  let body = 0;
+  let hiss = 0;
+  let hissSlow = 0;
   let brown = 0;
-  let engine = 0;
   const passes = [0.8, 2.9, 4.4, 6.6];
   for (let i = 0; i < raw.length; i++) {
     const t = i / SAMPLE_RATE;
-    brown = (brown + random() * 0.02) * 0.996;
-    engine += 0.03 * (random() - engine);
+    let hum = 0;
+    engines.forEach(([frequency, rate, offset], k) => {
+      const wave = Math.sin(t * rate * Math.PI * 2 + offset);
+      phases[k] = (phases[k] ?? 0) + (frequency * (1 + 0.03 * wave)) / SAMPLE_RATE;
+      hum += (2 * ((phases[k] ?? 0) % 1) - 1) * (0.55 + 0.45 * Math.sin(t * rate * 1.4 * Math.PI + offset));
+    });
+    body += 0.06 * (hum - body);
+    const r = random();
+    hiss += 0.3 * (r - hiss);
+    hissSlow += 0.05 * (hiss - hissSlow);
+    brown = (brown + r * 0.02) * 0.996;
     let swell = 0;
-    for (const at of passes) swell += Math.exp(-(((t - at) / 0.55) ** 2));
-    raw[i] = brown * 3 + engine * 1.6 * swell;
+    for (const at of passes) swell += Math.exp(-(((t - at) / 0.5) ** 2));
+    raw[i] = body * 1.4 + brown * 0.8 + (hiss - hissSlow) * 0.35 * (0.3 + swell);
   }
   return normalize(seamless(raw, length, seam), 0.5);
 }
