@@ -18,6 +18,7 @@ import { City } from './world/city/city';
 import { DayClock } from './world/day-clock';
 import { Weather } from './world/weather';
 import { periodAt, skyGradient, type Daylight } from './world/daylight';
+import { createSkyLayer } from './world/sky-layer';
 import type { Postal } from './hud/PhotoMode';
 import { composePostcard } from './hud/postcard';
 import { VIAJE_CAMBIO_MS, VIAJE_MS, ordenRecorrido } from './hud/tour';
@@ -55,6 +56,7 @@ export default function Game({ data }: Props) {
   const [weather] = useState(() => new Weather());
   const [hasDaylight, setHasDaylight] = useState(false);
   const skyRef = useRef<HTMLDivElement>(null);
+  const skyLayerRef = useRef<HTMLDivElement>(null);
   const [minimap, setMinimap] = useState<MinimapData | null>(null);
   const [modo, setModo] = useState<'eligiendo' | 'jugando'>(() => (prefiereLectura() ? 'eligiendo' : 'jugando'));
   const [listo, setListo] = useState(false);
@@ -84,6 +86,8 @@ export default function Game({ data }: Props) {
 
       const running = engine;
       const palette = readPalette();
+      // Estrellas, luna y nubes donde se ve el cielo (bordes del mapa, cámara alejada).
+      const skyLayer = skyLayerRef.current ? createSkyLayer(skyLayerRef.current, palette) : null;
       const applyPersonaje = (personaje: Personaje) => {
         const player = scene.settings.player;
         player.skin = palette[personaje.skin];
@@ -112,6 +116,7 @@ export default function Game({ data }: Props) {
         const day = scene.setTimeOfDay(hours);
         lastSky = day.sky;
         if (skyRef.current) skyRef.current.style.background = skyGradient(day.sky);
+        skyLayer?.setNight(day.night);
       };
       applyTime();
       if (debugEnabled()) Object.assign(window, { __viceAiresClock: clock, __viceAiresWeather: weather });
@@ -364,6 +369,7 @@ export default function Game({ data }: Props) {
         store.getState().cortarLlamada();
         store.getState().setTransporteCercano(null);
         audio?.dispose();
+        skyLayer?.dispose();
         scene.dispose?.();
         running.dispose();
         setMinimap(null);
@@ -412,6 +418,7 @@ export default function Game({ data }: Props) {
     <div className="fixed inset-0 overflow-hidden">
       {/* El cielo no es geometría: el canvas es transparente y deja ver este degradé. */}
       <div ref={skyRef} className="sky-sunset absolute inset-0" aria-hidden="true" />
+      <div ref={skyLayerRef} className="absolute inset-0 overflow-hidden" aria-hidden="true" />
       <div ref={hostRef} className="absolute inset-0 touch-none" />
       <HUD
         store={store}

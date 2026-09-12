@@ -115,6 +115,19 @@
   .carga-colectivo {
     animation: carga-colectivo 7s steps(70, end) infinite;
   }
+  /* Nubes del cielo: el canvas mide dos pantallas y se corre una, a saltos. */
+  .nubes-cielo {
+    animation: nubes-cielo 240s steps(480, end) infinite;
+  }
+}
+
+@keyframes nubes-cielo {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
 }
 
 @keyframes carga-colectivo {
@@ -190,7 +203,8 @@
   .viaje-cruza,
   .viaje-luces,
   .llamada-vibra,
-  .carga-colectivo {
+  .carga-colectivo,
+  .nubes-cielo {
     animation: none;
   }
   .loading-bar {

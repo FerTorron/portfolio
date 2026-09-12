@@ -524,6 +524,12 @@ export function createLandmarks(p: Palette, iso: IsoCamera, buildings: readonly 
   add({ canvas: art.choriSign(p), iso, x: CHORI_CART.x, y: 3.6, z: CHORI_CART.z - 0.1, lit: true, castShadow: false, name: 'cartel-chori' });
   add({ canvas: art.smokePuffs(p), frames: 3, iso, x: CHORI_CART.x - 0.3, y: 1.6, z: CHORI_CART.z + 0.1, lit: true, castShadow: false, name: 'humo-chori' }, 3);
   objects.push(createMural(buildings, p));
+  // El kiosco que no cierra nunca, frente a la plaza: neón que se ve desde el spawn.
+  const kiosco = buildings.find((b) => b.front === '+x' && b.z0 === 136 && b.z1 === 150);
+  if (kiosco) {
+    const sign = art.kioscoSign(p);
+    add({ canvas: sign, iso, x: kiosco.x1 + Billboard.wallClearance(sign), y: FLOOR_HEIGHT + 0.2, z: (kiosco.z0 + kiosco.z1) / 2, lit: false, castShadow: false, name: 'cartel-kiosco' });
+  }
 
   add({ canvas: art.phoneBooth(p), iso, x: props.phoneBooth.x, y: 0, z: props.phoneBooth.z, lit: true, castShadow: true, name: 'cabina' });
   add({ canvas: art.newsstand(p), iso, x: props.newsstand.x, y: 0, z: props.newsstand.z, lit: true, castShadow: true, name: 'kiosco-diarios' });

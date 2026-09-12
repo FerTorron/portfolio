@@ -11,6 +11,10 @@ import { StreetSounds } from './street-sound';
 import { stickerAt } from './stickers';
 import { StickersView } from './stickers-view';
 import { transitAt as transitStopAt } from './transit';
+import { PlanesView } from './planes-view';
+
+/** Segundos entre ladridos de los perros que andan cerca. */
+const BARK_EVERY = [14, 34] as const;
 import { daylightAt } from '../daylight';
 import { BusStopQueues } from './bus-stops';
 import { BusStopsView } from './bus-stops-view';
@@ -48,6 +52,7 @@ const CUT_WITH_BUILDING = new Set([
   'cartel-techo',
   'gato',
   'mural',
+  'cartel-kiosco',
   'cartel-joyeria',
   'cartel-ferreteria',
 ]);
@@ -98,11 +103,14 @@ export class City extends BaseScene<CityWorld> {
   private litRain = 0;
   private lastHours = 18;
   private nightAmount = 0;
-  private readonly ambienceLevels: AmbienceLevels = { trafico: 0, olas: 0, grillos: 0 };
+  private readonly ambienceLevels: AmbienceLevels = { trafico: 0, olas: 0, grillos: 0, plaza: 0 };
   private readonly streetSounds = new StreetSounds();
   private readonly stickers: StickersView;
   private collectedStickers = new Set<string>();
   private pendingStickers: string[] = [];
+  private readonly planes: PlanesView;
+  private barkIn: number = BARK_EVERY[0];
+  private readonly wasBoarding: boolean[] = [];
   private readonly trafficView: TrafficView;
   private readonly crowdView: PedestriansView;
   private readonly busStopsView: BusStopsView;
@@ -138,6 +146,8 @@ export class City extends BaseScene<CityWorld> {
     for (const object of this.life.objects) scene.add(object);
     this.stickers = new StickersView(this.palette, engine.iso);
     for (const object of this.stickers.objects) scene.add(object);
+    this.planes = new PlanesView(this.palette, engine.iso);
+    scene.add(this.planes.mesh);
 
     this.traffic = new Traffic();
     this.trafficView = new TrafficView(this.palette, this.traffic);
@@ -242,6 +252,22 @@ export class City extends BaseScene<CityWorld> {
       this.pendingStickers.push(sticker.id);
       this.stickers.setCollected(this.collectedStickers);
     }
+
+    // Un avión alto cada tanto, con su rumor.
+    if (this.planes.update(deltaSeconds, this.time, x, z, iso, this.screenRight)) this.streetSounds.emitNear('avion', x, z, x, z, this.screenRight, 1, 0.9);
+    // Algún perro que ladra cerca.
+    this.barkIn -= deltaSeconds;
+    if (this.barkIn <= 0) {
+      this.barkIn = BARK_EVERY[0] + Math.random() * (BARK_EVERY[1] - BARK_EVERY[0]);
+      const walker = this.crowd.people.find((p) => p.active && p.dogs > 0 && Math.hypot(p.sample.x - x, p.sample.z - z) < 18);
+      if (walker) this.streetSounds.emitNear('ladrido', walker.sample.x, walker.sample.z, x, z, this.screenRight, 22);
+    }
+    // La puerta del colectivo cuando empieza a subir la gente en una parada cercana.
+    this.world.data.props.busStops.forEach((stop, i) => {
+      const boarding = this.traffic.stopBoarding[i] === true;
+      if (boarding && !this.wasBoarding[i]) this.streetSounds.emitNear('puertaColectivo', stop.x, stop.z, x, z, this.screenRight, 26);
+      this.wasBoarding[i] = boarding;
+    });
   }
 
   transitAt(x: number, z: number) {
@@ -269,7 +295,7 @@ export class City extends BaseScene<CityWorld> {
   }
 
   ambience() {
-    return ambienceAt(this.player.position.x, this.player.position.z, this.nightAmount, this.rainAmount, this.traffic.density, this.ambienceLevels);
+    return ambienceAt(this.player.position.x, this.player.position.z, this.nightAmount, this.rainAmount, this.traffic.density, this.crowd.density, this.ambienceLevels);
   }
 
   /** Lluvia: piso mojado, gotas, paraguas, viento, tránsito más lento y luz apagada. */
@@ -310,6 +336,8 @@ export class City extends BaseScene<CityWorld> {
     this.traffic.riderDensity = deliveryDensity(hours);
     this.crowd.density = crowdDensity(hours);
     this.busStops.density = crowdDensity(hours);
+    // De día pasan nubes; con lluvia tapan más.
+    this.ground.setClouds((1 - day.night) * (0.65 + 0.35 * r));
     return day;
   }
 
@@ -333,5 +361,6 @@ export class City extends BaseScene<CityWorld> {
     this.busStopsView?.setSunAzimuth(azimuthDeg);
     this.life?.setSunAzimuth(azimuthDeg);
     this.stickers?.setSunAzimuth(azimuthDeg);
+    this.planes?.setSunAzimuth(azimuthDeg);
   }
 }

@@ -1,5 +1,5 @@
 import type { AmbienceLevels } from '../scene';
-import { AVENUE } from './layout';
+import { AVENUE, PLAZA } from './layout';
 
 /*
  * Cuánto se oye de cada capa del ambiente según dónde está el jugador: el tránsito
@@ -19,8 +19,21 @@ const clamp01 = (value: number) => Math.min(1, Math.max(0, value));
 /** Aun con poco tránsito queda un rumor de fondo. */
 const TRAFFIC_FLOOR = 0.3;
 
-/** `traffic`: cuánto tránsito circula (0 a 1, según la hora). */
-export function ambienceAt(x: number, z: number, night: number, rain: number, traffic = 1, out: AmbienceLevels = { trafico: 0, olas: 0, grillos: 0 }) {
+/** Desde el centro de la plaza, a esta distancia ya no se oye a la gente. */
+const PLAZA_REACH = 32;
+
+/** `traffic` y `crowd`: cuánto tránsito y cuánta gente hay (0 a 1, según la hora). */
+export function ambienceAt(
+  x: number,
+  z: number,
+  night: number,
+  rain: number,
+  traffic = 1,
+  crowd = 1,
+  out: AmbienceLevels = { trafico: 0, olas: 0, grillos: 0, plaza: 0 },
+) {
+  // La gente de la plaza: más cerca del Obelisco, con más gente, y bajo si llueve.
+  out.plaza = clamp01(1 - Math.hypot(x - PLAZA.centerX, z - PLAZA.cz) / PLAZA_REACH) * clamp01(crowd) * (1 - 0.6 * clamp01(rain));
   const roadHalf = (AVENUE.eastRoad[1] - AVENUE.westRoad[0]) / 2;
   const fromRoads = Math.max(0, Math.abs(x - AVENUE.centerX) - roadHalf);
   // La avenida empieza en la vuelta de la costanera: más al norte, solo la costanera.

@@ -78,9 +78,21 @@ export interface AmbienceLevels {
   trafico: number;
   olas: number;
   grillos: number;
+  /** Murmullo de la gente en la plaza. */
+  plaza: number;
 }
 
-export type StreetSoundKind = 'auto' | 'colectivo' | 'moto' | 'bocina' | 'bocinaDoble' | 'bocinaColectivo';
+export type StreetSoundKind =
+  | 'auto'
+  | 'colectivo'
+  | 'moto'
+  | 'timbreBici'
+  | 'bocina'
+  | 'bocinaDoble'
+  | 'bocinaColectivo'
+  | 'ladrido'
+  | 'puertaColectivo'
+  | 'avion';
 
 /** Sonido puntual de la calle: qué es, qué tan fuerte (0 a 1) y de qué lado (-1 izquierda, 1 derecha). */
 export interface StreetSound {

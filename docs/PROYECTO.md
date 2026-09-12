@@ -819,6 +819,58 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
   es más corta (mínimo uno). Los bañistas están de 8 a 20; el pescador, el parrillero,
   Tito y la pareja de tango no dependen de esto.
 
+### Teléfono, viajes, figuritas, repartidores, cielo y pantalla de carga
+
+El paquete que eligió Fer de la lista de ideas (2026-09-12), hecho de punta a punta.
+
+- **Teléfono** (`hud/Phone.tsx`, tecla T): abajo a la derecha, cerrado asoma la barra de
+  estado; al abrirlo sube entero y al cerrarlo baja (transform a saltos). Con un mensaje,
+  una figurita o la llamada se levanta un poco para mostrarlo (pedido de Fer). Abierto, el
+  resto del HUD queda `inert`. Apps: Proyectos (ficha o marcar en el mapa), Mensajes de
+  Tito, Contactos (links de la cabina y CV), Mapa, Cámara y Galería (las postales de la
+  visita; el store libera las viejas), Clima y hora, Radio (la radio se usa desde acá; N
+  sigue cambiando de emisora), Figuritas y Viajes. En pantalla táctil cerrado no asoma
+  (taparía el botón E); se abre con el botón "Teléfono".
+- **Mensajes de Tito** (`hud/phone/mensajes.ts`, puro con tests): los de bienvenida llegan
+  de a uno cada 45 s desde los 10 s; los que desbloquea el progreso (primer lugar, mitad,
+  todos, figuritas, postal), a los pocos segundos. Se guardan una sola vez por id. Nada de
+  recomendaciones inventadas: son mensajes del juego.
+- **Llamada del CV:** la primera vez que se llega caminando al Obelisco, Tito llama (suena
+  el timbre hasta atender o cortar); atender abre el teléfono con "Descargar CV".
+- **Colectivo y subte** (`city/transit.ts`, puro con tests): las cuatro paradas llevan el
+  nombre del lugar cercano; tres bocas de subte (Obelisco dentro del paseo de la plaza,
+  Costanera en la arena, Independencia en la vereda oeste al fondo). Parado al lado, E abre
+  el viaje; la transición tapa la pantalla con el colectivo o el subte cruzando y el
+  jugador cambia de lugar a la mitad. Fer marcó que una boca quedaba en medio de la
+  avenida: los tests verifican que ni paradas ni figuritas queden sobre calzada o senda,
+  ni corten recorridos de peatones.
+- **Recorrido rápido** (`hud/TourCard.tsx`): desde el colectivo o la app Viajes, el
+  jugador aparece en cada lugar (orden de las fichas) con una tarjeta que pasa sola cada
+  7 s; se puede entrar, pausar o salir.
+- **Álbum de figuritas** (`city/stickers.ts`): 12, una por tecnología con la que está
+  hecho Vice Aires (Astro, React, TypeScript, three.js…), flotando con su sombra. Se
+  juntan pasando por encima y se guardan.
+- **Repartidores** (`VehicleKind` `moto` y `bici`): con mochila cuadrada roja sin marca.
+  Motos en los carriles de autos de la avenida, bicis en las transversales; su densidad
+  por hora es al revés que el tránsito (más de noche). Detalles del tránsito:
+  - Quien arranca encimado sobre la avenida espera fuera de circulación.
+  - Al volver busca lugar avanzando por su circuito, lejos del jugador y fuera de la avenida.
+  - Para decidir si cruza, un vehículo usa la velocidad del más lento que tiene adelante:
+    detrás de una bici no llega a salir antes del verde de la avenida.
+- **Colectivos:** puertas solo del lado derecho (se maneja por la derecha), el del cordón.
+- **Cielo:**
+  - Sombras de nubes en el piso de día, tramadas y a saltos, más con lluvia.
+  - Un avión cada 45 a 85 s que cruza alto cerca del jugador rumbo a Aeroparque, con su
+    sombra y luces que titilan.
+  - Detrás del canvas, estrellas y luna de noche y nubes que se corren de día
+    (`world/sky-layer.ts`); se ven donde se ve el cielo.
+- **Sonidos nuevos:** timbre del teléfono, notificación, figurita, viaje en colectivo y en
+  subte, moto, timbre de la bici al pasar, ladridos cerca de los perros, la puerta del
+  colectivo en la parada, el avión y una capa de murmullo en la plaza según la gente.
+- **Detalles:** cartel de neón "KIOSCO 24 HS" frente a la plaza.
+- **Pantalla de carga:** horizonte en pixel art con el Obelisco y palmeras, un colectivo que
+  cruza y consejos que rotan.
+
 ### Radio con emisoras reales
 
 - **Pedido de Fer:** "un par de emisoras" reales. Tecla N o el botón "Radio": apagada →

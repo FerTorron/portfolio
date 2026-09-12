@@ -77,8 +77,7 @@ export class StreetSounds {
         if (d > PASS_RESET) this.near[i] = false;
         return;
       }
-      // La bici no hace ruido al pasar.
-      if (d >= PASS_RADIUS || vehicle.speed < MIN_PASS_SPEED || this.passCooldown > 0 || vehicle.kind === 'bici') return;
+      if (d >= PASS_RADIUS || vehicle.speed < MIN_PASS_SPEED || this.passCooldown > 0) return;
       // Suena al entrar al radio, pero fuerte según lo cerca que va a pasar y del lado por
       // el que pasa: el punto de su recorrido más cercano al jugador.
       const { dirX, dirZ } = vehicle.sample;
@@ -90,7 +89,9 @@ export class StreetSounds {
       this.near[i] = true;
       this.passCooldown = PASS_GAP;
       const volume = (1 - Math.min(1, Math.hypot(closestX, closestZ) / PASS_RADIUS)) ** 0.7 * Math.min(1, vehicle.speed / 8);
-      this.emit(vehicle.kind === 'colectivo' ? 'colectivo' : vehicle.kind === 'moto' ? 'moto' : 'auto', volume, panAt(closestX, closestZ));
+      // La bici no hace ruido de motor: toca el timbre al pasar.
+      const kind: StreetSoundKind = vehicle.kind === 'colectivo' ? 'colectivo' : vehicle.kind === 'moto' ? 'moto' : vehicle.kind === 'bici' ? 'timbreBici' : 'auto';
+      this.emit(kind, volume, panAt(closestX, closestZ));
     });
 
     for (const vehicle of honkers) {
@@ -116,6 +117,13 @@ export class StreetSounds {
         this.honkCooldown = 1;
       }
     }
+  }
+
+  /** Un sonido puntual en un lugar de la ciudad: volumen por distancia (hasta `reach`) y paneo. */
+  emitNear(kind: StreetSoundKind, sourceX: number, sourceZ: number, x: number, z: number, right: { readonly x: number; readonly z: number }, reach: number, loudness = 1) {
+    const volume = (1 - Math.hypot(sourceX - x, sourceZ - z) / reach) * loudness;
+    if (volume <= 0.05) return;
+    this.emit(kind, volume, clamp(((sourceX - x) * right.x + (sourceZ - z) * right.z) / PAN_WIDTH, -1, 1) * 0.8);
   }
 
   /** Lo que sonó desde la última consulta. El arreglo vale hasta la próxima. */

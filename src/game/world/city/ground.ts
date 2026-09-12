@@ -258,6 +258,8 @@ uniform float uRain;
 uniform float uRainTime;
 uniform vec3 uPuddle;
 uniform vec3 uPuddleLight;
+uniform float uCloudTime;
+uniform float uCloudAmount;
 varying vec2 vTileWorld;
 
 // Umbral de Bayer 4×4 para el fundido tramado.
@@ -266,6 +268,17 @@ float bayer4(vec2 texel) {
   int y = int(mod(texel.y, 4.0));
   const mat4 m = mat4(0.0, 12.0, 3.0, 15.0, 8.0, 4.0, 11.0, 7.0, 2.0, 14.0, 1.0, 13.0, 10.0, 6.0, 9.0, 5.0);
   return (m[x][y] + 0.5) / 16.0;
+}
+
+// Ruido de valor suave para las sombras de las nubes.
+float cloudHash(vec2 c) {
+  return fract(sin(dot(c, vec2(127.1, 311.7))) * 43758.5453);
+}
+float cloudNoise(vec2 uv) {
+  vec2 i = floor(uv);
+  vec2 f = fract(uv);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  return mix(mix(cloudHash(i), cloudHash(i + vec2(1.0, 0.0)), u.x), mix(cloudHash(i + vec2(0.0, 1.0)), cloudHash(i + vec2(1.0, 1.0)), u.x), u.y);
 }
 
 float gridTile(sampler2D ids, vec2 cell, vec2 size, float outside) {
@@ -339,6 +352,15 @@ if (uRain > 0.01 && tileId != ${f(TILE.WATER)} && tileId != ${f(TILE.SAND)} && t
 
 // Piso adentro de los edificios: solo se ve al cortar uno, con la misma luz propia que sus paredes.
 if (tileId == ${f(TILE.BUILDING)}) totalEmissiveRadiance += diffuseColor.rgb * ${f(INTERIOR_LIGHT)};
+
+// Sombras de nubes: manchas grandes que cruzan la ciudad con el viento, tramadas de a píxel.
+if (uCloudAmount > 0.01) {
+  vec2 cloudTexel = floor(vTileWorld * ${f(TILE_PX)});
+  vec2 cloudUv = cloudTexel / ${f(TILE_PX * 34)} + vec2(uCloudTime * 0.02, uCloudTime * 0.012);
+  float cloud = cloudNoise(cloudUv) * 0.65 + cloudNoise(cloudUv * 2.3 + 7.0) * 0.35;
+  float cover = smoothstep(0.52, 0.7, cloud) * uCloudAmount;
+  if (cover > bayer4(cloudTexel)) diffuseColor.rgb *= 0.84;
+}
 `;
 
 function idsTexture(grid: TileGrid) {
@@ -368,6 +390,8 @@ export class CityGround {
     uRainTime: { value: number };
     uPuddle: { value: THREE.Color };
     uPuddleLight: { value: THREE.Color };
+    uCloudTime: { value: number };
+    uCloudAmount: { value: number };
   };
 
   constructor(grid: TileGrid, plaza: TileGrid, p: Palette) {
@@ -386,6 +410,8 @@ export class CityGround {
       // Reflejo del cielo en el charco: mezcla de dos tokens, como las sombras.
       uPuddle: { value: new THREE.Color(p.panel).lerp(new THREE.Color(p.sky), 0.45) },
       uPuddleLight: { value: new THREE.Color(p.sky) },
+      uCloudTime: { value: 0 },
+      uCloudAmount: { value: 0 },
     };
 
     const material = new THREE.MeshLambertMaterial({ color: 0xffffff });
@@ -411,11 +437,18 @@ export class CityGround {
     this.uniforms.uWaterFrame.value = Math.floor(timeSeconds * 2.5) % 3;
     // Los anillos de los charcos avanzan de a pasos, como el agua.
     this.uniforms.uRainTime.value = Math.floor(timeSeconds * 6) / 6;
+    // Las nubes avanzan a saltos: el borde tramado no titila de a subpíxel.
+    this.uniforms.uCloudTime.value = Math.floor(timeSeconds * 4) / 4;
   }
 
   /** 0 seco, 1 lluvia plena: piso oscuro y charcos que crecen con la intensidad. */
   setRain(amount: number) {
     this.uniforms.uRain.value = amount;
+  }
+
+  /** Cuánto cubren las sombras de las nubes (0 de noche; más con lluvia). */
+  setClouds(amount: number) {
+    this.uniforms.uCloudAmount.value = amount;
   }
 
   /** Qué bordes del mapa se desvanecen: los que quedan al fondo de la vista. */

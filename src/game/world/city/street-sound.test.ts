@@ -9,6 +9,12 @@ const RIGHT = { x: 1, z: 0 };
 const vehicle = (x: number, z: number, speed = 8, kind: SoundVehicle['kind'] = 'auto') => ({ kind, speed, active: true, sample: { x, z, dirX: 0, dirZ: 1 } });
 
 describe('sonidos de la calle', () => {
+  it('el murmullo de la plaza se oye cerca del Obelisco y baja con poca gente', () => {
+    expect(ambienceAt(70, 155, 0, 0).plaza).toBeGreaterThan(0.7);
+    expect(ambienceAt(70, 155, 0, 0, 1, 0.2).plaza).toBeLessThan(0.2);
+    expect(ambienceAt(47, 250, 0, 0).plaza).toBe(0);
+  });
+
   it('el rumor del tránsito baja con poco tránsito pero no se apaga', () => {
     const full = ambienceAt(60, 120, 0, 0, 1).trafico;
     const night = ambienceAt(60, 120, 0, 0, 0.25).trafico;
@@ -50,6 +56,23 @@ describe('sonidos de la calle', () => {
     const far = new StreetSounds();
     far.update(DT, [], [vehicle(60, 0, 0)], 1, 0, 0, RIGHT);
     expect(far.consume()).toHaveLength(0);
+  });
+
+  it('la bici toca el timbre al pasar y los sonidos sueltos se oyen según la distancia', () => {
+    const sounds = new StreetSounds();
+    const bici = vehicle(3, -20, 5.5, 'bici');
+    const heard: StreetSound[] = [];
+    for (let t = 0; t < 8; t += DT) {
+      bici.sample.z += bici.speed * DT;
+      sounds.update(DT, [bici], [], 0, 0, 0, RIGHT);
+      heard.push(...sounds.consume());
+    }
+    expect(heard.map((s) => s.kind)).toEqual(['timbreBici']);
+    sounds.emitNear('ladrido', 5, 0, 0, 0, RIGHT, 20);
+    sounds.emitNear('ladrido', 40, 0, 0, 0, RIGHT, 20);
+    const barks = sounds.consume();
+    expect(barks).toHaveLength(1);
+    expect(barks[0]?.pan).toBeGreaterThan(0);
   });
 
   it('con poco tránsito los bocinazos sueltos se espacian', () => {

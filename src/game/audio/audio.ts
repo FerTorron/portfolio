@@ -2,9 +2,14 @@ import { Howl, Howler } from 'howler';
 import type { AmbienceLevels, StreetSound, StreetSoundKind } from '@/game/world/scene';
 import {
   arpeggio,
+  bikeBell,
   blip,
+  busDoor,
   busHorn,
   busRide,
+  crowdMurmur,
+  dogBark,
+  planeRumble,
   carPass,
   cityAmbience,
   crickets,
@@ -25,10 +30,21 @@ import {
 const AMBIENCE_VOLUME = 0.12;
 
 /** Volumen máximo de cada capa del ambiente. */
-const LAYER_VOLUME: Record<keyof AmbienceLevels, number> = { trafico: 0.3, olas: 0.35, grillos: 0.18 };
+const LAYER_VOLUME: Record<keyof AmbienceLevels, number> = { trafico: 0.3, olas: 0.35, grillos: 0.18, plaza: 0.2 };
 
 /** Volumen de cada sonido de la calle a distancia cero; el evento lo escala. */
-const STREET_VOLUME: Record<StreetSoundKind, number> = { auto: 0.26, colectivo: 0.3, moto: 0.22, bocina: 0.24, bocinaDoble: 0.22, bocinaColectivo: 0.26 };
+const STREET_VOLUME: Record<StreetSoundKind, number> = {
+  auto: 0.26,
+  colectivo: 0.3,
+  moto: 0.22,
+  timbreBici: 0.2,
+  bocina: 0.24,
+  bocinaDoble: 0.22,
+  bocinaColectivo: 0.26,
+  ladrido: 0.24,
+  puertaColectivo: 0.26,
+  avion: 0.3,
+};
 
 /*
  * Sonido de Vice Aires con Howler. Los WAV se sintetizan al arrancar (synth.ts): no
@@ -72,7 +88,12 @@ export class GameAudio {
     // El ambiente general queda bajo, con los pájaros; encima, las capas por zona.
     this.ambience = howl(cityAmbience(8), AMBIENCE_VOLUME, true);
     this.rain = howl(rain(6), 0, true);
-    this.layers = { trafico: howl(trafficRumble(8), 0, true), olas: howl(waves(8), 0, true), grillos: howl(crickets(4), 0, true) };
+    this.layers = {
+      trafico: howl(trafficRumble(8), 0, true),
+      olas: howl(waves(8), 0, true),
+      grillos: howl(crickets(4), 0, true),
+      plaza: howl(crowdMurmur(6), 0, true),
+    };
     this.effects = {
       paso: [0, 1, 2].map((variant) => howl(footstep(variant), 0.09)),
       zona: [howl(blip(660, 990, 0.08), 0.2)],
@@ -93,6 +114,10 @@ export class GameAudio {
       auto: [0, 1, 2].map((variant) => howl(carPass(variant), 1)),
       colectivo: [howl(carPass(0, true), 1)],
       moto: [howl(motoPass(), 1)],
+      timbreBici: [howl(bikeBell(), 1)],
+      ladrido: [howl(dogBark(0), 1), howl(dogBark(1), 1)],
+      puertaColectivo: [howl(busDoor(), 1)],
+      avion: [howl(planeRumble(6), 1)],
       bocina: [howl(horn(), 1)],
       bocinaDoble: [howl(hornDouble(), 1)],
       bocinaColectivo: [howl(busHorn(), 1)],
@@ -107,7 +132,7 @@ export class GameAudio {
    * cambia su volumen; se toca el gain únicamente si cambió algo audible.
    */
   setAmbience(levels: AmbienceLevels) {
-    for (const key of ['trafico', 'olas', 'grillos'] as const) {
+    for (const key of ['trafico', 'olas', 'grillos', 'plaza'] as const) {
       const layer = this.layers[key];
       const volume = LAYER_VOLUME[key] * Math.min(1, Math.max(0, levels[key])) * this.duck;
       if (Math.abs(layer.volume() - volume) > 0.005) layer.volume(volume);

@@ -110,6 +110,115 @@ export function horn(seconds = 0.32, low = 392, high = 466, beeps = 1) {
   return normalize(out, 0.5);
 }
 
+/** Timbre de bici: dos "riiin" metálicos, parciales inarmónicos que se apagan rápido. */
+export function bikeBell() {
+  const seconds = 0.6;
+  const out = new Float32Array(samplesFor(seconds));
+  const partials = [
+    [2093, 0.6],
+    [2637, 0.3],
+    [5230, 0.15],
+  ] as const;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SAMPLE_RATE;
+    let ring = 0;
+    for (const start of [0, 0.18]) if (t >= start) ring += envelope(t - start, 0.002, 0.1);
+    let tone = 0;
+    for (const [frequency, amplitude] of partials) tone += Math.sin(t * frequency * Math.PI * 2) * amplitude;
+    out[i] = tone * ring;
+  }
+  return normalize(out, 0.5);
+}
+
+/** Ladrido doble: voz corta con el tono que sube y baja y algo de aire. `variant` cambia el tamaño del perro. */
+export function dogBark(variant = 0) {
+  const seconds = 0.5;
+  const out = new Float32Array(samplesFor(seconds));
+  const random = noise(887 + variant * 131);
+  const base = 340 - variant * 70;
+  let phase = 0;
+  let body = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SAMPLE_RATE;
+    let value = 0;
+    for (const start of [0, 0.22]) {
+      const local = t - start;
+      if (local < 0 || local > 0.14) continue;
+      phase += (base * (1 + 0.5 * Math.sin((Math.PI * local) / 0.14))) / SAMPLE_RATE;
+      const voice = (2 * (phase % 1) - 1) * 0.8 + random() * 0.35;
+      value += voice * envelope(local, 0.006, 0.05);
+    }
+    body += 0.35 * (value - body);
+    out[i] = body;
+  }
+  return normalize(out, 0.5);
+}
+
+/** Puerta del colectivo que se abre: resoplido neumático y el golpe de la hoja al final. */
+export function busDoor() {
+  const seconds = 0.7;
+  const out = new Float32Array(samplesFor(seconds));
+  const random = noise(563);
+  let hiss = 0;
+  let hissSlow = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SAMPLE_RATE;
+    const r = random();
+    hiss += 0.6 * (r - hiss);
+    hissSlow += 0.15 * (hiss - hissSlow);
+    const puff = (hiss - hissSlow) * envelope(t, 0.01, 0.2);
+    const thunk = t > 0.42 ? Math.sin((t - 0.42) * 110 * Math.PI * 2) * envelope(t - 0.42, 0.003, 0.05) * 0.8 : 0;
+    out[i] = puff + thunk;
+  }
+  return normalize(out, 0.5);
+}
+
+/** Avión que pasa alto: un rumor grave que crece y se va en unos segundos. */
+export function planeRumble(seconds = 6) {
+  const out = new Float32Array(samplesFor(seconds));
+  const random = noise(601);
+  let brown = 0;
+  let low = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SAMPLE_RATE;
+    const r = random();
+    brown = (brown + r * 0.02) * 0.997;
+    low += 0.08 * (r - low);
+    const swell = Math.sin((Math.PI * t) / seconds) ** 2;
+    out[i] = (brown * 4 + low * 0.6 + Math.sin(t * 92 * Math.PI * 2) * 0.05) * swell;
+  }
+  return normalize(out, 0.5);
+}
+
+/**
+ * Murmullo de gente en la plaza: varias voces que no se entienden, hechas con ruido en la
+ * banda de la voz y "sílabas" que suben y bajan a ritmos distintos. Loop sin costura.
+ */
+export function crowdMurmur(seconds = 6) {
+  const length = samplesFor(seconds);
+  const seam = samplesFor(0.75);
+  const raw = new Float32Array(length + seam);
+  const random = noise(419);
+  const voices = [
+    [3.1, 0.2],
+    [4.3, 1.7],
+    [2.6, 2.9],
+    [5.2, 0.8],
+  ] as const;
+  let band = 0;
+  let bandSlow = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const t = i / SAMPLE_RATE;
+    const r = random();
+    band += 0.25 * (r - band);
+    bandSlow += 0.04 * (band - bandSlow);
+    let syllables = 0;
+    for (const [rate, offset] of voices) syllables += Math.max(0, Math.sin(t * rate * Math.PI * 2 + offset)) ** 3 * (0.6 + 0.4 * Math.sin(t * 0.3 + offset));
+    raw[i] = (band - bandSlow) * syllables;
+  }
+  return normalize(seamless(raw, length, seam), 0.45);
+}
+
 /** Moto de reparto que pasa: motor agudo y áspero (cuadrada filtrada), rápido y con Doppler. */
 export function motoPass() {
   const seconds = 1.1;

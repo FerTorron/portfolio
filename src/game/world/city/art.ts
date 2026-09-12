@@ -323,6 +323,64 @@ export function subteSign(p: Palette) {
   return canvas;
 }
 
+/**
+ * Avión de pasajeros visto de costado. Cuatro frames: mirando a la derecha con las luces
+ * prendidas y apagadas, y lo mismo mirando a la izquierda.
+ */
+export function airplane(p: Palette) {
+  const W = 60;
+  const H = 22;
+  const right = paintCanvas(W * 2, H, (painter) => {
+    for (const frame of [0, 1]) {
+      const ox = frame * W;
+      const r = (x: number, y: number, w: number, h: number, c: string) => painter.rect(ox + x, y, w, h, c);
+      // Deriva, alas y fuselaje.
+      r(6, 2, 7, 8, p.teal);
+      r(5, 3, 2, 7, p.teal);
+      r(26, 5, 12, 2, p.sand);
+      r(20, 15, 16, 3, p.sand);
+      r(6, 9, 46, 6, p.cream);
+      r(52, 10, 3, 4, p.cream);
+      r(55, 11, 2, 2, p.cream);
+      r(8, 12, 44, 1, p.coral);
+      for (let x = 16; x < 48; x += 3) r(x, 10, 2, 1, p.sky);
+      r(50, 10, 2, 1, p.night);
+      r(8, 14, 44, 1, p.sand);
+      if (frame === 0) {
+        r(24, 17, 2, 1, p.pink);
+        r(5, 2, 1, 1, p.cream);
+      }
+    }
+  });
+  const canvas = paintCanvas(W * 4, H, (painter) => {
+    painter.ctx.drawImage(right, 0, 0);
+    painter.ctx.save();
+    painter.ctx.translate(W * 4, 0);
+    painter.ctx.scale(-1, 1);
+    // Espejado: los frames de la izquierda quedan en las columnas 2 y 3.
+    painter.ctx.drawImage(right, W, 0, W, H, 0, 0, W, H);
+    painter.ctx.drawImage(right, 0, 0, W, H, W, 0, W, H);
+    painter.ctx.restore();
+  });
+  outlineCanvas(canvas, p.line);
+  return canvas;
+}
+
+/** Cartel de neón del kiosco que no cierra nunca. */
+export function kioscoSign(p: Palette) {
+  const W = 58;
+  const H = 28;
+  const canvas = paintCanvas(W, H, (painter) => {
+    painter.rect(1, 1, W - 2, H - 2, p.night);
+    painter.rect(3, 3, W - 6, 1, p.pink);
+    painter.rect(3, H - 4, W - 6, 1, p.pink);
+    centeredText(painter, 'KIOSCO', W, 7, p.amber);
+    centeredText(painter, '24 HS', W, 16, p.pink);
+  });
+  outlineCanvas(canvas, p.line);
+  return canvas;
+}
+
 export function cameraIcon(p: Palette) {
   const canvas = paintCanvas(24, 18, (painter) => {
     painter.rect(2, 5, 20, 12, p.night);
