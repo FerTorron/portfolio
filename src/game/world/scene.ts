@@ -80,7 +80,7 @@ export interface AmbienceLevels {
   grillos: number;
 }
 
-export type StreetSoundKind = 'auto' | 'colectivo' | 'bocina' | 'bocinaDoble' | 'bocinaColectivo';
+export type StreetSoundKind = 'auto' | 'colectivo' | 'moto' | 'bocina' | 'bocinaDoble' | 'bocinaColectivo';
 
 /** Sonido puntual de la calle: qué es, qué tan fuerte (0 a 1) y de qué lado (-1 izquierda, 1 derecha). */
 export interface StreetSound {
@@ -123,6 +123,16 @@ export interface GameScene {
   ambience?(): AmbienceLevels;
   /** Autos que pasaron cerca y bocinas desde la última consulta. */
   consumeStreetSounds?(): readonly StreetSound[];
+  /** Lleva al jugador a un punto con la cámara ya encima (viajes y recorrido rápido). */
+  teleportPlayer(x: number, z: number): void;
+  /** Dónde queda la zona de un lugar, si esta escena la tiene. */
+  placeAt(ubicacion: string): { x: number; z: number } | null;
+  /** Id de la parada de colectivo o boca de subte junto a ese punto. Solo escenas con transporte. */
+  transitAt?(x: number, z: number): string | null;
+  /** Figuritas ya juntadas: no se dibujan ni se vuelven a juntar. */
+  setCollectedStickers?(ids: readonly string[]): void;
+  /** Figuritas que el jugador pisó desde la última consulta. */
+  consumeStickers?(): readonly string[];
   /** Lo que Engine.dispose no encuentra solo (texturas guardadas en uniforms). */
   dispose?(): void;
 }
@@ -304,6 +314,18 @@ export abstract class BaseScene<W extends SceneWorld = SceneWorld> implements Ga
 
   resetPlayer() {
     this.player.teleport(this.world.spawn.x, this.world.spawn.z, this.engine.iso);
+  }
+
+  teleportPlayer(x: number, z: number) {
+    this.player.teleport(x, z, this.engine.iso);
+    this.engine.iso.focus.copy(this.player.position);
+    this.clampFocus();
+    this.markers.update(this.engine.iso, this.time);
+  }
+
+  placeAt(ubicacion: string) {
+    const zone = this.world.zones.find((z) => z.ubicacion === ubicacion);
+    return zone ? { x: zone.x, z: zone.z } : null;
   }
 
   setPlayerStyle(style: CharacterStyle) {

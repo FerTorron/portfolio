@@ -77,7 +77,8 @@ export class StreetSounds {
         if (d > PASS_RESET) this.near[i] = false;
         return;
       }
-      if (d >= PASS_RADIUS || vehicle.speed < MIN_PASS_SPEED || this.passCooldown > 0) return;
+      // La bici no hace ruido al pasar.
+      if (d >= PASS_RADIUS || vehicle.speed < MIN_PASS_SPEED || this.passCooldown > 0 || vehicle.kind === 'bici') return;
       // Suena al entrar al radio, pero fuerte según lo cerca que va a pasar y del lado por
       // el que pasa: el punto de su recorrido más cercano al jugador.
       const { dirX, dirZ } = vehicle.sample;
@@ -89,11 +90,12 @@ export class StreetSounds {
       this.near[i] = true;
       this.passCooldown = PASS_GAP;
       const volume = (1 - Math.min(1, Math.hypot(closestX, closestZ) / PASS_RADIUS)) ** 0.7 * Math.min(1, vehicle.speed / 8);
-      this.emit(vehicle.kind === 'colectivo' ? 'colectivo' : 'auto', volume, panAt(closestX, closestZ));
+      this.emit(vehicle.kind === 'colectivo' ? 'colectivo' : vehicle.kind === 'moto' ? 'moto' : 'auto', volume, panAt(closestX, closestZ));
     });
 
     for (const vehicle of honkers) {
       if (this.honkCooldown > 0) break;
+      if (vehicle.kind === 'bici') continue;
       const volume = 1 - distance(vehicle) / HONK_REACH;
       if (volume <= 0.05) continue;
       this.emit(vehicle.kind === 'colectivo' ? 'bocinaColectivo' : 'bocina', volume, pan(vehicle));
@@ -105,7 +107,7 @@ export class StreetSounds {
       this.ambientHonkIn = this.nextAmbientHonk(density);
       this.candidates.length = 0;
       vehicles.forEach((vehicle, i) => {
-        if (vehicle.active && distance(vehicle) < AMBIENT_HONK_REACH) this.candidates.push(i);
+        if (vehicle.active && vehicle.kind !== 'bici' && distance(vehicle) < AMBIENT_HONK_REACH) this.candidates.push(i);
       });
       const pick = vehicles[this.candidates[Math.floor(this.random() * this.candidates.length)] ?? -1];
       if (pick && this.honkCooldown === 0) {

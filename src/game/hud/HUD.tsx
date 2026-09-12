@@ -10,10 +10,14 @@ import CharacterSelector from './CharacterSelector';
 import Clock from './Clock';
 import Controls from './Controls';
 import Minimap, { type PlayerTracker } from './Minimap';
+import Phone from './Phone';
 import PhotoMode, { type Postal } from './PhotoMode';
 import Prompt from './Prompt';
 import RespectBar from './RespectBar';
 import TouchControls from './TouchControls';
+import TourCard from './TourCard';
+import TravelDialog from './TravelDialog';
+import TravelScreen from './TravelScreen';
 import WorldMap from './WorldMap';
 import ZoneOverlay from './ZoneOverlay';
 
@@ -34,6 +38,7 @@ interface Props {
 /** Capa HTML sobre el canvas. No intercepta el mouse salvo en sus controles. */
 export default function HUD({ store, contenido, minimap, tracker, touchAxis, clock, weather, onInteract, onRotate, onCapture }: Props) {
   const modoFoto = useStore(store, (s) => s.modoFoto);
+  const telefono = useStore(store, (s) => s.telefonoAbierto);
   const estuvoEnFoto = useRef(false);
   useEffect(() => {
     if (modoFoto) {
@@ -54,17 +59,24 @@ export default function HUD({ store, contenido, minimap, tracker, touchAxis, clo
   }
   return (
     <div className="pointer-events-none absolute inset-0">
-      <Controls store={store} hasMap={minimap !== null} onRotate={onRotate} />
-      <div className="absolute right-4 top-4 flex flex-col items-end gap-2">
-        <RespectBar store={store} />
-        {clock && <Clock clock={clock} weather={weather} />}
+      {/* Con el teléfono abierto el resto del HUD queda inerte: el foco no se escapa del teléfono. */}
+      <div inert={telefono} className="contents">
+        <Controls store={store} hasMap={minimap !== null} onRotate={onRotate} />
+        <div className="absolute right-4 top-4 flex flex-col items-end gap-2">
+          <RespectBar store={store} />
+          {clock && <Clock clock={clock} weather={weather} />}
+        </div>
+        {minimap && <Minimap data={minimap} tracker={tracker} store={store} />}
+        <TouchControls axis={touchAxis} onInteract={onInteract} onRotate={() => onRotate(1)} />
+        <Prompt store={store} contenido={contenido} />
+        <TourCard store={store} contenido={contenido} />
       </div>
-      {minimap && <Minimap data={minimap} tracker={tracker} store={store} />}
-      <TouchControls axis={touchAxis} onInteract={onInteract} onRotate={() => onRotate(1)} />
-      <Prompt store={store} contenido={contenido} />
+      <Phone store={store} contenido={contenido} clock={clock} weather={weather} hasMap={minimap !== null} />
       <ZoneOverlay store={store} contenido={contenido} />
       <CharacterSelector store={store} />
       {minimap && <WorldMap store={store} data={minimap} contenido={contenido} tracker={tracker} />}
+      <TravelDialog store={store} />
+      <TravelScreen store={store} />
     </div>
   );
 }

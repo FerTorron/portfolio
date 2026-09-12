@@ -2,7 +2,14 @@ import * as THREE from 'three';
 import type { IsoCamera } from '@/game/core/camera';
 import type { Palette } from '@/game/core/palette';
 import { canvasTexture, paintCanvas } from '@/game/core/texture';
-import { createBusModel, createCarModel, createConvertibleModel, type VehicleModel } from '@/game/entities/vehicle-models';
+import {
+  createBusModel,
+  createCarModel,
+  createConvertibleModel,
+  createDeliveryBikeModel,
+  createDeliveryMotoModel,
+  type VehicleModel,
+} from '@/game/entities/vehicle-models';
 import type { VehicleKind } from './layout';
 import { VARIANTS, type Traffic } from './traffic';
 
@@ -59,8 +66,10 @@ export class TrafficView {
     const models: Record<VehicleKind, VehicleModel[]> = {
       auto: [...[p.pink, p.sky, p.amber, p.teal, p.cream].map((body) => createCarModel(p, body)), createConvertibleModel(p, p.coral)],
       colectivo: [createBusModel(p, p.teal, p.pink), createBusModel(p, p.cream, p.coral), createBusModel(p, p.night, p.amber, { fileteado: true })],
+      moto: [createDeliveryMotoModel(p, p.night), createDeliveryMotoModel(p, p.cream)],
+      bici: [createDeliveryBikeModel(p)],
     };
-    for (const kind of ['auto', 'colectivo'] as const) {
+    for (const kind of ['auto', 'colectivo', 'moto', 'bici'] as const) {
       if (models[kind].length !== VARIANTS[kind]) throw new Error(`Faltan modelos de ${kind}`);
       models[kind].forEach((model, variant) => {
         const users = traffic.vehicles.filter((v) => v.kind === kind && v.variant === variant);
@@ -118,7 +127,8 @@ export class TrafficView {
       }
       this.position.set(x + (dirX * vehicle.length) / 2, 0, z + (dirZ * vehicle.length) / 2);
       iso.snapToPixelGrid(this.position, this.snapped);
-      this.beams.setMatrixAt(i, this.matrix.compose(this.snapped, this.rotation, scale));
+      // La bici no tiene faro que ilumine el piso.
+      this.beams.setMatrixAt(i, this.matrix.compose(this.snapped, this.rotation, vehicle.kind === 'bici' ? this.hidden : scale));
     });
     for (const mesh of this.meshes) mesh.instanceMatrix.needsUpdate = true;
   }

@@ -29,6 +29,19 @@ const CROWD_BY_HOUR: HourCurve = [
   [24, 0.3],
 ];
 
+/** Repartidores: pocos a la mañana, un pico al mediodía y el grueso a la noche. */
+const DELIVERY_BY_HOUR: HourCurve = [
+  [0, 0.8],
+  [3, 0.45],
+  [6, 0.15],
+  [11, 0.35],
+  [13, 0.75],
+  [16, 0.35],
+  [20, 0.8],
+  [22, 1],
+  [24, 0.8],
+];
+
 function atHour(curve: HourCurve, hours: number) {
   const h = ((hours % 24) + 24) % 24;
   for (let i = 1; i < curve.length; i++) {
@@ -41,3 +54,4 @@ function atHour(curve: HourCurve, hours: number) {
 
 export const trafficDensity = (hours: number) => atHour(TRAFFIC_BY_HOUR, hours);
 export const crowdDensity = (hours: number) => atHour(CROWD_BY_HOUR, hours);
+export const deliveryDensity = (hours: number) => atHour(DELIVERY_BY_HOUR, hours);

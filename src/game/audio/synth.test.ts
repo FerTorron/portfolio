@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SAMPLE_RATE, arpeggio, blip, busHorn, carPass, cityAmbience, encodeWav, footstep, horn, hornDouble, rain, shutter, trafficRumble, waves, crickets, wavDataUri } from './synth';
+import { SAMPLE_RATE, arpeggio, blip, busHorn, busRide, carPass, motoPass, ringtone, subteRide, cityAmbience, encodeWav, footstep, horn, hornDouble, rain, shutter, trafficRumble, waves, crickets, wavDataUri } from './synth';
 
 const peak = (samples: Float32Array) => samples.reduce((max, s) => Math.max(max, Math.abs(s)), 0);
 
@@ -10,6 +10,10 @@ describe('síntesis de sonidos', () => {
     ['arpegio', arpeggio(523, [0, 4, 7, 12])],
     ['bocina', horn()],
     ['bocina doble', hornDouble()],
+    ['timbre', ringtone()],
+    ['moto que pasa', motoPass()],
+    ['colectivo que arranca', busRide()],
+    ['subte', subteRide()],
     ['bocina de colectivo', busHorn()],
     ['auto que pasa', carPass(1)],
     ['colectivo que pasa', carPass(0, true)],

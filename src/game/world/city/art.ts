@@ -4,6 +4,7 @@ import { outlineCanvas, paintCanvas, type Painter } from '@/game/core/texture';
 import { paintCharacterFrame } from '@/game/entities/art/player-sheet';
 import { SWAP_INDEX } from '@/game/entities/palette-swap';
 import { paintPixelArt, type PixelArt } from './pixel-art';
+import type { Sticker } from './stickers';
 import { BLUE_HOUR_LOGO, DONTO_LOGO, MI_LAVADERO_LOGO, PIP_MASCOT, TOCAPP_LOGO } from './pixel-art.generated';
 
 /*
@@ -273,6 +274,53 @@ export function tocappMarquee(p: Palette) {
 /** El logo de Blue Hour, convertido de la imagen de la marca: letras finas y la O en arco, claro sobre noche. */
 export function blueHourSign(p: Palette) {
   return logoPlate(p, BLUE_HOUR_LOGO, p.night, 8, 6);
+}
+
+// ── Figuritas y subte ───────────────────────────────────────────────────────
+
+/**
+ * Figurita flotando en la calle: carta del color de la tecnología con su sigla y un borde
+ * crema. Dos frames: los brillos de las esquinas se alternan.
+ */
+export function stickerCard(p: Palette, sticker: Sticker) {
+  const W = 42;
+  const H = 46;
+  const canvas = paintCanvas(W * 2, H, (painter) => {
+    for (const frame of [0, 1]) {
+      const ox = frame * W;
+      painter.rect(ox + 3, 3, W - 6, H - 6, p.cream);
+      painter.rect(ox + 5, 5, W - 10, H - 10, p[sticker.color]);
+      painter.rect(ox + 5, 5, W - 10, 6, p.cream);
+      painter.rect(ox + W / 2 - 1, 6, 2, 4, p[sticker.color]);
+      painter.rect(ox + W / 2 - 3, 7, 6, 2, p[sticker.color]);
+      const offset: Painter = { ctx: painter.ctx, px: (x, y, c) => painter.px(ox + x, y, c), rect: (x, y, w, h, c) => painter.rect(ox + x, y, w, h, c) };
+      centeredText(offset, sticker.sigla, W, 20, p[sticker.ink], 2);
+      const sparks: readonly (readonly [number, number])[] = frame === 0 ? [[1, 1], [W - 3, H - 3]] : [[W - 3, 1], [1, H - 3]];
+      for (const [x, y] of sparks) {
+        painter.rect(ox + x, y, 2, 2, p.amber);
+      }
+    }
+  });
+  outlineCanvas(canvas, p.line);
+  return canvas;
+}
+
+/** Cartel de la boca de subte: "SUBTE" y los círculos de las líneas B, C y D. */
+export function subteSign(p: Palette) {
+  const W = 40;
+  const H = 22;
+  const canvas = paintCanvas(W, H, (painter) => {
+    painter.rect(1, 1, W - 2, H - 2, p.night);
+    painter.rect(2, 2, W - 4, 1, p.cream);
+    centeredText(painter, 'SUBTE', W, 5, p.cream);
+    ([
+      [11, p.coral],
+      [20, p.sky],
+      [29, p.teal],
+    ] as const).forEach(([x, color]) => circle(painter, x, 16, 2.6, color));
+  });
+  outlineCanvas(canvas, p.line);
+  return canvas;
 }
 
 export function cameraIcon(p: Palette) {

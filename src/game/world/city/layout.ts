@@ -527,7 +527,8 @@ export const CITY_ZONES: readonly Zone[] = [
 /** En la plaza, al noroeste del Obelisco: entra entero en pantalla, apenas a la izquierda del centro. */
 export const CITY_SPAWN = { x: 66.5, z: 149.5 } as const;
 
-export type VehicleKind = 'auto' | 'colectivo';
+/** `moto` y `bici`: repartidores con la mochila cuadrada roja, más de noche. */
+export type VehicleKind = 'auto' | 'colectivo' | 'moto' | 'bici';
 
 export interface TrafficLane {
   westX: number;
@@ -535,6 +536,8 @@ export interface TrafficLane {
   kind: VehicleKind;
   count: number;
   speed: number;
+  /** Repartidores en moto repartidos entre los vehículos del carril. */
+  riders?: number;
 }
 
 export const TRAFFIC = {
@@ -543,8 +546,8 @@ export const TRAFFIC = {
   zEnd: MAP.maxZ + 2,
   lanes: [
     { westX: 52.5, eastX: 87.5, kind: 'colectivo', count: 6, speed: 7 },
-    { westX: 57.5, eastX: 82.5, kind: 'auto', count: 11, speed: 8 },
-    { westX: 62.5, eastX: 77.5, kind: 'auto', count: 13, speed: 9 },
+    { westX: 57.5, eastX: 82.5, kind: 'auto', count: 11, speed: 8, riders: 2 },
+    { westX: 62.5, eastX: 77.5, kind: 'auto', count: 13, speed: 9, riders: 2 },
   ] satisfies TrafficLane[],
   /** Semáforos: la trompa de un vehículo no pasa estas líneas en rojo. */
   lights: CROSS_STREETS.map(([zs, ze], i) => ({ stopNorthbound: zs - 5.2, stopSouthbound: ze + 5.2, offset: i * 6 })),
@@ -557,6 +560,8 @@ export const TRAFFIC = {
   cross: {
     count: 5,
     speed: 7,
+    /** Repartidores en bici por las transversales. */
+    riders: 2,
     path: { northZ: 64, southZ: 220, westX: 27, eastX: 113 },
     stops: [
       { x: AVENUE.westSidewalk[0] - 1, towardsPositiveX: true, intersection: 0 },

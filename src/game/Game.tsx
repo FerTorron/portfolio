@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { ContenidoData } from '@/lib/contenido';
+import { CV_URL } from '@/lib/perfil';
 import { UBICACIONES } from '@/lib/ubicaciones';
 import { GameAudio } from './audio/audio';
 import { Radio } from './audio/radio';
@@ -19,6 +20,15 @@ import { Weather } from './world/weather';
 import { periodAt, skyGradient, type Daylight } from './world/daylight';
 import type { Postal } from './hud/PhotoMode';
 import { composePostcard } from './hud/postcard';
+import { VIAJE_CAMBIO_MS, VIAJE_MS, ordenRecorrido } from './hud/tour';
+import { INTRO_IDS, mensajesDeTito } from './hud/phone/mensajes';
+import { STICKERS } from './world/city/stickers';
+import { transitById } from './world/city/transit';
+
+/** El primer mensaje de Tito llega a los segundos de empezar; los de bienvenida, espaciados. */
+const FIRST_MESSAGE_SECONDS = 10;
+const INTRO_EVERY = 45;
+const PROGRESS_GAP = 6;
 import type { MinimapData } from './world/minimap';
 import type { GameScene } from './world/scene';
 import { StyleTest } from './world/style-test';
@@ -84,6 +94,7 @@ export default function Game({ data }: Props) {
         scene.setPlayerStyle(estiloDe(personaje));
       };
       applyPersonaje(store.getState().personaje);
+      scene.setCollectedStickers?.(store.getState().figuritas);
       tracker.x = scene.player.position.x;
       tracker.z = scene.player.position.z;
       setMinimap(scene.minimap ?? null);
@@ -127,6 +138,25 @@ export default function Game({ data }: Props) {
       let lastFrame = 0;
       let lastClockMinutes = clock.minutes();
       let fastForward = 0;
+      // Mensajes de Tito: cada tanto llega uno y el teléfono se asoma para mostrarlo.
+      let messageClock = 0;
+      let nextMessageCheck = FIRST_MESSAGE_SECONDS;
+      let lastMessageAt = FIRST_MESSAGE_SECONDS - INTRO_EVERY;
+      const deliverMessages = () => {
+        const s = store.getState();
+        const busy = s.viaje !== null || s.viajeAbierto || s.recorrido !== null || s.zonaAbierta !== null || s.mapaAbierto || s.selectorAbierto || s.modoFoto;
+        if (busy || s.llamada) return;
+        const pendiente = mensajesDeTito({
+          visitadas: s.visitadas.length,
+          lugares: data.lugares.length,
+          figuritas: s.figuritas.length,
+          totalFiguritas: STICKERS.length,
+          postales: s.postales.length,
+        }).find((m) => !s.mensajes.some((d) => d.id === m.id));
+        if (!pendiente || messageClock - lastMessageAt < (INTRO_IDS.has(pendiente.id) ? INTRO_EVERY : PROGRESS_GAP)) return;
+        s.recibirMensaje(pendiente);
+        lastMessageAt = messageClock;
+      };
       running.onUpdate = (dt) => {
         // El joystick táctil manda mientras se usa; con un overlay abierto nadie camina.
         const touching = touchAxis.x !== 0 || touchAxis.y !== 0;
@@ -157,28 +187,37 @@ export default function Game({ data }: Props) {
         tracker.yaw = running.iso.yawDeg;
         // El store solo notifica si la zona cambió: React no se entera de cada frame.
         store.getState().setZonaCercana(scene.zones.update(x, z)?.ubicacion ?? null);
+        store.getState().setTransporteCercano(scene.transitAt?.(x, z) ?? null);
+        for (const id of scene.consumeStickers?.() ?? []) store.getState().agregarFigurita(id);
 
         // Un paso en cada apoyo de la caminata (frames 1 y 3 de 4).
         const frame = scene.player.frame;
         if (frame !== lastFrame && (frame === 1 || frame === 3)) audio?.play('paso');
         lastFrame = frame;
+        messageClock += dt;
+        if (messageClock >= nextMessageCheck) {
+          nextMessageCheck = messageClock + 1;
+          deliverMessages();
+        }
         // Autos que pasan cerca y bocinas, con volumen por distancia y de qué lado suenan.
         for (const sound of scene.consumeStreetSounds?.() ?? []) audio?.playStreet(sound);
       };
 
-      // E (o el botón táctil) abre la zona cercana o cierra la que está abierta.
+      // E (o el botón táctil) abre la zona cercana o cierra la que está abierta; junto a una
+      // parada o una boca de subte, abre el viaje.
       const interact = () => {
         const state = store.getState();
-        if (state.selectorAbierto || state.mapaAbierto || state.modoFoto) return;
+        if (state.selectorAbierto || state.mapaAbierto || state.modoFoto || state.telefonoAbierto || state.viajeAbierto || state.viaje) return;
         if (state.zonaAbierta) state.cerrarZona();
         else if (state.zonaCercana) state.abrirZona(state.zonaCercana);
+        else if (state.transporteCercano && state.recorrido === null) state.abrirViaje();
       };
       input.onInteract = interact;
       interactRef.current = interact;
       // R (o el botón Girar) gira la vista 90°, siempre hacia el mismo lado; con un overlay abierto no.
       const rotate = (direction: 1 | -1) => {
         const state = store.getState();
-        if (state.zonaAbierta || state.selectorAbierto || state.mapaAbierto) return;
+        if (state.zonaAbierta || state.selectorAbierto || state.mapaAbierto || state.telefonoAbierto || state.viajeAbierto || state.viaje) return;
         scene.rotateView(direction);
         audio?.play('girar');
       };
@@ -203,6 +242,10 @@ export default function Game({ data }: Props) {
           rotate(1);
         } else if (shortcut === 'KeyN') {
           state.cambiarRadio();
+        } else if (shortcut === 'KeyT') {
+          if (state.llamada) state.atenderLlamada();
+          else if (state.telefonoAbierto) state.cerrarTelefono();
+          else state.abrirTelefono();
         } else if (shortcut === 'KeyM') {
           if (state.mapaAbierto) state.cerrarMapa();
           else if (scene.minimap) state.abrirMapa();
@@ -213,9 +256,53 @@ export default function Game({ data }: Props) {
         }
       };
 
+      // Viaje en colectivo o subte: a mitad de la transición (con la pantalla tapada) el
+      // jugador aparece en la parada de destino.
+      const tripTimers: number[] = [];
+      const startTrip = (hasta: string) => {
+        const destino = transitById(hasta);
+        audio?.play(destino?.kind === 'subte' ? 'subte' : 'colectivo');
+        tripTimers.push(
+          window.setTimeout(() => {
+            if (destino) scene.teleportPlayer(destino.x, destino.z);
+          }, VIAJE_CAMBIO_MS),
+          window.setTimeout(() => store.getState().terminarViaje(), VIAJE_MS),
+        );
+      };
+      // Recorrido rápido: el jugador aparece parado en cada lugar, en el orden de las fichas.
+      const tourOrder = ordenRecorrido(data);
+      let ringTimer = 0;
+
       const unsubscribe = store.subscribe((state, previous) => {
         // Con un overlay abierto el jugador no se mueve y las teclas quedan para el overlay.
-        input.enabled = state.zonaAbierta === null && !state.selectorAbierto && !state.mapaAbierto;
+        input.enabled =
+          state.zonaAbierta === null &&
+          !state.selectorAbierto &&
+          !state.mapaAbierto &&
+          !state.telefonoAbierto &&
+          !state.viajeAbierto &&
+          state.viaje === null &&
+          state.recorrido === null;
+        if (state.figuritas !== previous.figuritas) {
+          scene.setCollectedStickers?.(state.figuritas);
+          if (state.figuritas.length > previous.figuritas.length) audio?.play('figurita');
+        }
+        // Tito llama la primera vez que se llega al Obelisco caminando, si hay CV para pasar.
+        if (CV_URL && state.recorrido === null && state.zonaCercana === 'obelisco' && previous.zonaCercana !== 'obelisco') state.recibirLlamada();
+        if (state.llamada !== previous.llamada) {
+          window.clearInterval(ringTimer);
+          if (state.llamada) {
+            audio?.play('llamada');
+            ringTimer = window.setInterval(() => audio?.play('llamada'), 2200);
+          }
+        }
+        if (state.telefonoAbierto !== previous.telefonoAbierto) audio?.play('telefono');
+        if (state.notificacion !== previous.notificacion && state.notificacion?.de === 'Tito') audio?.play('notificacion');
+        if (state.viaje && state.viaje !== previous.viaje) startTrip(state.viaje.hasta);
+        if (state.recorrido !== null && state.recorrido !== previous.recorrido) {
+          const place = scene.placeAt(tourOrder[state.recorrido] ?? '');
+          if (place) scene.teleportPlayer(place.x, place.z);
+        }
         if (state.personaje !== previous.personaje) applyPersonaje(state.personaje);
         if (state.sonido !== previous.sonido) {
           audio?.setMuted(!state.sonido);
@@ -268,6 +355,14 @@ export default function Game({ data }: Props) {
         captureRef.current = () => null;
         radio.dispose();
         store.getState().apagarRadio();
+        window.clearInterval(ringTimer);
+        for (const timer of tripTimers) window.clearTimeout(timer);
+        store.getState().cerrarTelefono();
+        store.getState().cerrarViaje();
+        store.getState().terminarViaje();
+        store.getState().salirRecorrido();
+        store.getState().cortarLlamada();
+        store.getState().setTransporteCercano(null);
         audio?.dispose();
         scene.dispose?.();
         running.dispose();

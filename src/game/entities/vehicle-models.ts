@@ -225,6 +225,106 @@ export function createConvertibleModel(p: Palette, body: string): VehicleModel {
   return buildModel([lower, windshieldBox, headrest(-0.7), headrest(0.7)]);
 }
 
+/** Torso, cabeza y mochila cuadrada roja (sin marca) de un repartidor; `under` es la altura del asiento. */
+function deliveryRider(p: Palette, under: number, head: string, back: number): BoxSpec[] {
+  const jacket: FacePainter = (pt, w, h) => {
+    pt.rect(0, 0, w, h, p.pink);
+    pt.rect(0, h - 2, w, 2, p.line);
+  };
+  const bag: FacePainter = (pt, w, h) => {
+    pt.rect(0, 0, w, h, p.pink);
+    pt.rect(0, 0, w, 2, p.coral);
+    pt.rect(1, 3, w - 2, 1, p.coral);
+  };
+  return [
+    {
+      w: 0.75,
+      h: 0.875,
+      l: 0.5,
+      y: under,
+      z: back + 0.5,
+      faces: { px: jacket, nx: jacket, py: plain(p.pink), ny: plain(p.line), pz: jacket, nz: jacket },
+    },
+    {
+      w: 0.5,
+      h: 0.5,
+      l: 0.5,
+      y: under + 0.875,
+      z: back + 0.625,
+      faces: {
+        px: plain(head),
+        nx: plain(head),
+        py: plain(head),
+        ny: plain(p.line),
+        pz: (pt, w, h) => {
+          pt.rect(0, 0, w, h, head);
+          pt.rect(1, 2, w - 2, 3, p.night);
+        },
+        nz: plain(head),
+      },
+    },
+    { w: 0.875, h: 0.875, l: 0.625, y: under + 0.125, z: back, faces: { px: bag, nx: bag, py: plain(p.coral), ny: plain(p.line), pz: bag, nz: bag } },
+  ];
+}
+
+/** Repartidor en moto: moto negra con carenado coral y faro, y el repartidor con casco. */
+export function createDeliveryMotoModel(p: Palette, helmet: string): VehicleModel {
+  const side: FacePainter = (pt, w, h) => {
+    pt.rect(0, 0, w, h, p.line);
+    pt.rect(8, 1, w - 16, 6, p.coral);
+    wheel(pt, 7, h, 5, p);
+    wheel(pt, w - 7, h, 5, p);
+  };
+  return buildModel([
+    {
+      w: 0.5,
+      h: 0.875,
+      l: 2.25,
+      y: 0,
+      z: 0,
+      faces: {
+        px: side,
+        nx: side,
+        py: (pt, w, h) => {
+          pt.rect(0, 0, w, h, p.night);
+          pt.rect(1, 10, w - 2, 12, p.line);
+        },
+        ny: plain(p.night),
+        pz: (pt, w, h, glow) => {
+          pt.rect(0, 0, w, h, p.night);
+          pt.rect(2, 2, 4, 3, p.cream);
+          glow.rect(2, 2, 4, 3, p.cream);
+        },
+        nz: (pt, w, h, glow) => {
+          pt.rect(0, 0, w, h, p.night);
+          pt.rect(2, 3, 4, 2, p.coral);
+          glow.rect(2, 3, 4, 2, p.pink);
+        },
+      },
+    },
+    ...deliveryRider(p, 0.875, helmet, -0.875),
+  ]);
+}
+
+/** Repartidor en bici: cuadro teal con ruedas finas y el repartidor con gorra. */
+export function createDeliveryBikeModel(p: Palette): VehicleModel {
+  const side: FacePainter = (pt, w, h) => {
+    pt.rect(0, 0, w, h, p.line);
+    for (const cx of [6, w - 6]) {
+      for (let a = 0; a < 16; a++) {
+        const angle = (a / 16) * Math.PI * 2;
+        pt.px(cx + Math.round(Math.cos(angle) * 5), h - 6 + Math.round(Math.sin(angle) * 5), p.night);
+      }
+    }
+    pt.rect(6, 5, w - 12, 1, p.teal);
+    pt.rect(w / 2 - 1, 3, 1, 6, p.teal);
+  };
+  return buildModel([
+    { w: 0.25, h: 0.875, l: 1.875, y: 0, z: 0, faces: { px: side, nx: side, py: plain(p.teal), ny: plain(p.line), pz: plain(p.line), nz: plain(p.line) } },
+    ...deliveryRider(p, 0.75, p.cream, -0.625),
+  ]);
+}
+
 function carSide(pt: Painter, w: number, h: number, p: Palette, body: string, frontLeft: boolean) {
   pt.rect(0, 0, w, h, body);
   pt.rect(0, 2, w, 1, p.cream);
@@ -267,7 +367,8 @@ function curl(pt: Painter, x: number, y: number, color: string, accent: string, 
  * colectivo negro con volutas y filetes de colores.
  */
 export function createBusModel(p: Palette, body: string, stripe: string, { fileteado = false } = {}): VehicleModel {
-  const side = (pt: Painter, w: number, h: number, glow: Painter, frontLeft: boolean) => {
+  // Se maneja por la derecha: las puertas van solo del lado derecho (-x con la trompa hacia +z), el del cordón.
+  const side = (pt: Painter, w: number, h: number, glow: Painter, frontLeft: boolean, doors: boolean) => {
     pt.rect(0, 0, w, h, body);
     pt.rect(0, 0, w, 6, p.cream);
     // Banda de ventanillas, con luz adentro de noche
@@ -288,12 +389,14 @@ export function createBusModel(p: Palette, body: string, stripe: string, { filet
       }
       pt.rect(0, 75, w, 1, p.teal);
     }
-    // Puertas
-    const doorA = frontLeft ? 14 : w - 34;
-    const doorB = Math.round(w / 2) - 10;
-    for (const x of [doorA, doorB]) {
-      pt.rect(x, 16, 20, h - 26, p.panel);
-      pt.rect(x + 9, 16, 2, h - 26, p.line);
+    // Puertas: la de adelante y la del medio
+    if (doors) {
+      const doorA = frontLeft ? 14 : w - 34;
+      const doorB = Math.round(w / 2) - 10;
+      for (const x of [doorA, doorB]) {
+        pt.rect(x, 16, 20, h - 26, p.panel);
+        pt.rect(x + 9, 16, 2, h - 26, p.line);
+      }
     }
     pt.rect(0, h - 10, w, 10, p.line);
     wheel(pt, frontLeft ? 50 : w - 50, h, 10, p);
@@ -306,8 +409,8 @@ export function createBusModel(p: Palette, body: string, stripe: string, { filet
     y: 0,
     z: 0,
     faces: {
-      px: (pt, w, h, glow) => side(pt, w, h, glow, true),
-      nx: (pt, w, h, glow) => side(pt, w, h, glow, false),
+      px: (pt, w, h, glow) => side(pt, w, h, glow, true, false),
+      nx: (pt, w, h, glow) => side(pt, w, h, glow, false, true),
       py: (pt, w, h) => {
         pt.rect(0, 0, w, h, p.cream);
         pt.rect(16, 60, w - 32, 60, p.sand);

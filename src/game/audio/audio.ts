@@ -1,6 +1,25 @@
 import { Howl, Howler } from 'howler';
 import type { AmbienceLevels, StreetSound, StreetSoundKind } from '@/game/world/scene';
-import { arpeggio, blip, busHorn, carPass, cityAmbience, crickets, footstep, horn, hornDouble, rain, shutter, trafficRumble, wavDataUri, waves } from './synth';
+import {
+  arpeggio,
+  blip,
+  busHorn,
+  busRide,
+  carPass,
+  cityAmbience,
+  crickets,
+  footstep,
+  horn,
+  hornDouble,
+  motoPass,
+  rain,
+  ringtone,
+  shutter,
+  subteRide,
+  trafficRumble,
+  wavDataUri,
+  waves,
+} from './synth';
 
 /** Ambiente general (con los pájaros), bajo. */
 const AMBIENCE_VOLUME = 0.12;
@@ -9,7 +28,7 @@ const AMBIENCE_VOLUME = 0.12;
 const LAYER_VOLUME: Record<keyof AmbienceLevels, number> = { trafico: 0.3, olas: 0.35, grillos: 0.18 };
 
 /** Volumen de cada sonido de la calle a distancia cero; el evento lo escala. */
-const STREET_VOLUME: Record<StreetSoundKind, number> = { auto: 0.26, colectivo: 0.3, bocina: 0.24, bocinaDoble: 0.22, bocinaColectivo: 0.26 };
+const STREET_VOLUME: Record<StreetSoundKind, number> = { auto: 0.26, colectivo: 0.3, moto: 0.22, bocina: 0.24, bocinaDoble: 0.22, bocinaColectivo: 0.26 };
 
 /*
  * Sonido de Vice Aires con Howler. Los WAV se sintetizan al arrancar (synth.ts): no
@@ -17,7 +36,21 @@ const STREET_VOLUME: Record<StreetSoundKind, number> = { auto: 0.26, colectivo: 
  * o toque; hasta entonces el ambiente queda esperando.
  */
 
-export type Efecto = 'paso' | 'zona' | 'abrir' | 'cerrar' | 'respeto' | 'respetoTotal' | 'girar' | 'foto';
+export type Efecto =
+  | 'paso'
+  | 'zona'
+  | 'abrir'
+  | 'cerrar'
+  | 'respeto'
+  | 'respetoTotal'
+  | 'girar'
+  | 'foto'
+  | 'telefono'
+  | 'notificacion'
+  | 'llamada'
+  | 'figurita'
+  | 'colectivo'
+  | 'subte';
 
 const C5 = 523.25;
 const D5 = 587.33;
@@ -49,10 +82,17 @@ export class GameAudio {
       respetoTotal: [howl(arpeggio(C5, [0, 4, 7, 12, 16, 19, 24], 0.1), 0.4)],
       girar: [howl(blip(420, 640, 0.09), 0.14)],
       foto: [howl(shutter(), 0.3)],
+      telefono: [howl(blip(520, 880, 0.07), 0.16)],
+      notificacion: [howl(blip(1047, 1568, 0.09), 0.18)],
+      llamada: [howl(ringtone(), 0.22)],
+      figurita: [howl(arpeggio(C5, [0, 4, 7, 12, 16], 0.07), 0.32)],
+      colectivo: [howl(busRide(), 0.35)],
+      subte: [howl(subteRide(), 0.35)],
     };
     this.street = {
       auto: [0, 1, 2].map((variant) => howl(carPass(variant), 1)),
       colectivo: [howl(carPass(0, true), 1)],
+      moto: [howl(motoPass(), 1)],
       bocina: [howl(horn(), 1)],
       bocinaDoble: [howl(hornDouble(), 1)],
       bocinaColectivo: [howl(busHorn(), 1)],

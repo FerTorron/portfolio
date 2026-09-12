@@ -42,17 +42,19 @@ export default function Controls({ store, hasMap, onRotate }: Props) {
         <kbd className={tecla}>F</kbd>
         <span className="font-mono text-xs">Foto</span>
       </button>
-      <button type="button" aria-pressed={emisora !== undefined} onClick={() => store.getState().cambiarRadio()} className={boton}>
-        <kbd className={tecla}>N</kbd>
-        <span className="font-mono text-xs" aria-live="polite">
-          Radio: {emisora ? `${stationLabel(emisora)}${RADIO_ESTADO[radioEstado]}` : 'apagada'}
-        </span>
+      <button type="button" data-foco="telefono" onClick={() => store.getState().abrirTelefono()} className={boton}>
+        <kbd className={tecla}>T</kbd>
+        <span className="font-mono text-xs">Teléfono</span>
       </button>
+      {/* La radio se maneja desde el teléfono (o con N): acá solo se ve qué suena. */}
+      <p aria-live="polite" className={emisora ? 'border-2 border-night bg-orange px-2 py-0.5 font-mono text-xs text-night' : 'sr-only'}>
+        {emisora ? `♪ ${stationLabel(emisora)}${RADIO_ESTADO[radioEstado]}` : ''}
+      </p>
       <button type="button" aria-pressed={sonido} onClick={() => store.getState().alternarSonido()} className={boton}>
         <span className="font-mono text-xs">Sonido: {sonido ? 'sí' : 'no'}</span>
       </button>
       <p className="hidden bg-night/70 px-2 py-1 font-mono text-xs text-cream pointer-fine:sm:block">
-        WASD o flechas para caminar · Shift corre · E entrar · R girar · F foto · N radio · rueda: zoom
+        WASD o flechas para caminar · Shift corre · E entrar · R girar · F foto · T teléfono · N radio · rueda: zoom
       </p>
     </div>
   );

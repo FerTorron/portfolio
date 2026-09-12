@@ -6,8 +6,11 @@ import type { MinimapData } from '../minimap';
 import { Cutaway } from '../cutaway';
 import { BaseScene, type AmbienceLevels, type SceneWorld } from '../scene';
 import { ambienceAt } from './ambience';
-import { crowdDensity, trafficDensity } from './street-rhythm';
+import { crowdDensity, deliveryDensity, trafficDensity } from './street-rhythm';
 import { StreetSounds } from './street-sound';
+import { stickerAt } from './stickers';
+import { StickersView } from './stickers-view';
+import { transitAt as transitStopAt } from './transit';
 import { daylightAt } from '../daylight';
 import { BusStopQueues } from './bus-stops';
 import { BusStopsView } from './bus-stops-view';
@@ -97,6 +100,9 @@ export class City extends BaseScene<CityWorld> {
   private nightAmount = 0;
   private readonly ambienceLevels: AmbienceLevels = { trafico: 0, olas: 0, grillos: 0 };
   private readonly streetSounds = new StreetSounds();
+  private readonly stickers: StickersView;
+  private collectedStickers = new Set<string>();
+  private pendingStickers: string[] = [];
   private readonly trafficView: TrafficView;
   private readonly crowdView: PedestriansView;
   private readonly busStopsView: BusStopsView;
@@ -130,6 +136,8 @@ export class City extends BaseScene<CityWorld> {
     for (const object of this.landmarks.objects) scene.add(object);
     this.life = new CityLife(this.palette, engine.iso, props);
     for (const object of this.life.objects) scene.add(object);
+    this.stickers = new StickersView(this.palette, engine.iso);
+    for (const object of this.stickers.objects) scene.add(object);
 
     this.traffic = new Traffic();
     this.trafficView = new TrafficView(this.palette, this.traffic);
@@ -225,6 +233,30 @@ export class City extends BaseScene<CityWorld> {
     this.busStopsView.update();
     this.streetSounds.update(deltaSeconds, this.traffic.vehicles, this.traffic.honkers, this.traffic.density, x, z, this.screenRight);
     this.traffic.honkers.length = 0;
+
+    // Figuritas: flotan hasta que el jugador pasa por encima.
+    this.stickers.update(this.time, iso);
+    const sticker = stickerAt(x, z, this.collectedStickers);
+    if (sticker) {
+      this.collectedStickers.add(sticker.id);
+      this.pendingStickers.push(sticker.id);
+      this.stickers.setCollected(this.collectedStickers);
+    }
+  }
+
+  transitAt(x: number, z: number) {
+    return transitStopAt(x, z)?.id ?? null;
+  }
+
+  setCollectedStickers(ids: readonly string[]) {
+    this.collectedStickers = new Set(ids);
+    this.stickers.setCollected(this.collectedStickers);
+  }
+
+  consumeStickers() {
+    const ids = this.pendingStickers;
+    this.pendingStickers = [];
+    return ids;
   }
 
   protected override obstacles() {
@@ -275,6 +307,7 @@ export class City extends BaseScene<CityWorld> {
     this.life.setNight(day.night);
     this.life.setHours(hours);
     this.traffic.density = trafficDensity(hours);
+    this.traffic.riderDensity = deliveryDensity(hours);
     this.crowd.density = crowdDensity(hours);
     this.busStops.density = crowdDensity(hours);
     return day;
@@ -299,5 +332,6 @@ export class City extends BaseScene<CityWorld> {
     this.crowdView?.setSunAzimuth(azimuthDeg);
     this.busStopsView?.setSunAzimuth(azimuthDeg);
     this.life?.setSunAzimuth(azimuthDeg);
+    this.stickers?.setSunAzimuth(azimuthDeg);
   }
 }

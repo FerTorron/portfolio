@@ -37,13 +37,10 @@ export default function PhotoMode({ store, clock, weather, onRotate, onCapture }
     };
   }, []);
 
-  // Cada postal nueva (o cerrar la vista previa) libera la imagen anterior.
+  // La imagen no se libera acá: queda en la galería del teléfono, que suelta las viejas.
   useEffect(() => {
     if (postal) descargarRef.current?.focus();
     else sacarRef.current?.focus();
-    return () => {
-      if (postal) URL.revokeObjectURL(postal.url);
-    };
   }, [postal]);
 
   useEffect(() => {
@@ -63,7 +60,9 @@ export default function PhotoMode({ store, clock, weather, onRotate, onCapture }
     shot.canvas.toBlob((blob) => {
       // Si se salió del modo foto mientras se armaba la imagen, no queda nada colgado.
       if (!blob || !mounted.current) return;
-      setPostal({ url: URL.createObjectURL(blob), nombre: `vice-aires-${shot.hora.replace(':', '')}.png` });
+      const guardada = { url: URL.createObjectURL(blob), nombre: `vice-aires-${shot.hora.replace(':', '')}.png` };
+      store.getState().guardarPostal(guardada);
+      setPostal(guardada);
     }, 'image/png');
   };
 

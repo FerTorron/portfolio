@@ -110,6 +110,92 @@ export function horn(seconds = 0.32, low = 392, high = 466, beeps = 1) {
   return normalize(out, 0.5);
 }
 
+/** Moto de reparto que pasa: motor agudo y áspero (cuadrada filtrada), rápido y con Doppler. */
+export function motoPass() {
+  const seconds = 1.1;
+  const out = new Float32Array(samplesFor(seconds));
+  const random = noise(419);
+  const center = seconds * 0.45;
+  let phase = 0;
+  let body = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SAMPLE_RATE;
+    const fromCenter = t - center;
+    const closeness = 1 / (1 + (fromCenter / 0.2) ** 2);
+    phase += (128 * (1 + 0.1 * Math.tanh(-fromCenter * 6))) / SAMPLE_RATE;
+    const buzz = square(phase) * (1 + 0.3 * random());
+    body += 0.3 * (buzz - body);
+    const edges = Math.min(1, t / 0.04, (seconds - t) / 0.04);
+    out[i] = body * closeness * edges;
+  }
+  return normalize(out, 0.5);
+}
+
+/** Timbre del teléfono: trino de dos notas que se corta, dos veces. */
+export function ringtone() {
+  const seconds = 1.1;
+  const out = new Float32Array(samplesFor(seconds));
+  let phase = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SAMPLE_RATE;
+    // Dos ráfagas de 0,4 s con una pausa; dentro, la nota alterna cada 40 ms.
+    const burst = t % 0.55;
+    const on = burst < 0.4 ? Math.min(1, burst / 0.01, (0.4 - burst) / 0.02) : 0;
+    const frequency = Math.floor(t / 0.04) % 2 === 0 ? 1318.5 : 1568;
+    phase += frequency / SAMPLE_RATE;
+    out[i] = (triangle(phase) * 0.7 + square(phase) * 0.12) * on;
+  }
+  return normalize(out, 0.5);
+}
+
+/**
+ * Colectivo que arranca: el resoplido de la puerta (ruido que se apaga) y el motor que
+ * sube de vueltas.
+ */
+export function busRide() {
+  const seconds = 1.6;
+  const out = new Float32Array(samplesFor(seconds));
+  const random = noise(733);
+  let hiss = 0;
+  let hissSlow = 0;
+  let body = 0;
+  let phase = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SAMPLE_RATE;
+    const r = random();
+    hiss += 0.5 * (r - hiss);
+    hissSlow += 0.1 * (hiss - hissSlow);
+    const door = (hiss - hissSlow) * envelope(t, 0.02, 0.18) * 0.9;
+    phase += (55 + 45 * Math.min(1, Math.max(0, t - 0.35) / 1.1)) / SAMPLE_RATE;
+    body += 0.12 * (2 * (phase % 1) - 1 - body);
+    const engine = body * Math.min(1, Math.max(0, t - 0.3) / 0.3) * Math.min(1, (seconds - t) / 0.3) * 1.6;
+    out[i] = door + engine;
+  }
+  return normalize(out, 0.55);
+}
+
+/** Subte: el "ding-dong" de las puertas y el traqueteo grave del tren que sale. */
+export function subteRide() {
+  const seconds = 1.8;
+  const out = new Float32Array(samplesFor(seconds));
+  const random = noise(977);
+  let rumble = 0;
+  let phaseA = 0;
+  let phaseB = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SAMPLE_RATE;
+    phaseA += 659.25 / SAMPLE_RATE;
+    phaseB += 523.25 / SAMPLE_RATE;
+    const chime = triangle(phaseA) * envelope(t, 0.005, 0.25) * 0.6 + (t > 0.28 ? triangle(phaseB) * envelope(t - 0.28, 0.005, 0.3) * 0.6 : 0);
+    rumble += 0.02 * (random() - rumble);
+    // El traqueteo: golpes de las ruedas cada vez más seguidos.
+    const clack = Math.exp(-((t * (4 + t * 3)) % 1) * 12) * 0.4;
+    const train = (rumble * 14 + clack * random()) * Math.min(1, Math.max(0, t - 0.5) / 0.4) * Math.min(1, (seconds - t) / 0.3);
+    out[i] = chime + train;
+  }
+  return normalize(out, 0.55);
+}
+
 /** Dos toques cortos y más agudos. */
 export const hornDouble = () => horn(0.3, 440, 554, 2);
 

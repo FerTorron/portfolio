@@ -9,7 +9,7 @@ interface Props {
   onRotate: () => void;
 }
 
-function useCoarsePointer() {
+export function useCoarsePointer() {
   const [coarse, setCoarse] = useState(() => window.matchMedia('(pointer: coarse)').matches);
   useEffect(() => {
     const query = window.matchMedia('(pointer: coarse)');

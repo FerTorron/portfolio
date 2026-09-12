@@ -1,4 +1,5 @@
 import { CollisionGrid, type Rect } from '../collision';
+import { SUBTE_STATIONS, subteRect } from './transit';
 import {
   AVENUE,
   BEACH,
@@ -131,6 +132,8 @@ export function propRects(props: CityProps): Rect[] {
   rects.push({ minX: BEACH.tower.x - 1.6, maxX: BEACH.tower.x + 1.6, minZ: BEACH.tower.z - 1.5, maxZ: BEACH.tower.z + 1.5 });
   rects.push(square(BEACH.fisherman.x, BEACH.fisherman.z, 0.35));
   rects.push({ minX: CHORI_CART.x - 1.3, maxX: CHORI_CART.x + 1.3, minZ: CHORI_CART.z - 1.4, maxZ: CHORI_CART.z + 0.8 });
+  // Bocas de subte: la baranda y la escalera no se atraviesan.
+  for (const station of SUBTE_STATIONS) rects.push(subteRect(station));
   return rects;
 }
 

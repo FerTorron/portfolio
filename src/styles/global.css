@@ -101,6 +101,56 @@
   .loading-bar {
     animation: loading-bar 1.6s steps(8, end) infinite;
   }
+  /* Viaje en colectivo o subte: el vehículo cruza la pantalla a saltos. */
+  .viaje-cruza {
+    animation: viaje-cruza 1.6s steps(16, end) both;
+  }
+  .viaje-luces {
+    background: repeating-linear-gradient(90deg, var(--amber) 0 16px, transparent 16px 96px);
+    animation: viaje-luces 0.4s steps(4, end) infinite;
+  }
+  .llamada-vibra {
+    animation: llamada-vibra 0.3s steps(2, end) infinite;
+  }
+  .carga-colectivo {
+    animation: carga-colectivo 7s steps(70, end) infinite;
+  }
+}
+
+@keyframes carga-colectivo {
+  from {
+    transform: translateX(-10vw);
+  }
+  to {
+    transform: translateX(110vw);
+  }
+}
+
+@keyframes viaje-cruza {
+  from {
+    transform: translateX(-70vw);
+  }
+  to {
+    transform: translateX(70vw);
+  }
+}
+
+@keyframes viaje-luces {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: -96px 0;
+  }
+}
+
+@keyframes llamada-vibra {
+  from {
+    transform: translateX(-2px);
+  }
+  to {
+    transform: translateX(2px);
+  }
 }
 
 @keyframes hud-pop {
@@ -136,7 +186,11 @@
   .hud-dialog[open],
   .hud-dialog[open]::backdrop,
   .hud-pop-in,
-  .loading-bar {
+  .loading-bar,
+  .viaje-cruza,
+  .viaje-luces,
+  .llamada-vibra,
+  .carga-colectivo {
     animation: none;
   }
   .loading-bar {

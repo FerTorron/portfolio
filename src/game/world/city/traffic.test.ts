@@ -27,8 +27,9 @@ describe('tránsito', () => {
     run(traffic, 180, [], () => {
       for (const [lane, list] of byLane) {
         const length = traffic.loopLengths[lane] ?? 1;
-        list.forEach((v, i) => {
-          const leader = list[(i + 1) % list.length];
+        const active = list.filter((v) => v.active).sort((a, b) => a.distance - b.distance);
+        active.forEach((v, i) => {
+          const leader = active[(i + 1) % active.length];
           if (!leader || leader === v) return;
           minGap = Math.min(minGap, mod(leader.distance - v.distance, length) - (leader.length + v.length) / 2);
         });
@@ -159,7 +160,7 @@ describe('tránsito', () => {
   it('la caja de cada vehículo en recta mide lo que el modelo', () => {
     const traffic = new Traffic();
     for (const v of traffic.vehicles) {
-      if (Math.abs(v.sample.dirZ) !== 1) continue;
+      if (!v.active || Math.abs(v.sample.dirZ) !== 1) continue;
       expect(v.rect.maxX - v.rect.minX).toBeCloseTo(v.width);
       expect(v.rect.maxZ - v.rect.minZ).toBeCloseTo(v.length);
     }

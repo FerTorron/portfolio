@@ -15,10 +15,30 @@ import { secondsToAvenueGreen, signalState, type LightState, type SignalPhase } 
 export const VEHICLE_DIMENSIONS: Record<VehicleKind, { length: number; width: number }> = {
   auto: { length: 7, width: 3.25 },
   colectivo: { length: 15, width: 4 },
+  moto: { length: 2.25, width: 0.875 },
+  bici: { length: 1.875, width: 0.875 },
 };
 
 /** Variantes por tipo; traffic-view arma un modelo por cada una (descapotable y fileteado incluidos). */
-export const VARIANTS: Record<VehicleKind, number> = { auto: 6, colectivo: 3 };
+export const VARIANTS: Record<VehicleKind, number> = { auto: 6, colectivo: 3, moto: 2, bici: 1 };
+
+export const isRider = (kind: VehicleKind) => kind === 'moto' || kind === 'bici';
+
+/** La bici va a su ritmo, sin importar el carril. */
+const BIKE_SPEED = 5.5;
+
+/** Reparte `riders` repartidores (`rider`) entre `count` vehículos de un circuito, espaciados. */
+export function withRiders(kind: VehicleKind, count: number, rider: VehicleKind, riders: number): VehicleKind[] {
+  const total = count + riders;
+  const kinds: VehicleKind[] = [];
+  let placed = 0;
+  for (let i = 0; i < total; i++) {
+    const here = placed < riders && i >= Math.floor(((placed + 1) * total) / (riders + 1));
+    kinds.push(here ? rider : kind);
+    if (here) placed++;
+  }
+  return kinds;
+}
 
 const ACCEL = 3.5;
 /** Frenado cómodo con el que se calcula la velocidad permitida. */
@@ -196,6 +216,13 @@ function place(vehicle: Vehicle, loop: LoopPath) {
   vehicle.rect.maxZ = s.z + extentZ;
 }
 
+/** Paso con el que se busca dónde volver a circular. */
+const REENTRY_STEP = 2;
+
+/** Un vehículo de la transversal sobre la avenida (o por entrar): ahí no aparece ni desaparece. */
+const crossingAvenue = (vehicle: Vehicle) =>
+  vehicle.group === 'transversal' && vehicle.sample.x > AVENUE.westRoad[0] - 3 && vehicle.sample.x < AVENUE.eastRoad[1] + 3;
+
 /** Fuera de circulación la caja se va lejos: no frena a nadie ni la ve el jugador. */
 function hide(rect: MutableRect) {
   rect.minX = HIDDEN;
@@ -217,6 +244,8 @@ export class Traffic {
   speedFactor = 1;
   /** Fracción de vehículos que circulan (según la hora). */
   density = 1;
+  /** Fracción de repartidores en la calle: al revés que el tránsito, más de noche. */
+  riderDensity = 1;
   /** Dónde está el jugador: lejos de acá los vehículos entran y salen de circulación. */
   focusX = Infinity;
   focusZ = Infinity;
@@ -232,16 +261,27 @@ export class Traffic {
     seed = 5,
     crossCount: number = TRAFFIC.cross.count,
     private readonly clearance: ClearanceFn = cycleClearance,
+    crossRiders: number = TRAFFIC.cross.riders,
   ) {
     const random = seeded(seed);
     for (const lane of lanes) {
       const loop = laneLoop(lane);
       const busStops = lane.kind === 'colectivo' ? busStopMarks(loop) : [];
-      this.addCircuit('avenida', loop, stopLines(lane, loop), busStops, lane.kind, lane.count, lane.speed, random);
+      this.addCircuit('avenida', loop, stopLines(lane, loop), busStops, withRiders(lane.kind, lane.count, 'moto', lane.riders ?? 0), lane.speed, random);
     }
     if (crossCount > 0) {
       const loop = crossLoop();
-      this.addCircuit('transversal', loop, crossStopLines(loop), [], 'auto', crossCount, TRAFFIC.cross.speed, random);
+      this.addCircuit('transversal', loop, crossStopLines(loop), [], withRiders('auto', crossCount, 'bici', crossRiders), TRAFFIC.cross.speed, random);
+    }
+    // Quien arranca encima de un vehículo de la avenida espera fuera de circulación hasta
+    // que haya lugar: encimados, se trababan los dos para siempre.
+    for (const vehicle of this.vehicles) {
+      if (vehicle.group !== 'transversal') continue;
+      const r = vehicle.rect;
+      if (this.groupRects.avenida.some((b) => b.minX < r.maxX && b.maxX > r.minX && b.minZ < r.maxZ && b.maxZ > r.minZ)) {
+        vehicle.active = false;
+        hide(vehicle.rect);
+      }
     }
   }
 
@@ -250,18 +290,22 @@ export class Traffic {
     loop: LoopPath,
     stops: StopLine[],
     busStops: BusStopMark[],
-    kind: VehicleKind,
-    count: number,
+    kinds: readonly VehicleKind[],
     speed: number,
     random: () => number,
   ) {
     const lane = this.circuits.length;
-    const { length, width } = VEHICLE_DIMENSIONS[kind];
-    const spacing = loop.length / count;
+    const spacing = loop.length / kinds.length;
+    const longest = Math.max(...kinds.map((k) => VEHICLE_DIMENSIONS[k].length));
     const vehicles: Vehicle[] = [];
-    for (let i = 0; i < count; i++) {
+    // Los repartidores tienen su propio orden de salida: salen y entran según riderDensity.
+    let riders = 0;
+    let others = 0;
+    kinds.forEach((kind, i) => {
+      const { length, width } = VEHICLE_DIMENSIONS[kind];
       // El corrimiento nunca supera el hueco libre: el orden y la distancia mínima se mantienen.
-      const jitter = random() * Math.max(0, spacing - length - MIN_GAP) * 0.6;
+      const jitter = random() * Math.max(0, spacing - longest - MIN_GAP) * 0.6;
+      const base = kind === 'bici' ? BIKE_SPEED : kind === 'moto' ? speed * 1.1 : speed;
       const vehicle: Vehicle = {
         lane,
         group,
@@ -269,7 +313,7 @@ export class Traffic {
         variant: Math.floor(random() * VARIANTS[kind]),
         length,
         width,
-        maxSpeed: speed * (0.85 + random() * 0.25),
+        maxSpeed: base * (0.85 + random() * 0.25),
         distance: i * spacing + jitter,
         speed: 0,
         blockedFor: 0,
@@ -277,7 +321,7 @@ export class Traffic {
         servedStop: -1,
         dwell: 0,
         active: true,
-        rank: (i * GOLDEN) % 1,
+        rank: ((isRider(kind) ? riders++ : others++) * GOLDEN) % 1,
         sample: emptySample(),
         rect: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 },
       };
@@ -286,7 +330,7 @@ export class Traffic {
       this.vehicles.push(vehicle);
       this.rects.push(vehicle.rect);
       this.groupRects[group].push(vehicle.rect);
-    }
+    });
     this.circuits.push({ loop, stops, busStops, vehicles, group });
     this.loopLengths.push(loop.length);
   }
@@ -323,7 +367,7 @@ export class Traffic {
           if (
             stop.phase === 'transversal' &&
             state !== 'rojo' &&
-            this.clearance(timeSeconds, stop.light) < CROSS_CLEAR / (vehicle.maxSpeed * this.speedFactor) + CROSS_START
+            this.clearance(timeSeconds, stop.light) < CROSS_CLEAR / (this.crossingPace(vehicle, vehicles, loop.length) * this.speedFactor) + CROSS_START
           ) {
             state = 'rojo';
           }
@@ -397,10 +441,11 @@ export class Traffic {
    */
   private updateCirculation(vehicles: readonly Vehicle[], loop: LoopPath, rivals: readonly Rect[]) {
     for (const vehicle of vehicles) {
-      const wanted = vehicle.rank < this.density;
+      const wanted = vehicle.rank < (isRider(vehicle.kind) ? this.riderDensity : this.density);
       if (wanted === vehicle.active) continue;
-      if (Math.hypot(vehicle.sample.x - this.focusX, vehicle.sample.z - this.focusZ) < TOGGLE_DISTANCE) continue;
       if (!wanted) {
+        // Nunca a la vista ni a mitad de un cruce de la avenida.
+        if (this.nearFocus(vehicle) || crossingAvenue(vehicle)) continue;
         vehicle.active = false;
         vehicle.speed = 0;
         vehicle.blockedFor = 0;
@@ -408,21 +453,52 @@ export class Traffic {
         hide(vehicle.rect);
         continue;
       }
-      const roomy = vehicles.every(
-        (other) =>
-          other === vehicle ||
-          !other.active ||
-          Math.abs(wrapSigned(other.distance - vehicle.distance, loop.length)) - (other.length + vehicle.length) / 2 >= REENTRY_GAP,
-      );
-      if (!roomy) continue;
-      place(vehicle, loop);
-      const r = vehicle.rect;
-      if (rivals.some((b) => b.minX < r.maxX && b.maxX > r.minX && b.minZ < r.maxZ && b.maxZ > r.minZ)) {
+      // Vuelve donde haya lugar: desde donde quedó, avanzando por el circuito.
+      const start = vehicle.distance;
+      let found = false;
+      for (let step = 0; step < loop.length && !found; step += REENTRY_STEP) {
+        vehicle.distance = mod(start + step, loop.length);
+        found = this.canReenter(vehicle, vehicles, loop, rivals);
+      }
+      if (!found) {
+        vehicle.distance = start;
         hide(vehicle.rect);
         continue;
       }
       vehicle.active = true;
     }
+  }
+
+  /**
+   * Con qué velocidad va a cruzar la avenida: la del más lento que tiene adelante dentro
+   * del cruce. Detrás de una bici, un auto no llega a salir antes del verde de la avenida.
+   */
+  private crossingPace(vehicle: Vehicle, vehicles: readonly Vehicle[], length: number) {
+    let pace = vehicle.maxSpeed;
+    for (const other of vehicles) {
+      if (other === vehicle || !other.active) continue;
+      if (mod(other.distance - vehicle.distance, length) < CROSS_CLEAR + LOOKAHEAD) pace = Math.min(pace, other.maxSpeed);
+    }
+    return pace;
+  }
+
+  private nearFocus(vehicle: Vehicle) {
+    return Math.hypot(vehicle.sample.x - this.focusX, vehicle.sample.z - this.focusZ) < TOGGLE_DISTANCE;
+  }
+
+  /** Lejos del jugador, con aire adelante y atrás, sin pisar al otro grupo y fuera de la avenida si es de la transversal. */
+  private canReenter(vehicle: Vehicle, vehicles: readonly Vehicle[], loop: LoopPath, rivals: readonly Rect[]) {
+    place(vehicle, loop);
+    if (this.nearFocus(vehicle) || crossingAvenue(vehicle)) return false;
+    const roomy = vehicles.every(
+      (other) =>
+        other === vehicle ||
+        !other.active ||
+        Math.abs(wrapSigned(other.distance - vehicle.distance, loop.length)) - (other.length + vehicle.length) / 2 >= REENTRY_GAP,
+    );
+    if (!roomy) return false;
+    const r = vehicle.rect;
+    return !rivals.some((b) => b.minX < r.maxX && b.maxX > r.minX && b.minZ < r.maxZ && b.maxZ > r.minZ);
   }
 
   /** El vehículo en circulación más cercano adelante sobre el circuito, o null si va solo. */

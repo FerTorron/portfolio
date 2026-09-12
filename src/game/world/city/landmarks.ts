@@ -9,6 +9,7 @@ import { CharacterSprite } from '@/game/entities/sprite';
 import { createCarModel } from '@/game/entities/vehicle-models';
 import * as art from './art';
 import { paintPixelArt } from './pixel-art';
+import { SUBTE_HALF, SUBTE_STATIONS } from './transit';
 import { MESSI_MURAL } from './pixel-art.generated';
 import {
   BA_LETTERS,
@@ -77,6 +78,34 @@ function mergedMesh(parts: THREE.BufferGeometry[], name: string) {
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
   return mesh;
+}
+
+/**
+ * Bocas de subte: baranda baja crema con pasamanos, abierta hacia -x (donde se para el
+ * jugador), y la escalera que baja con los escalones marcados. El cartel va aparte.
+ */
+function createSubteEntrances(p: Palette) {
+  const parts: THREE.BufferGeometry[] = [];
+  for (const { entrance: e } of SUBTE_STATIONS) {
+    const wx = SUBTE_HALF.x * 2;
+    const wz = SUBTE_HALF.z * 2;
+    const t = 0.15;
+    parts.push(
+      coloredBox(t, 0.9, wz, e.x + SUBTE_HALF.x - t / 2, 0, e.z, p.cream),
+      coloredBox(wx, 0.9, t, e.x, 0, e.z + SUBTE_HALF.z - t / 2, p.cream),
+      coloredBox(wx, 0.9, t, e.x, 0, e.z - SUBTE_HALF.z + t / 2, p.cream),
+      coloredBox(t + 0.08, 0.12, wz + 0.08, e.x + SUBTE_HALF.x - t / 2, 0.9, e.z, p.line),
+      coloredBox(wx + 0.08, 0.12, t + 0.08, e.x, 0.9, e.z + SUBTE_HALF.z - t / 2, p.line),
+      coloredBox(wx + 0.08, 0.12, t + 0.08, e.x, 0.9, e.z - SUBTE_HALF.z + t / 2, p.line),
+      coloredBox(wx - t, 0.02, wz - t * 2, e.x - t / 2, 0, e.z, p.night),
+    );
+    // Escalones: franjas que se oscurecen hacia abajo (hacia +x).
+    for (let i = 0; i < 5; i++) {
+      parts.push(coloredBox(0.12, 0.03, wz - t * 2, e.x - SUBTE_HALF.x + 0.25 + i * 0.36, 0, e.z, i < 3 ? p.panel : p.line));
+    }
+    parts.push(coloredBox(0.15, 3.2, 0.15, e.x + SUBTE_HALF.x - t / 2, 0, e.z + SUBTE_HALF.z - t / 2, p.line));
+  }
+  return mergedMesh(parts, 'bocas-subte');
 }
 
 function createObelisk(p: Palette) {
@@ -392,7 +421,10 @@ export function createLandmarks(p: Palette, iso: IsoCamera, buildings: readonly 
     return board;
   };
 
-  objects.push(createObelisk(p), createStreetFurniture(props, buildings, p), createPlazaMonuments(props, p));
+  objects.push(createObelisk(p), createStreetFurniture(props, buildings, p), createPlazaMonuments(props, p), createSubteEntrances(p));
+  for (const { entrance: e } of SUBTE_STATIONS) {
+    add({ canvas: art.subteSign(p), iso, x: e.x + SUBTE_HALF.x, y: 3.1, z: e.z + SUBTE_HALF.z, lit: false, castShadow: false, name: 'cartel-subte' });
+  }
   const flagCanvas = art.argentineFlag(p);
   add(
     {
