@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { StreetSound } from '../scene';
 import { ambienceAt } from './ambience';
-import { StreetSounds, trafficDensity, type SoundVehicle } from './street-sound';
+import { StreetSounds, type SoundVehicle } from './street-sound';
 
 const DT = 1 / 30;
 const RIGHT = { x: 1, z: 0 };
@@ -9,14 +9,6 @@ const RIGHT = { x: 1, z: 0 };
 const vehicle = (x: number, z: number, speed = 8, kind: SoundVehicle['kind'] = 'auto') => ({ kind, speed, active: true, sample: { x, z, dirX: 0, dirZ: 1 } });
 
 describe('sonidos de la calle', () => {
-  it('de madrugada hay menos tránsito que en la hora pico y la curva no salta a medianoche', () => {
-    expect(trafficDensity(3)).toBeLessThan(0.4);
-    expect(trafficDensity(9)).toBe(1);
-    expect(trafficDensity(18)).toBe(1);
-    expect(trafficDensity(23.999)).toBeCloseTo(trafficDensity(0), 2);
-    expect(trafficDensity(-1)).toBeCloseTo(trafficDensity(23), 5);
-  });
-
   it('el rumor del tránsito baja con poco tránsito pero no se apaga', () => {
     const full = ambienceAt(60, 120, 0, 0, 1).trafico;
     const night = ambienceAt(60, 120, 0, 0, 0.25).trafico;

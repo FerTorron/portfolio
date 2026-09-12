@@ -5,30 +5,8 @@ import { seeded, type VehicleKind } from './layout';
  * Sonidos de la calle alrededor del jugador: el motor de cada vehículo que pasa cerca,
  * la bocina de quien queda frenado por alguien y algún bocinazo suelto, más seguido
  * cuanto más tránsito hay. Volumen por distancia y paneo según el lado de la pantalla.
- * También cuánto tránsito hay según la hora. Lógica pura, testeada en street-sound.test.ts.
+ * Lógica pura, testeada en street-sound.test.ts.
  */
-
-/** Fracción de vehículos que circulan por hora del día: de madrugada, un cuarto. */
-const DENSITY_BY_HOUR: readonly (readonly [number, number])[] = [
-  [0, 0.35],
-  [4, 0.25],
-  [7, 0.8],
-  [9, 1],
-  [13, 0.85],
-  [18, 1],
-  [21, 0.7],
-  [24, 0.35],
-];
-
-export function trafficDensity(hours: number) {
-  const h = ((hours % 24) + 24) % 24;
-  for (let i = 1; i < DENSITY_BY_HOUR.length; i++) {
-    const [h1, d1] = DENSITY_BY_HOUR[i] ?? [24, 1];
-    const [h0, d0] = DENSITY_BY_HOUR[i - 1] ?? [0, 1];
-    if (h <= h1) return d0 + ((d1 - d0) * (h - h0)) / (h1 - h0);
-  }
-  return DENSITY_BY_HOUR[0]?.[1] ?? 1;
-}
 
 /** Un vehículo más cerca que esto suena al pasar: desde la vereda alcanza los tres carriles de esa mano. */
 const PASS_RADIUS = 13;

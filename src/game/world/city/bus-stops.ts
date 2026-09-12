@@ -10,6 +10,8 @@ const ARRIVE_EVERY = 11;
 
 export class BusStopQueues {
   readonly waiting: number[];
+  /** Cuánta gente anda a esta hora: con poca, llegan más espaciados y la cola es más corta. */
+  density = 1;
   private readonly boardTimers: number[];
   private readonly arriveTimers: number[];
 
@@ -31,9 +33,11 @@ export class BusStopQueues {
         this.arriveTimers[i] = 0;
       } else {
         this.boardTimers[i] = 0;
+        const every = ARRIVE_EVERY / Math.max(0.25, this.density);
+        const capacity = Math.max(1, Math.round(STOP_CAPACITY * this.density));
         const timer = (this.arriveTimers[i] ?? 0) + dt;
-        this.arriveTimers[i] = timer >= ARRIVE_EVERY ? 0 : timer;
-        if (timer >= ARRIVE_EVERY) this.waiting[i] = Math.min(STOP_CAPACITY, count + 1);
+        this.arriveTimers[i] = timer >= every ? 0 : timer;
+        if (timer >= every && count < capacity) this.waiting[i] = count + 1;
       }
     }
   }

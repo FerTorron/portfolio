@@ -6,7 +6,8 @@ import type { MinimapData } from '../minimap';
 import { Cutaway } from '../cutaway';
 import { BaseScene, type AmbienceLevels, type SceneWorld } from '../scene';
 import { ambienceAt } from './ambience';
-import { StreetSounds, trafficDensity } from './street-sound';
+import { crowdDensity, trafficDensity } from './street-rhythm';
+import { StreetSounds } from './street-sound';
 import { daylightAt } from '../daylight';
 import { BusStopQueues } from './bus-stops';
 import { BusStopsView } from './bus-stops-view';
@@ -204,9 +205,11 @@ export class City extends BaseScene<CityWorld> {
     this.life.update(deltaSeconds, this.time, x, z, this.player.frame !== 0);
     iso.groundAxes(this.screenRight, this.screenUp);
     this.cutaway.update(deltaSeconds, this.player.sprite.object.position, iso.camera, this.screenRight);
-    // Los vehículos que sobran a esta hora entran y salen de circulación lejos del jugador.
+    // Los vehículos y la gente que sobran a esta hora entran y salen lejos del jugador.
     this.traffic.focusX = x;
     this.traffic.focusZ = z;
+    this.crowd.focusX = x;
+    this.crowd.focusZ = z;
     // Con el mundo acelerado un frame puede durar varias décimas: se simula en pasos
     // cortos, así nadie se saltea un semáforo ni se mete en otro.
     const steps = Math.max(1, Math.ceil(deltaSeconds / SIM_STEP));
@@ -272,6 +275,8 @@ export class City extends BaseScene<CityWorld> {
     this.life.setNight(day.night);
     this.life.setHours(hours);
     this.traffic.density = trafficDensity(hours);
+    this.crowd.density = crowdDensity(hours);
+    this.busStops.density = crowdDensity(hours);
     return day;
   }
 

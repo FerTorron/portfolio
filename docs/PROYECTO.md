@@ -780,7 +780,7 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
   todo ruido marrón. Ahora el loop de tránsito son motores lejanos (dientes de sierra
   graves que suben y bajan) con roce de ruedas, y el ambiente general tiene el ruido
   grave y las olas muy bajos.
-- **Densidad por hora** (`city/street-sound.ts`, `trafficDensity`): 0,25 de madrugada,
+- **Densidad por hora** (`city/street-rhythm.ts`, `trafficDensity`): 0,25 de madrugada,
   1 en las horas pico de las 9 y las 18, 0,85 al mediodía. Cada vehículo tiene un
   `rank` (reparto áureo dentro de su circuito) y circula mientras `rank < density`.
   Sale o vuelve a circular solo a más de 48 u del jugador, así nunca desaparece a la
@@ -799,6 +799,13 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
     densidad: de madrugada casi no hay. Tres timbres: bocina, "pi-pi" y la grave del
     colectivo.
   - `GameAudio.playStreet` los reproduce con volumen y paneo por instancia (Howler).
+- **Gente según la hora** (`crowdDensity`, pedido de Fer): 0,15 a las 3, toda de
+  mediodía a las 19. Los peatones aparecen y se van con la misma lógica que los
+  vehículos (rank, a más de 45 u del jugador, con lugar libre), nunca sobre una
+  calzada: si no, uno quedaría parado en la calle para siempre. Se ocultan con su
+  tabla, su paraguas y sus perros. En las paradas llega gente más espaciada y la cola
+  es más corta (mínimo uno). Los bañistas están de 8 a 20; el pescador, el parrillero,
+  Tito y la pareja de tango no dependen de esto.
 
 ### Verificación
 

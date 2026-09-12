@@ -51,9 +51,23 @@ export interface Pedestrian {
   /** Distancia caminada, para la animación. */
   walked: number;
   moving: boolean;
+  /** Está en la calle a esta hora; si no, ni se ve ni ocupa lugar. */
+  active: boolean;
+  /** Camina mientras `rank < density`: con menos gente, los de rank alto se van primero. */
+  readonly rank: number;
   readonly sample: PathSample;
   readonly rect: MutableRect;
 }
+
+/** Los peatones aparecen o se van (según la hora) solo a esta distancia del jugador. */
+const TOGGLE_DISTANCE = 45;
+/** Reparte el orden en que se van dentro de cada recorrido. */
+const GOLDEN = 0.6180339887;
+const HIDDEN = -1e6;
+
+/** Sobre una calzada de la avenida: ahí nadie aparece ni se va (quedaría parado en la calle). */
+const inRoad = (x: number) =>
+  [AVENUE.westRoad, AVENUE.eastRoad].some(([from, to]) => x > from - PEDESTRIAN_HALF - 0.5 && x < to + PEDESTRIAN_HALF + 0.5);
 
 export interface CrossingGate {
   distance: number;
@@ -94,6 +108,11 @@ function place(person: Pedestrian, loop: LoopPath) {
 export class Pedestrians {
   readonly people: Pedestrian[] = [];
   readonly rects: Rect[] = [];
+  /** Fracción de gente en la calle (según la hora). */
+  density = 1;
+  /** Dónde está el jugador: lejos de acá la gente aparece y se va. */
+  focusX = Infinity;
+  focusZ = Infinity;
   private readonly routes: { loop: LoopPath; people: Pedestrian[]; gates: CrossingGate[] }[];
   private readonly probe = emptySample();
 
@@ -119,6 +138,8 @@ export class Pedestrians {
           speed: 0,
           walked: 0,
           moving: false,
+          active: true,
+          rank: (i * GOLDEN) % 1,
           sample: emptySample(),
           rect: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 },
         };
@@ -135,13 +156,15 @@ export class Pedestrians {
     const dt = Math.min(Math.max(deltaSeconds, 0), 0.1);
     if (dt === 0) return;
     for (const { loop, people, gates } of this.routes) {
+      this.updatePresence(people, loop);
       for (let i = 0; i < people.length; i++) {
         const person = people[i];
-        const leader = people[(i + 1) % people.length];
-        if (!person || !leader) continue;
+        if (!person?.active) continue;
+        // El de adelante se busca por distancia: con gente que aparece y se va, el orden del arreglo no alcanza.
+        const leader = this.leaderOf(person, people, loop.length);
 
         let room = Infinity;
-        if (leader !== person) room = mod(leader.distance - person.distance, loop.length) - PERSONAL_SPACE;
+        if (leader) room = mod(leader.distance - person.distance, loop.length) - PERSONAL_SPACE;
         const hit = this.blockerAhead(person, loop, blockers);
         if (hit !== null) room = Math.min(room, hit);
 
@@ -176,6 +199,53 @@ export class Pedestrians {
     out.x -= out.dirZ * side;
     out.z += out.dirX * side;
     return out;
+  }
+
+  /**
+   * Se va quien sobra según `density` y vuelve quien falta, siempre lejos del jugador y
+   * nunca sobre la calzada. Vuelve solo con lugar adelante y atrás.
+   */
+  private updatePresence(people: readonly Pedestrian[], loop: LoopPath) {
+    for (const person of people) {
+      const wanted = person.rank < this.density;
+      if (wanted === person.active || inRoad(person.sample.x)) continue;
+      if (Math.hypot(person.sample.x - this.focusX, person.sample.z - this.focusZ) < TOGGLE_DISTANCE) continue;
+      if (!wanted) {
+        person.active = false;
+        person.speed = 0;
+        person.moving = false;
+        person.walked = 0;
+        person.rect.minX = HIDDEN;
+        person.rect.maxX = HIDDEN;
+        person.rect.minZ = HIDDEN;
+        person.rect.maxZ = HIDDEN;
+        continue;
+      }
+      const roomy = people.every(
+        (other) =>
+          other === person ||
+          !other.active ||
+          Math.abs(mod(other.distance - person.distance + loop.length / 2, loop.length) - loop.length / 2) >= PERSONAL_SPACE * 2,
+      );
+      if (!roomy) continue;
+      person.active = true;
+      place(person, loop);
+    }
+  }
+
+  /** La persona en la calle más cercana adelante sobre el recorrido, o null si va sola. */
+  private leaderOf(person: Pedestrian, people: readonly Pedestrian[], length: number) {
+    let leader: Pedestrian | null = null;
+    let nearest = Infinity;
+    for (const other of people) {
+      if (other === person || !other.active) continue;
+      const ahead = mod(other.distance - person.distance, length);
+      if (ahead < nearest) {
+        nearest = ahead;
+        leader = other;
+      }
+    }
+    return leader;
   }
 
   /** Cuánto puede avanzar antes de tocar un obstáculo (con un poco de aire), o null. */

@@ -273,5 +273,8 @@ export class CityLife {
 
   setHours(hours: number) {
     this.hours = hours;
+    // Los bañistas están de 8 a 20: de noche la playa queda vacía (el pescador sigue).
+    const beach = hours >= 8 && hours < 20;
+    for (const { sprite } of this.statics) if (sprite.object.name === 'banista') sprite.object.visible = beach;
   }
 }

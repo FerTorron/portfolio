@@ -130,6 +130,12 @@ export class PedestriansView {
       const sprite = this.sprites[i];
       if (!sprite) return;
       const board = this.boards.get(person);
+      const shade = this.umbrellas.get(person);
+      // Quien no está en la calle a esta hora no se ve, con su tabla y su paraguas.
+      sprite.object.visible = person.active;
+      if (board) board.object.visible = person.active;
+      if (shade) shade.object.visible = person.active && this.raining;
+      if (!person.active) return;
       if (board) {
         // En tabla: parado arriba, sin pasos.
         this.position.set(person.sample.x, 0, person.sample.z);
@@ -143,7 +149,6 @@ export class PedestriansView {
       const frame = person.moving && !board ? 1 + (Math.floor(person.walked / STRIDE) % WALK_FRAMES) : 0;
       sprite.setFrame(frame, FACINGS.indexOf(this.facingFor(person.sample.dirX, person.sample.dirZ)));
       sprite.setCameraYaw(iso.yawDeg);
-      const shade = this.umbrellas.get(person);
       if (shade && this.raining) {
         this.position.set(person.sample.x, 3.1, person.sample.z);
         iso.snapToPixelGrid(this.position, shade.object.position);
@@ -151,6 +156,8 @@ export class PedestriansView {
       }
     });
     for (const dog of this.dogs) {
+      dog.sprite.object.visible = dog.owner.active;
+      if (!dog.owner.active) continue;
       const s = this.crowd.trail(dog.owner, dog.back, dog.side, this.sample);
       this.position.set(s.x, 0, s.z);
       iso.snapToPixelGrid(this.position, dog.sprite.object.position);
