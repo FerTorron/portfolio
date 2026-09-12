@@ -244,7 +244,7 @@ export class City extends BaseScene<CityWorld> {
     this.streetSounds.update(deltaSeconds, this.traffic.vehicles, this.traffic.honkers, this.traffic.density, x, z, this.screenRight);
     this.traffic.honkers.length = 0;
 
-    // Figuritas: flotan hasta que el jugador pasa por encima.
+    // Figuritas: tiradas en el piso hasta que el jugador pasa por encima.
     this.stickers.update(this.time, iso);
     const sticker = stickerAt(x, z, this.collectedStickers);
     if (sticker) {
@@ -360,7 +360,6 @@ export class City extends BaseScene<CityWorld> {
     this.crowdView?.setSunAzimuth(azimuthDeg);
     this.busStopsView?.setSunAzimuth(azimuthDeg);
     this.life?.setSunAzimuth(azimuthDeg);
-    this.stickers?.setSunAzimuth(azimuthDeg);
     this.planes?.setSunAzimuth(azimuthDeg);
   }
 }

@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest';
+import { CAMERA_PITCH, CAMERA_YAW } from '@/game/core/camera';
 import { PLAYER_FOOTPRINT } from '@/game/entities/player';
 import { footprintRect, reachableCells } from '../collision';
 import { MIN_ZONE_SEPARATION } from '../zones';
-import { CITY_SPAWN, CITY_ZONES, TILE } from './layout';
+import { CITY_SPAWN, CITY_ZONES, FLOOR_HEIGHT, TILE } from './layout';
 import { STICKERS, stickerAt } from './stickers';
 import { buildCityData, worldTileAt } from './tilemap';
 import { TRANSIT_STOPS, destinationsFrom, transitAt } from './transit';
@@ -16,6 +17,28 @@ const walkable = (x: number, z: number) => {
   const onRoad = [-0.9, 0, 0.9].some((dx) => [-0.9, 0, 0.9].some((dz) => ROAD_TILES.has(worldTileAt(city.tiles, city.plaza, x + dx, z + dz))));
   return !city.collision.overlaps(footprintRect(x, z, PLAYER_FOOTPRINT)) && reachable.has(`${cell.col},${cell.row}`) && !onRoad;
 };
+
+const DEG = Math.PI / 180;
+/** Hacia dónde queda la cámara inicial vista desde el piso. */
+const TO_CAMERA = [Math.sin(CAMERA_YAW * DEG) * Math.cos(CAMERA_PITCH * DEG), Math.sin(CAMERA_PITCH * DEG), Math.cos(CAMERA_YAW * DEG) * Math.cos(CAMERA_PITCH * DEG)] as const;
+/** El edificio que corta el rayo desde (x, z) hacia la cámara inicial, si hay uno. */
+const hiddenByBuilding = (x: number, z: number) =>
+  city.buildings.find((b) => {
+    let near = 0;
+    let far = Infinity;
+    const slabs = [
+      [x, TO_CAMERA[0], b.x0, b.x1],
+      [0.1, TO_CAMERA[1], 0, b.floors * FLOOR_HEIGHT],
+      [z, TO_CAMERA[2], b.z0, b.z1],
+    ] as const;
+    for (const [origin, dir, lo, hi] of slabs) {
+      const t1 = (lo - origin) / dir;
+      const t2 = (hi - origin) / dir;
+      near = Math.max(near, Math.min(t1, t2));
+      far = Math.min(far, Math.max(t1, t2));
+    }
+    return near <= far;
+  })?.id;
 
 describe('colectivo y subte', () => {
   it.each(TRANSIT_STOPS.map((s) => [s.nombre, s] as const))('%s: se llega caminando y no pisa ninguna zona', (_, stop) => {
@@ -44,6 +67,10 @@ describe('figuritas', () => {
     expect(walkable(sticker.x, sticker.z)).toBe(true);
     for (const zone of CITY_ZONES) expect(Math.hypot(zone.x - sticker.x, zone.z - sticker.z), zone.ubicacion).toBeGreaterThan(2.5);
     for (const stop of TRANSIT_STOPS) expect(Math.hypot(stop.x - sticker.x, stop.z - sticker.z), stop.nombre).toBeGreaterThan(2.5);
+  });
+
+  it.each(STICKERS.map((s) => [s.nombre, s] as const))('%s: tirada en el piso, no la tapa ningún edificio desde la cámara inicial', (_, sticker) => {
+    expect(hiddenByBuilding(sticker.x, sticker.z)).toBeUndefined();
   });
 
   it('están repartidas y cada una se junta una sola vez', () => {

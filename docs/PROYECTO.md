@@ -848,8 +848,16 @@ El paquete que eligió Fer de la lista de ideas (2026-09-12), hecho de punta a p
   jugador aparece en cada lugar (orden de las fichas) con una tarjeta que pasa sola cada
   7 s; se puede entrar, pausar o salir.
 - **Álbum de figuritas** (`city/stickers.ts`): 12, una por tecnología con la que está
-  hecho Vice Aires (Astro, React, TypeScript, three.js…), flotando con su sombra. Se
-  juntan pasando por encima y se guardan.
+  hecho Vice Aires (Astro, React, TypeScript, three.js…). Se juntan pasando por encima y
+  se guardan. Primero flotaban como cartas grandes de frente; a Fer le parecieron feas y
+  cargaban la pantalla, así que ahora son cartitas de 8×7 px tiradas en el piso
+  (`stickers-view.ts`): un plano horizontal que gira con la cámara, estirado 1/sin(35°) en
+  profundidad para que cada píxel del dibujo sea uno de pantalla. El dibujo ya viene
+  achatado y torcido (hacia un lado u otro según la figurita), con un brillo de un píxel y
+  algo de luz propia para encontrarlas de noche. En el piso las tapa cualquier cosa alta entre
+  ellas y la cámara: la vereda este entera queda detrás de sus edificios con el giro inicial,
+  así que esas pasaron al bulevar, y un test tira un rayo desde cada figurita hacia la cámara
+  inicial contra las cajas de los edificios.
 - **Repartidores** (`VehicleKind` `moto` y `bici`): con mochila cuadrada roja sin marca.
   Motos en los carriles de autos de la avenida, bicis en las transversales; su densidad
   por hora es al revés que el tránsito (más de noche). Detalles del tránsito:

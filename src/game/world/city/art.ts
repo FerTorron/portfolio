@@ -278,27 +278,38 @@ export function blueHourSign(p: Palette) {
 
 // ── Figuritas y subte ───────────────────────────────────────────────────────
 
+/** Tamaño en pantalla de cada frame de la figurita tirada en el piso. */
+export const STICKER_CARD = { width: 14, height: 11 } as const;
+
 /**
- * Figurita flotando en la calle: carta del color de la tecnología con su sigla y un borde
- * crema. Dos frames: los brillos de las esquinas se alternan.
+ * Figurita tirada en el piso, ya dibujada como se ve desde la cámara: una carta chica,
+ * achatada y torcida (cada dos filas se corre un píxel hacia `lean`), borde crema, el
+ * color de la tecnología y una marca con su tinta. Dos frames: un brillo que cambia de esquina.
  */
-export function stickerCard(p: Palette, sticker: Sticker) {
-  const W = 42;
-  const H = 46;
+export function stickerCard(p: Palette, sticker: Sticker, lean: 1 | -1) {
+  const { width: W, height: H } = STICKER_CARD;
+  const CARD_W = 8;
+  const CARD_H = 7;
   const canvas = paintCanvas(W * 2, H, (painter) => {
     for (const frame of [0, 1]) {
       const ox = frame * W;
-      painter.rect(ox + 3, 3, W - 6, H - 6, p.cream);
-      painter.rect(ox + 5, 5, W - 10, H - 10, p[sticker.color]);
-      painter.rect(ox + 5, 5, W - 10, 6, p.cream);
-      painter.rect(ox + W / 2 - 1, 6, 2, 4, p[sticker.color]);
-      painter.rect(ox + W / 2 - 3, 7, 6, 2, p[sticker.color]);
-      const offset: Painter = { ctx: painter.ctx, px: (x, y, c) => painter.px(ox + x, y, c), rect: (x, y, w, h, c) => painter.rect(ox + x, y, w, h, c) };
-      centeredText(offset, sticker.sigla, W, 20, p[sticker.ink], 2);
-      const sparks: readonly (readonly [number, number])[] = frame === 0 ? [[1, 1], [W - 3, H - 3]] : [[W - 3, 1], [1, H - 3]];
-      for (const [x, y] of sparks) {
-        painter.rect(ox + x, y, 2, 2, p.amber);
+      const shiftAt = (row: number) => Math.floor(row / 2) * lean;
+      const left = (row: number) => ox + 3 - (lean < 0 ? shiftAt(CARD_H - 1) : 0) + shiftAt(row);
+      for (let row = 0; row < CARD_H; row++) {
+        const y = 2 + row;
+        const x = left(row);
+        const edge = row === 0 || row === CARD_H - 1;
+        painter.rect(x, y, CARD_W, 1, edge ? p.cream : p[sticker.color]);
+        if (!edge) {
+          painter.px(x, y, p.cream);
+          painter.px(x + CARD_W - 1, y, p.cream);
+        }
       }
+      // Marca de la tecnología: una rayita con su tinta en el medio de la carta.
+      painter.rect(left(3) + 2, 5, 4, 1, p[sticker.ink]);
+      painter.rect(left(4) + 3, 6, 2, 1, p[sticker.ink]);
+      const [sx, sy] = frame === 0 ? [left(0) + CARD_W, 1] : [left(CARD_H - 1) - 1, 2 + CARD_H];
+      painter.px(sx, sy, p.amber);
     }
   });
   outlineCanvas(canvas, p.line);
