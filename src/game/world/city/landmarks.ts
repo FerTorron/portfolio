@@ -372,10 +372,7 @@ export function createLandmarks(p: Palette, iso: IsoCamera, buildings: readonly 
   // Calle
   add({ canvas: art.phoneBooth(p), iso, x: props.phoneBooth.x, y: 0, z: props.phoneBooth.z, lit: true, castShadow: true, name: 'cabina' });
   add({ canvas: art.newsstand(p), iso, x: props.newsstand.x, y: 0, z: props.newsstand.z, lit: true, castShadow: true, name: 'kiosco-diarios' });
-  const flamingoLight = props.trafficLights.find((l) => l.flamingo);
-  if (flamingoLight) {
-    add({ canvas: art.flamingo(p), frames: 2, iso, x: flamingoLight.x, y: 8.7, z: flamingoLight.z, lit: true, castShadow: true, name: 'flamenco' }, 0.8);
-  }
+  // El flamenco del semáforo vive en life.ts: a veces sale a dar una vuelta.
 
   let washerFrame = -1;
   return {

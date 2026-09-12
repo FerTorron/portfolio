@@ -1,6 +1,7 @@
 import { CollisionGrid, type Rect } from '../collision';
 import {
   AVENUE,
+  CITY_LIFE,
   MAP,
   MEDIAN_HALF,
   OBELISK,
@@ -119,6 +120,8 @@ export function propRects(props: CityProps): Rect[] {
   // Refugios de colectivo: el panel del fondo y los postes, junto al cordón.
   for (const stop of props.busStops) rects.push({ minX: stop.x - 0.3, maxX: stop.x + 0.3, minZ: stop.z - 2.9, maxZ: stop.z + 2.9 });
   rects.push(square(props.plaza.flag.x, props.plaza.flag.z, 0.3));
+  // El guía no se deja atravesar.
+  rects.push(square(CITY_LIFE.guide.x, CITY_LIFE.guide.z, 0.3));
   return rects;
 }
 

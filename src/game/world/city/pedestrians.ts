@@ -37,6 +37,8 @@ export interface Pedestrian {
   readonly maxSpeed: number;
   /** Semilla de su aspecto (colores). */
   readonly look: number;
+  /** Perros que pasea (siguen su recorrido un poco atrás). */
+  readonly dogs: number;
   distance: number;
   speed: number;
   /** Distancia caminada, para la animación. */
@@ -103,6 +105,7 @@ export class Pedestrians {
           route: routeIndex,
           maxSpeed: 1.3 + random() * 0.8,
           look: Math.floor(random() * 4096),
+          dogs: i === 0 && route.kind !== 'crossing' ? (route.dogs ?? 0) : 0,
           distance: i * spacing + random() * Math.max(0, spacing - PERSONAL_SPACE * 2) * 0.5,
           speed: 0,
           walked: 0,
@@ -151,6 +154,19 @@ export class Pedestrians {
         place(person, loop);
       }
     }
+  }
+
+  /**
+   * Un punto `back` unidades detrás de la persona sobre su recorrido, corrido `side`
+   * hacia la derecha de la marcha: donde va cada perro.
+   */
+  trail(person: Pedestrian, back: number, side: number, out: PathSample) {
+    const route = this.routes[person.route];
+    if (!route) return out;
+    route.loop.sample(person.distance - back, out);
+    out.x -= out.dirZ * side;
+    out.z += out.dirX * side;
+    return out;
   }
 
   /** Cuánto puede avanzar antes de tocar un obstáculo (con un poco de aire), o null. */

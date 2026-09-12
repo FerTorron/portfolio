@@ -12,23 +12,35 @@ import {
 } from '@/game/entities/art/player-sheet';
 import { CharacterSprite } from '@/game/entities/sprite';
 import { SPRITE_DEPTH_BIAS } from '../scene';
+import { DOG_FRAME, dogSheet } from './animals';
 import { npcLook } from './npc-looks';
-import type { Pedestrians } from './pedestrians';
+import { emptySample } from './paths';
+import type { Pedestrian, Pedestrians } from './pedestrians';
 
 const STRIDE = 0.45;
+const DOG_STRIDE = 0.3;
+/** Dónde va cada perro: unidades detrás del dueño y hacia su derecha. */
+const DOG_SLOTS = [
+  { back: 1, side: 0.65 },
+  { back: 1.7, side: -0.55 },
+] as const;
 
-/** Un sprite por peatón, cada uno con su peinado, gorro, ropa y colores. */
+/** Un sprite por peatón, cada uno con su peinado, gorro, ropa y colores, y los perros de quien los pasea. */
 export class PedestriansView {
   readonly objects: THREE.Object3D[] = [];
   private readonly sprites: CharacterSprite[] = [];
+  private readonly dogs: { sprite: CharacterSprite; owner: Pedestrian; back: number; side: number }[] = [];
   private readonly right = new THREE.Vector3();
   private readonly up = new THREE.Vector3();
   private readonly position = new THREE.Vector3();
+  private readonly sample = emptySample();
 
   constructor(
     p: Palette,
     private readonly crowd: Pedestrians,
   ) {
+    const coats = [dogSheet(p, p.amber, p.cream), dogSheet(p, p.cream, p.coral), dogSheet(p, p.sand, p.orange)];
+    let dogCount = 0;
     for (const person of crowd.people) {
       const { style, swap } = npcLook(p, person.look);
       const sprite = new CharacterSprite({
@@ -44,7 +56,33 @@ export class PedestriansView {
       sprite.object.name = 'peaton';
       this.sprites.push(sprite);
       this.objects.push(sprite.object);
+
+      for (let d = 0; d < Math.min(person.dogs, DOG_SLOTS.length); d++) {
+        const slot = DOG_SLOTS[d];
+        const sheet = coats[dogCount++ % coats.length];
+        if (!slot || !sheet) continue;
+        const dog = new CharacterSprite({
+          sheet,
+          columns: DOG_FRAME.columns,
+          rows: FACINGS.length,
+          frameWidth: DOG_FRAME.width,
+          frameHeight: DOG_FRAME.height,
+          palette: p,
+          swap,
+          depthBias: SPRITE_DEPTH_BIAS,
+        });
+        dog.object.name = 'perro';
+        this.dogs.push({ sprite: dog, owner: person, back: slot.back, side: slot.side });
+        this.objects.push(dog.object);
+      }
     }
+  }
+
+  private facingFor(dirX: number, dirZ: number): Facing {
+    const across = dirX * this.right.x + dirZ * this.right.z;
+    const along = dirX * this.up.x + dirZ * this.up.z;
+    // Igual que el jugador: en diagonal manda la vista lateral.
+    return Math.abs(across) > 0.2 ? (across > 0 ? 'right' : 'left') : along > 0 ? 'up' : 'down';
   }
 
   update(iso: IsoCamera) {
@@ -54,18 +92,22 @@ export class PedestriansView {
       if (!sprite) return;
       this.position.set(person.sample.x, 0, person.sample.z);
       iso.snapToPixelGrid(this.position, sprite.object.position);
-      const { dirX, dirZ } = person.sample;
-      const across = dirX * this.right.x + dirZ * this.right.z;
-      const along = dirX * this.up.x + dirZ * this.up.z;
-      // Igual que el jugador: en diagonal manda la vista lateral.
-      const facing: Facing = Math.abs(across) > 0.2 ? (across > 0 ? 'right' : 'left') : along > 0 ? 'up' : 'down';
       const frame = person.moving ? 1 + (Math.floor(person.walked / STRIDE) % WALK_FRAMES) : 0;
-      sprite.setFrame(frame, FACINGS.indexOf(facing));
+      sprite.setFrame(frame, FACINGS.indexOf(this.facingFor(person.sample.dirX, person.sample.dirZ)));
       sprite.setCameraYaw(iso.yawDeg);
     });
+    for (const dog of this.dogs) {
+      const s = this.crowd.trail(dog.owner, dog.back, dog.side, this.sample);
+      this.position.set(s.x, 0, s.z);
+      iso.snapToPixelGrid(this.position, dog.sprite.object.position);
+      const frame = dog.owner.moving ? 1 + (Math.floor(dog.owner.walked / DOG_STRIDE) % 2) : 0;
+      dog.sprite.setFrame(frame, FACINGS.indexOf(this.facingFor(s.dirX, s.dirZ)));
+      dog.sprite.setCameraYaw(iso.yawDeg);
+    }
   }
 
   setSunAzimuth(azimuthDeg: number) {
     for (const sprite of this.sprites) sprite.setSunAzimuth(azimuthDeg);
+    for (const dog of this.dogs) dog.sprite.setSunAzimuth(azimuthDeg);
   }
 }

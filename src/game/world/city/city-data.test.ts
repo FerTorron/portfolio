@@ -5,8 +5,10 @@ import { UBICACIONES } from '@/lib/ubicaciones';
 import { footprintRect, reachableCells } from '../collision';
 import { MIN_ZONE_SEPARATION } from '../zones';
 import {
+  CITY_LIFE,
   CITY_SPAWN,
   CITY_ZONES,
+  GUIDE_PAGES,
   MAP,
   OBELISK,
   PEDESTRIAN_ROUTES,
@@ -144,7 +146,20 @@ describe('datos de la ciudad', () => {
     expect(isBlockedTile(tile(47, 100))).toBe(false);
   });
 
-  it('la fuente pixel puede dibujar todos los carteles', () => {
-    for (const text of SIGN_TEXTS) expect(canRender(text), text).toBe(true);
+  it('la fuente pixel puede dibujar todos los carteles y lo que dice el guía', () => {
+    for (const text of [...SIGN_TEXTS, ...GUIDE_PAGES.flat()]) expect(canRender(text), text).toBe(true);
+  });
+
+  it('palomas, guía, gato y pareja de tango quedan en lugares libres', () => {
+    for (const flock of CITY_LIFE.flocks) {
+      expect(isBlockedTile(tile(flock.x, flock.z)), `bandada en (${flock.x}, ${flock.z})`).toBe(false);
+    }
+    const guideCell = city.collision.cellAt(CITY_LIFE.guide.x + 1, CITY_LIFE.guide.z);
+    expect(reachable.has(`${guideCell.col},${guideCell.row}`)).toBe(true);
+    const roof = city.buildings.find(
+      (b) => CITY_LIFE.cat.x > b.x0 && CITY_LIFE.cat.x < b.x1 && CITY_LIFE.cat.z > b.z0 && CITY_LIFE.cat.z < b.z1,
+    );
+    expect(roof?.floors).toBe(1);
+    expect(city.collision.overlaps(footprintRect(CITY_LIFE.tango.x, CITY_LIFE.tango.z, { halfX: 0.8, halfZ: 0.4 }))).toBe(false);
   });
 });

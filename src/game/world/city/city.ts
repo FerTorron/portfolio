@@ -11,6 +11,7 @@ import { BusStopsView } from './bus-stops-view';
 import { addWindowGlow, createBuildingsMesh, createFacadeAtlas } from './facades';
 import { CityGround } from './ground';
 import { createLandmarks, type Landmarks } from './landmarks';
+import { CityLife } from './life';
 import { EdgeFade } from '../edge-fade';
 import { CITY_SPAWN, CITY_ZONES, EDGE_FADE, MAP } from './layout';
 import { buildMinimapData } from './minimap-data';
@@ -59,6 +60,7 @@ export class City extends BaseScene<CityWorld> {
   readonly minimap: MinimapData;
   private readonly ground: CityGround;
   private readonly landmarks: Landmarks;
+  private readonly life: CityLife;
   private readonly trafficView: TrafficView;
   private readonly crowdView: PedestriansView;
   private readonly busStopsView: BusStopsView;
@@ -87,6 +89,8 @@ export class City extends BaseScene<CityWorld> {
     this.landmarks = createLandmarks(this.palette, engine.iso, buildings, props);
     this.lastViewYaw = engine.iso.yawDeg;
     for (const object of this.landmarks.objects) scene.add(object);
+    this.life = new CityLife(this.palette, engine.iso, props);
+    for (const object of this.life.objects) scene.add(object);
 
     this.traffic = new Traffic();
     this.trafficView = new TrafficView(this.palette, this.traffic);
@@ -135,6 +139,7 @@ export class City extends BaseScene<CityWorld> {
     if (iso.yawDeg !== this.lastViewYaw) {
       this.landmarks.setView(iso);
       this.busStopsView.setView(iso);
+      this.life.setView(iso);
       this.applyViewFacing(iso.yawDeg);
       this.lastViewYaw = iso.yawDeg;
     }
@@ -144,6 +149,7 @@ export class City extends BaseScene<CityWorld> {
     this.playerRect.maxX = x + PLAYER_FOOTPRINT.halfX;
     this.playerRect.minZ = z - PLAYER_FOOTPRINT.halfZ;
     this.playerRect.maxZ = z + PLAYER_FOOTPRINT.halfZ;
+    this.life.update(deltaSeconds, this.time, x, z, this.player.frame !== 0);
     this.traffic.update(deltaSeconds, this.time, this.trafficBlockers);
     this.crowd.update(deltaSeconds, this.time, this.crowdBlockers);
     this.busStops.update(deltaSeconds, this.traffic.stopBoarding);
@@ -177,6 +183,8 @@ export class City extends BaseScene<CityWorld> {
     this.windowGlow.setNight(day.night);
     this.landmarks.setNight(day.night);
     this.trafficView.setNight(day.night);
+    this.life.setNight(day.night);
+    this.life.setHours(hours);
     return day;
   }
 
@@ -196,5 +204,6 @@ export class City extends BaseScene<CityWorld> {
     this.landmarks?.setSunAzimuth(azimuthDeg);
     this.crowdView?.setSunAzimuth(azimuthDeg);
     this.busStopsView?.setSunAzimuth(azimuthDeg);
+    this.life?.setSunAzimuth(azimuthDeg);
   }
 }

@@ -559,23 +559,52 @@ export const TRAFFIC = {
   },
 } as const;
 
+/** `dogs`: el primero de la vuelta pasea esa cantidad de perros. */
 export type PedestrianRoute =
-  | { kind: 'rect'; x0: number; z0: number; x1: number; z1: number; count: number }
-  | { kind: 'ellipse'; cx: number; cz: number; rx: number; rz: number; count: number }
+  | { kind: 'rect'; x0: number; z0: number; x1: number; z1: number; count: number; dogs?: number }
+  | { kind: 'ellipse'; cx: number; cz: number; rx: number; rz: number; count: number; dogs?: number }
   /** Cruzan la avenida por las sendas de un cruce y vuelven por la otra, esperando en los cordones. */
   | { kind: 'crossing'; x0: number; x1: number; zNorth: number; zSouth: number; intersection: number; count: number };
 
 export const PEDESTRIAN_ROUTES: readonly PedestrianRoute[] = [
   { kind: 'rect', x0: 46, z0: 24, x1: 48, z1: 268, count: 7 },
-  { kind: 'rect', x0: 92, z0: 24, x1: 94, z1: 268, count: 6 },
+  { kind: 'rect', x0: 92, z0: 24, x1: 94, z1: 268, count: 6, dogs: 1 },
   { kind: 'rect', x0: 66, z0: 46, x1: 74, z1: 134, count: 2 },
   { kind: 'rect', x0: 66, z0: 186, x1: 74, z1: 268, count: 2 },
-  { kind: 'rect', x0: 6, z0: 18, x1: 136, z1: 20, count: 4 },
+  { kind: 'rect', x0: 6, z0: 18, x1: 136, z1: 20, count: 4, dogs: 2 },
   // El paseo alrededor del Obelisco.
-  { kind: 'ellipse', cx: PLAZA.centerX, cz: PLAZA.cz, rx: 8, rz: 10, count: 5 },
+  { kind: 'ellipse', cx: PLAZA.centerX, cz: PLAZA.cz, rx: 8, rz: 10, count: 5, dogs: 1 },
   // Cruzan la avenida en A y en C (sobre las sendas, esquivando los postes de los semáforos).
   { kind: 'crossing', x0: 46, x1: 94, zNorth: 55.5, zSouth: 68.5, intersection: 0, count: 3 },
   { kind: 'crossing', x0: 46, x1: 94, zNorth: 211.5, zSouth: 224.5, intersection: 2, count: 3 },
+];
+
+/**
+ * Vida suelta por la ciudad: bandadas de palomas (plaza, vereda frente a la Torre y
+ * playa), el guía del spawn, el gato de un techo, la pareja de tango y la vuelta del
+ * flamenco alrededor del Obelisco.
+ */
+export const CITY_LIFE = {
+  flocks: [
+    { x: 66.5, z: 178, radius: 1.8, count: 7 },
+    { x: 40.5, z: 146, radius: 1.5, count: 5 },
+    { x: 30, z: 12, radius: 2.5, count: 6 },
+  ],
+  guide: { x: 63.5, z: 148.5 },
+  // En la esquina del techo bajo que da a la calle de TocApp: ningún edificio lo tapa.
+  cat: { x: 109, y: FLOOR_HEIGHT, z: 137 },
+  tango: { x: 67, z: 171 },
+  flamingoFlight: { cx: OBELISK.x, cz: OBELISK.z, radius: 18, height: 16 },
+} as const;
+
+/** Lo que dice el guía, de a dos renglones por globo. */
+export const GUIDE_PAGES: readonly (readonly [string, string])[] = [
+  ['¡HOLA! SOY TITO,', 'EL GUÍA DE VICE AIRES.'],
+  ['CAMINÁ CON LAS FLECHAS', 'O CON EL JOYSTICK.'],
+  ['CADA LUGAR CUENTA ALGO', 'DEL PORTFOLIO DE FER.'],
+  ['PARATE EN EL CÍRCULO', 'Y TOCÁ E PARA ENTRAR.'],
+  ['M ABRE EL MAPA', 'Y R GIRA LA CÁMARA.'],
+  ['VISITÁ LOS 8 LUGARES', 'Y DESBLOQUEÁS EL CV.'],
 ];
 
 /** Textos de los carteles de la ciudad (la fuente pixel tiene que poder dibujarlos). */

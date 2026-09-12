@@ -350,6 +350,28 @@ export function argentineFlag(p: Palette) {
   return canvas;
 }
 
+/** Globo de diálogo con dos renglones por página; cada página es un frame con su propio contorno. */
+export function speechBubble(p: Palette, pages: readonly (readonly string[])[]) {
+  const lineWidth = Math.max(...pages.flat().map((text) => measureText(text)));
+  const W = lineWidth + 12;
+  const bodyHeight = 25;
+  const H = bodyHeight + 6;
+  const canvas = paintCanvas(W * pages.length, H, (painter) => {
+    pages.forEach((lines, page) => {
+      const ox = page * W;
+      painter.rect(ox + 2, 1, W - 4, bodyHeight, p.cream);
+      painter.rect(ox + 1, 2, W - 2, bodyHeight - 2, p.cream);
+      const mid = ox + Math.floor(W / 2);
+      painter.rect(mid - 2, bodyHeight + 1, 5, 2, p.cream);
+      painter.rect(mid - 1, bodyHeight + 3, 3, 1, p.cream);
+      painter.px(mid, bodyHeight + 4, p.cream);
+      lines.forEach((text, line) => drawText(painter, text, ox + Math.round((W - measureText(text)) / 2), 5 + line * 10, p.night));
+    });
+  });
+  outlineCanvas(canvas, p.line);
+  return canvas;
+}
+
 /** Flamenco parado en un semáforo: dos frames (apoya una pata o las dos). */
 export function flamingo(p: Palette) {
   const W = 22;

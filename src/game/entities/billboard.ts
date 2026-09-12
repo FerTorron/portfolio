@@ -67,6 +67,12 @@ export class Billboard {
     this.setFrame(0);
   }
 
+  /** Mueve la base (sin redondear) y la vuelve a alinear a la grilla: carteles que vuelan. */
+  setPosition(x: number, y: number, z: number, iso: IsoCamera) {
+    this.base.set(x, y, z);
+    this.setView(iso);
+  }
+
   setFrame(frame: number) {
     this.texture.offset.x = (frame % this.frames) / this.frames;
   }

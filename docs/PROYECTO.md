@@ -596,6 +596,34 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
 - **Variantes nuevas:** descapotable coral con asientos a la vista y un colectivo
   negro fileteado con volutas y filetes de colores.
 
+### Personaje y NPCs
+
+- **Estilo además de colores:** peinado (corto, largo, rulos, rapado), gorro (gorra o
+  sombrero), contextura (media o robusta) y abajo (pantalón, short o pollera). Cada
+  combinación es una hoja distinta (`createCharacterSheet`), compartida por estilo
+  (`cachedCharacterSheet`); cambiar el estilo reemplaza la imagen de la textura del
+  sprite. Se guarda con el personaje; lo guardado antes de los estilos sigue valiendo.
+- **Cuarto color editable:** el pantalón usa colores índice cian (`#00ffff`/`#008080`),
+  que no chocan con los otros tres ni con ningún token.
+- **NPCs variados** (`city/npc-looks.ts`): estilo y colores salen de la semilla de cada
+  peatón, así la ciudad es siempre la misma.
+
+### Vida en la ciudad
+
+- **Perros:** el primero de algunas vueltas (costanera, vereda este, paseo del
+  Obelisco) pasea uno o dos perros que siguen su recorrido un poco atrás y al costado
+  (`Pedestrians.trail`).
+- **Palomas** (`city/pigeons.ts`, puro con tests): tres bandadas (plaza, vereda de la
+  Torre, playa). Si el jugador se acerca, la bandada entera sale volando lejos de él,
+  desaparece y vuelve a bajar a su lugar cuando se fue.
+- **Tito, el guía:** parado junto al spawn; con el jugador cerca lo mira y le explica
+  el juego en un globo de páginas (fuente pixel, con `¡`, `?` y `,` agregados). El
+  globo no usa profundidad: no lo tapan las letras ni el Obelisco.
+- **Secretos** (`city/secrets.ts`, puro con tests): un gato en un techo bajo que mueve
+  la cola, maúlla si el jugador pasa cerca y duerme de noche; el flamenco del semáforo
+  sale a dar una vuelta alrededor del Obelisco si el jugador se queda quieto 15 s cerca;
+  una pareja baila tango en la plaza entre las 3 y las 4 de la mañana.
+
 ### Verificación
 
 - Panel de debug: siempre en dev, en producción con `?debug`. "Verificar píxeles"
