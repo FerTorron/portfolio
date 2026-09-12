@@ -1,10 +1,17 @@
 import { useEffect, useId, useState } from 'react';
 import type { DayClock } from '@/game/world/day-clock';
 import { periodAt } from '@/game/world/daylight';
+import type { Clima, Weather } from '@/game/world/weather';
 
 interface Props {
   clock: DayClock;
+  weather: Weather;
 }
+
+const CLIMAS: readonly { valor: Clima; label: string }[] = [
+  { valor: 'despejado', label: 'Despejado' },
+  { valor: 'lluvia', label: 'Lluvia' },
+];
 
 const VELOCIDADES = [
   { valor: 1, label: 'Real' },
@@ -41,8 +48,9 @@ function Icono({ noche }: { noche: boolean }) {
 }
 
 /** Reloj arriba a la derecha: la luz de la ciudad sigue esta hora. Se despliega para jugar con ella. */
-export default function Clock({ clock }: Props) {
+export default function Clock({ clock, weather }: Props) {
   const [minutos, setMinutos] = useState(() => Math.floor(clock.minutes()));
+  const [clima, setClima] = useState<Clima>(weather.clima);
   const [velocidad, setVelocidad] = useState(clock.speed);
   const [enVivo, setEnVivo] = useState(true);
   const [abierto, setAbierto] = useState(false);
@@ -53,11 +61,12 @@ export default function Clock({ clock }: Props) {
       setMinutos(Math.floor(clock.minutes()));
       setVelocidad(clock.speed);
       setEnVivo(clock.isLive());
+      setClima(weather.clima);
     };
     leer();
     const timer = window.setInterval(leer, 250);
     return () => window.clearInterval(timer);
-  }, [clock]);
+  }, [clock, weather]);
 
   const hora = `${String(Math.floor(minutos / 60)).padStart(2, '0')}:${String(minutos % 60).padStart(2, '0')}`;
   const periodo = periodAt(minutos / 60);
@@ -129,6 +138,23 @@ export default function Clock({ clock }: Props) {
             {ATAJOS.map((atajo) => (
               <button key={atajo.label} type="button" onClick={() => mover(atajo.minutos)} className={boton}>
                 {atajo.label}
+              </button>
+            ))}
+          </div>
+          <div className="flex flex-wrap items-center gap-1" role="group" aria-label="Clima">
+            <span className="font-mono text-xs">Clima:</span>
+            {CLIMAS.map((c) => (
+              <button
+                key={c.valor}
+                type="button"
+                aria-pressed={clima === c.valor}
+                onClick={() => {
+                  weather.set(c.valor);
+                  setClima(c.valor);
+                }}
+                className={boton}
+              >
+                {c.label}
               </button>
             ))}
           </div>

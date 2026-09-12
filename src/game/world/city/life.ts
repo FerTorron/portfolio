@@ -17,7 +17,8 @@ import { CharacterSprite } from '@/game/entities/sprite';
 import { SPRITE_DEPTH_BIAS } from '../scene';
 import { CAT_FRAME, FLYING_FLAMINGO_FRAME, PIGEON_FRAME, catSheet, flyingFlamingo, pigeonSheet } from './animals';
 import * as art from './art';
-import { CITY_LIFE, GUIDE_PAGES, type CityProps } from './layout';
+import { BEACH, CHORI_CART, CITY_LIFE, GUIDE_PAGES, type CityProps } from './layout';
+import { npcLook } from './npc-looks';
 import { Pigeons, isFlying, isVisible } from './pigeons';
 import { FlamingoFlight, catFrame, tangoTime } from './secrets';
 
@@ -60,6 +61,8 @@ export class CityLife {
   private readonly flight: FlamingoFlight | null = null;
   private readonly tango: [CharacterSprite, CharacterSprite];
   private readonly boards: Billboard[] = [];
+  private readonly statics: { sprite: CharacterSprite; base: THREE.Vector3; facing: Facing }[] = [];
+  private readonly rod: Billboard;
   private readonly sprites: CharacterSprite[] = [];
   private readonly right = new THREE.Vector3();
   private readonly up = new THREE.Vector3();
@@ -152,6 +155,25 @@ export class CityLife {
     this.sprites.push(...this.tango);
     for (const dancer of this.tango) dancer.object.visible = false;
 
+    // Gente quieta: bañistas, el pescador con su caña y el parrillero del carrito.
+    BEACH.people.forEach((person, i) => {
+      const { style, swap } = npcLook(p, 700 + i);
+      const sprite = character(p, { ...style, bottom: 'short', hat: i % 2 === 0 ? 'sombrero' : 'ninguno' }, swap, 'banista');
+      this.statics.push({ sprite, base: new THREE.Vector3(person.x, 0, person.z), facing: person.facing });
+    });
+    this.statics.push({
+      sprite: character(p, { hair: 'corto', hat: 'gorra', build: 'robusto', bottom: 'pantalon' }, { skin: p.sand, shirt: p.sky, hair: p.line, pants: p.panel }, 'pescador'),
+      base: new THREE.Vector3(BEACH.fisherman.x, 0, BEACH.fisherman.z),
+      facing: 'left',
+    });
+    this.rod = this.board({ canvas: art.fishingRod(p), frames: 2, iso, x: BEACH.fisherman.x, y: 0.6, z: BEACH.fisherman.z, lit: true, castShadow: false, name: 'cana', offsetRight: -1.3 });
+    this.statics.push({
+      sprite: character(p, { hair: 'rulos', hat: 'ninguno', build: 'robusto', bottom: 'pantalon' }, { skin: p.orange, shirt: p.cream, hair: p.night, pants: p.line }, 'parrillero'),
+      base: new THREE.Vector3(CHORI_CART.x + 0.3, 0, CHORI_CART.z - 1),
+      facing: 'down',
+    });
+    for (const { sprite } of this.statics) this.sprites.push(sprite);
+
     for (const sprite of this.sprites) this.objects.push(sprite.object);
     this.setView(iso);
   }
@@ -197,7 +219,9 @@ export class CityLife {
     const facing: Facing = !near || Math.abs(across) < 1 ? 'down' : across > 0 ? 'right' : 'left';
     this.guide.setFrame(0, FACINGS.indexOf(facing));
 
-    const catNear = Math.hypot(playerX - CITY_LIFE.cat.x, playerZ - CITY_LIFE.cat.z) < CAT_RANGE;
+    this.rod.setFrame(Math.floor(timeSeconds * 1.2));
+
+    const catNear =Math.hypot(playerX - CITY_LIFE.cat.x, playerZ - CITY_LIFE.cat.z) < CAT_RANGE;
     this.cat.setFrame(catFrame(timeSeconds, this.night > 0.5, catNear));
 
     if (this.flight && this.flamingo && this.flamingoFlying) {
@@ -231,6 +255,11 @@ export class CityLife {
     for (const board of this.boards) board.setView(iso);
     iso.snapToPixelGrid(this.guideBase, this.guide.object.position);
     this.guide.setCameraYaw(iso.yawDeg);
+    for (const { sprite, base, facing } of this.statics) {
+      iso.snapToPixelGrid(base, sprite.object.position);
+      sprite.setFrame(0, FACINGS.indexOf(facing));
+      sprite.setCameraYaw(iso.yawDeg);
+    }
   }
 
   setSunAzimuth(azimuthDeg: number) {

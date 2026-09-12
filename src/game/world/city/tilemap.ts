@@ -1,6 +1,8 @@
 import { CollisionGrid, type Rect } from '../collision';
 import {
   AVENUE,
+  BEACH,
+  CHORI_CART,
   CITY_LIFE,
   MAP,
   MEDIAN_HALF,
@@ -122,6 +124,12 @@ export function propRects(props: CityProps): Rect[] {
   rects.push(square(props.plaza.flag.x, props.plaza.flag.z, 0.3));
   // El guía no se deja atravesar.
   rects.push(square(CITY_LIFE.guide.x, CITY_LIFE.guide.z, 0.3));
+  // Costanera y carrito de choripán.
+  for (const umbrella of BEACH.umbrellas) rects.push(square(umbrella.x, umbrella.z, 0.3));
+  for (const person of BEACH.people) rects.push(square(person.x, person.z, 0.3));
+  rects.push({ minX: BEACH.tower.x - 1.6, maxX: BEACH.tower.x + 1.6, minZ: BEACH.tower.z - 1.5, maxZ: BEACH.tower.z + 1.5 });
+  rects.push(square(BEACH.fisherman.x, BEACH.fisherman.z, 0.35));
+  rects.push({ minX: CHORI_CART.x - 1.3, maxX: CHORI_CART.x + 1.3, minZ: CHORI_CART.z - 1.4, maxZ: CHORI_CART.z + 0.8 });
   return rects;
 }
 

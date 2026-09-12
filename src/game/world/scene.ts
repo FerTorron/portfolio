@@ -100,6 +100,8 @@ export interface GameScene {
   addDebugControls?(gui: GUI): void;
   /** Luz, niebla y luces de la ciudad para una hora del día (0 a 24). Solo escenas con ciclo de día. */
   setTimeOfDay?(hours: number): Daylight;
+  /** Intensidad de la lluvia (0 a 1). Solo escenas con clima. */
+  setWeather?(intensity: number): void;
   /** Bocinazos desde la última consulta (para el sonido). */
   consumeHonks?(): number;
   /** Lo que Engine.dispose no encuentra solo (texturas guardadas en uniforms). */

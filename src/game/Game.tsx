@@ -14,6 +14,7 @@ import MobileGate, { prefiereLectura } from './hud/MobileGate';
 import { createGameStore, estiloDe, type Personaje } from './state/store';
 import { City } from './world/city/city';
 import { DayClock } from './world/day-clock';
+import { Weather } from './world/weather';
 import { skyGradient } from './world/daylight';
 import type { MinimapData } from './world/minimap';
 import type { GameScene } from './world/scene';
@@ -40,6 +41,7 @@ export default function Game({ data }: Props) {
   const [tracker] = useState<PlayerTracker>(() => ({ x: 0, z: 0, yaw: CAMERA_YAW }));
   const [touchAxis] = useState<Axis>(() => ({ x: 0, y: 0 }));
   const [clock] = useState(() => new DayClock());
+  const [weather] = useState(() => new Weather());
   const [hasDaylight, setHasDaylight] = useState(false);
   const skyRef = useRef<HTMLDivElement>(null);
   const [minimap, setMinimap] = useState<MinimapData | null>(null);
@@ -97,7 +99,7 @@ export default function Game({ data }: Props) {
         if (skyRef.current) skyRef.current.style.background = skyGradient(day.sky);
       };
       applyTime();
-      if (debugEnabled()) Object.assign(window, { __viceAiresClock: clock });
+      if (debugEnabled()) Object.assign(window, { __viceAiresClock: clock, __viceAiresWeather: weather });
 
       let audio: GameAudio | null = null;
       try {
@@ -114,6 +116,9 @@ export default function Game({ data }: Props) {
         const touching = touchAxis.x !== 0 || touchAxis.y !== 0;
         const axis = !input.enabled ? STILL : touching ? touchAxis : input.axis();
         applyTime();
+        weather.update(dt);
+        scene.setWeather?.(weather.intensity);
+        audio?.setRain(scene.setWeather ? weather.intensity : 0);
         scene.update(dt, axis);
         const { x, z } = scene.player.position;
         tracker.x = x;
@@ -236,7 +241,7 @@ export default function Game({ data }: Props) {
       cancelAnimationFrame(raf);
       teardown?.();
     };
-  }, [clock, data, modo, store, touchAxis, tracker]);
+  }, [clock, data, modo, store, touchAxis, tracker, weather]);
 
   if (failed) {
     return (
@@ -264,6 +269,7 @@ export default function Game({ data }: Props) {
         tracker={tracker}
         touchAxis={touchAxis}
         clock={hasDaylight ? clock : null}
+        weather={weather}
         onInteract={() => interactRef.current()}
         onRotate={(direction) => rotateRef.current(direction)}
       />

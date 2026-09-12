@@ -5,7 +5,10 @@ import { UBICACIONES } from '@/lib/ubicaciones';
 import { footprintRect, reachableCells } from '../collision';
 import { MIN_ZONE_SEPARATION } from '../zones';
 import {
+  BEACH,
+  CHORI_CART,
   CITY_LIFE,
+  ROOFTOP_ADS,
   CITY_SPAWN,
   CITY_ZONES,
   GUIDE_PAGES,
@@ -148,6 +151,17 @@ describe('datos de la ciudad', () => {
 
   it('la fuente pixel puede dibujar todos los carteles y lo que dice el guía', () => {
     for (const text of [...SIGN_TEXTS, ...GUIDE_PAGES.flat()]) expect(canRender(text), text).toBe(true);
+  });
+
+  it('la playa, el pescador y el carrito quedan donde corresponde', () => {
+    for (const umbrella of BEACH.umbrellas) expect(tile(umbrella.x, umbrella.z), `sombrilla en ${umbrella.x}`).toBe(TILE.SAND);
+    for (const person of BEACH.people) expect(tile(person.x, person.z), `bañista en ${person.x}`).toBe(TILE.SAND);
+    expect(tile(BEACH.tower.x, BEACH.tower.z)).toBe(TILE.SAND);
+    expect(tile(BEACH.fisherman.x, BEACH.fisherman.z)).toBe(TILE.PROMENADE);
+    expect(ISLAND_TILES.has(tile(CHORI_CART.x, CHORI_CART.z))).toBe(true);
+    const beside = city.collision.cellAt(CHORI_CART.x, CHORI_CART.z + 2);
+    expect(reachable.has(`${beside.col},${beside.row}`)).toBe(true);
+    for (const text of [...ROOFTOP_ADS.map((ad) => ad.text), 'CHORIPÁN', 'VICE AIRES']) expect(canRender(text), text).toBe(true);
   });
 
   it('palomas, guía, gato y pareja de tango quedan en lugares libres', () => {

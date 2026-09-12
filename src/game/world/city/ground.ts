@@ -140,6 +140,14 @@ const PAINTERS: Partial<Record<number, TilePainter>> = {
     r(1, 0, 6, 16, p.cream);
     r(9, 0, 6, 16, p.cream);
   },
+  // Rambla de madera: tablas a lo largo de z, de frente a quien camina por la costanera.
+  [TILE.BOARDWALK]: (d, r, p) => {
+    r(0, 0, 16, 16, p.amber);
+    for (const x of [3, 7, 11, 15]) r(x, 0, 1, 16, p.orange);
+    d(1, 5, p.orange);
+    d(9, 12, p.orange);
+    d(13, 3, p.cream);
+  },
   [TILE.CROSSWALK_X]: (d, r, p) => {
     asphalt(d, r, p);
     r(0, 1, 16, 6, p.cream);
@@ -239,6 +247,10 @@ uniform vec2 uPlazaOrigin;
 uniform vec2 uPlazaSize;
 uniform vec4 uFadeEdges;
 uniform float uWaterFrame;
+uniform float uRain;
+uniform float uRainTime;
+uniform vec3 uPuddle;
+uniform vec3 uPuddleLight;
 varying vec2 vTileWorld;
 
 // Umbral de Bayer 4×4 para el fundido tramado.
@@ -299,6 +311,24 @@ vec2 atlasUv = vec2(
   1.0 - (atlasCell.y * ${f(TILE_PX)} + tileTexel.y + 0.5) / ${f(ATLAS_ROWS * TILE_PX)}
 );
 diffuseColor *= texture2D(uTileAtlas, atlasUv);
+
+// Lluvia: calzadas y veredas se oscurecen y aparecen charcos que reflejan el cielo.
+if (uRain > 0.01 && tileId != ${f(TILE.WATER)} && tileId != ${f(TILE.SAND)} && tileId != ${f(TILE.WET_SAND)} && tileId != ${f(TILE.LAWN)} && tileId != ${f(TILE.FLOWERS)} && tileId != ${f(TILE.BUILDING)}) {
+  diffuseColor.rgb *= 1.0 - 0.22 * uRain;
+  vec2 texel = floor(vTileWorld * ${f(TILE_PX)}) / ${f(TILE_PX)};
+  vec2 block = floor(texel / 3.0);
+  float seed = fract(sin(dot(block, vec2(12.9898, 78.233))) * 43758.5453);
+  if (seed < 0.28) {
+    vec2 center = (block + 0.5) * 3.0 + vec2(fract(seed * 17.0) - 0.5, fract(seed * 31.0) - 0.5);
+    vec2 d = (texel - center) / vec2(0.9 + seed, 0.55 + seed * 0.8);
+    float r = dot(d, d);
+    if (r < uRain) {
+      // Anillos de gotas tramados sobre el reflejo.
+      float ring = fract(r * 6.0 - uRainTime * 1.5);
+      diffuseColor.rgb = ring < 0.12 ? uPuddleLight : uPuddle;
+    }
+  }
+}
 `;
 
 function idsTexture(grid: TileGrid) {
@@ -324,6 +354,10 @@ export class CityGround {
     uPlazaSize: { value: THREE.Vector2 };
     uFadeEdges: { value: THREE.Vector4 };
     uWaterFrame: { value: number };
+    uRain: { value: number };
+    uRainTime: { value: number };
+    uPuddle: { value: THREE.Color };
+    uPuddleLight: { value: THREE.Color };
   };
 
   constructor(grid: TileGrid, plaza: TileGrid, p: Palette) {
@@ -337,6 +371,11 @@ export class CityGround {
       uPlazaSize: { value: new THREE.Vector2(plaza.width, plaza.depth) },
       uFadeEdges: { value: new THREE.Vector4() },
       uWaterFrame: { value: 0 },
+      uRain: { value: 0 },
+      uRainTime: { value: 0 },
+      // Reflejo del cielo en el charco: mezcla de dos tokens, como las sombras.
+      uPuddle: { value: new THREE.Color(p.panel).lerp(new THREE.Color(p.sky), 0.45) },
+      uPuddleLight: { value: new THREE.Color(p.sky) },
     };
 
     const material = new THREE.MeshLambertMaterial({ color: 0xffffff });
@@ -360,6 +399,13 @@ export class CityGround {
   update(timeSeconds: number) {
     // Tres frames de olas a paso lento: cambian píxeles enteros, no hay desplazamiento suave.
     this.uniforms.uWaterFrame.value = Math.floor(timeSeconds * 2.5) % 3;
+    // Los anillos de los charcos avanzan de a pasos, como el agua.
+    this.uniforms.uRainTime.value = Math.floor(timeSeconds * 6) / 6;
+  }
+
+  /** 0 seco, 1 lluvia plena: piso oscuro y charcos que crecen con la intensidad. */
+  setRain(amount: number) {
+    this.uniforms.uRain.value = amount;
   }
 
   /** Qué bordes del mapa se desvanecen: los que quedan al fondo de la vista. */

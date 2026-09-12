@@ -132,6 +132,37 @@ export function cityAmbience(seconds = 8) {
   return normalize(out, 0.5);
 }
 
+/** Lluvia: siseo de ruido filtrado con gotas sueltas. Se cruza el final con el principio. */
+export function rain(seconds = 6) {
+  const length = samplesFor(seconds);
+  const seam = samplesFor(0.5);
+  const raw = new Float32Array(length + seam);
+  const random = noise(23);
+  let hiss = 0;
+  let low = 0;
+  for (let i = 0; i < raw.length; i++) {
+    hiss += 0.55 * (random() - hiss);
+    low += 0.04 * (random() - low);
+    raw[i] = hiss * 0.5 + low * 0.8;
+  }
+  const dropLength = samplesFor(0.012);
+  for (let k = 0; k < Math.round(seconds * 14); k++) {
+    const offset = Math.floor(((random() + 1) / 2) * (raw.length - dropLength));
+    const amplitude = 0.15 + ((random() + 1) / 2) * 0.35;
+    for (let i = 0; i < dropLength; i++) {
+      const j = offset + i;
+      raw[j] = (raw[j] ?? 0) + random() * amplitude * Math.exp(-i / (dropLength / 4));
+    }
+  }
+  const out = new Float32Array(length);
+  for (let i = 0; i < length; i++) {
+    const tail = i < seam ? (raw[length + i] ?? 0) * (1 - i / seam) : 0;
+    const head = (raw[i] ?? 0) * (i < seam ? i / seam : 1);
+    out[i] = head + tail;
+  }
+  return normalize(out, 0.5);
+}
+
 /** WAV PCM de 16 bits mono. */
 export function encodeWav(samples: Float32Array, sampleRate = SAMPLE_RATE) {
   const bytes = new Uint8Array(44 + samples.length * 2);

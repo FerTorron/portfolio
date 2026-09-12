@@ -41,6 +41,7 @@ export const TILE = {
   FLOWERS: 21,
   /** Senda peatonal sobre la vereda de una esquina: las franjas corren a lo largo de x. */
   CROSSWALK_X: 22,
+  BOARDWALK: 23,
 } as const;
 
 export type TileId = (typeof TILE)[keyof typeof TILE];
@@ -165,7 +166,9 @@ export function buildRegions(): Region[] {
     { x0: MAP.minX, z0: MAP.minZ, x1: 0, z1: MAP.maxZ, tile: TILE.WATER },
     { x0: 0, z0: MAP.minZ, x1: MAP.maxX, z1: 4, tile: TILE.WATER },
     { x0: 0, z0: 4, x1: MAP.maxX, z1: 6, tile: TILE.WET_SAND },
-    { x0: 0, z0: 6, x1: MAP.maxX, z1: 16, tile: TILE.SAND },
+    { x0: 0, z0: 6, x1: MAP.maxX, z1: 14, tile: TILE.SAND },
+    // Rambla de madera entre la arena y la costanera: la usa el skater.
+    { x0: 0, z0: 14, x1: MAP.maxX, z1: 16, tile: TILE.BOARDWALK },
     { x0: 0, z0: 16, x1: MAP.maxX, z1: 22, tile: TILE.PROMENADE },
     { x0: 0, z0: 22, x1: 4, z1: MAP.maxZ, tile: TILE.PROMENADE },
     // Calles laterales
@@ -559,9 +562,12 @@ export const TRAFFIC = {
   },
 } as const;
 
-/** `dogs`: el primero de la vuelta pasea esa cantidad de perros. */
+/**
+ * `dogs`: el primero de la vuelta pasea esa cantidad de perros. `speed` fija la
+ * velocidad de todos; con `skater` van en tabla.
+ */
 export type PedestrianRoute =
-  | { kind: 'rect'; x0: number; z0: number; x1: number; z1: number; count: number; dogs?: number }
+  | { kind: 'rect'; x0: number; z0: number; x1: number; z1: number; count: number; dogs?: number; speed?: number; skater?: boolean }
   | { kind: 'ellipse'; cx: number; cz: number; rx: number; rz: number; count: number; dogs?: number }
   /** Cruzan la avenida por las sendas de un cruce y vuelven por la otra, esperando en los cordones. */
   | { kind: 'crossing'; x0: number; x1: number; zNorth: number; zSouth: number; intersection: number; count: number };
@@ -572,6 +578,8 @@ export const PEDESTRIAN_ROUTES: readonly PedestrianRoute[] = [
   { kind: 'rect', x0: 66, z0: 46, x1: 74, z1: 134, count: 2 },
   { kind: 'rect', x0: 66, z0: 186, x1: 74, z1: 268, count: 2 },
   { kind: 'rect', x0: 6, z0: 18, x1: 136, z1: 20, count: 4, dogs: 2 },
+  // Skater ida y vuelta por la rambla.
+  { kind: 'rect', x0: 6, z0: 14.6, x1: 134, z1: 15.4, count: 1, speed: 6, skater: true },
   // El paseo alrededor del Obelisco.
   { kind: 'ellipse', cx: PLAZA.centerX, cz: PLAZA.cz, rx: 8, rz: 10, count: 5, dogs: 1 },
   // Cruzan la avenida en A y en C (sobre las sendas, esquivando los postes de los semáforos).
@@ -591,11 +599,50 @@ export const CITY_LIFE = {
     { x: 30, z: 12, radius: 2.5, count: 6 },
   ],
   guide: { x: 63.5, z: 148.5 },
-  // En la esquina del techo bajo que da a la calle de TocApp: ningún edificio lo tapa.
-  cat: { x: 109, y: FLOOR_HEIGHT, z: 137 },
+  // En el borde del techo bajo que da a la calle de TocApp: ningún edificio lo tapa y
+  // desde la zona de TocApp se ve al costado, no encima del jugador.
+  cat: { x: 102.8, y: FLOOR_HEIGHT, z: 137 },
   tango: { x: 67, z: 171 },
   flamingoFlight: { cx: OBELISK.x, cz: OBELISK.z, radius: 18, height: 16 },
 } as const;
+
+/**
+ * Costanera: sombrillas (dos colores por sombrilla), la torre de guardavidas, un
+ * pescador en el borde oeste y gente tomando sol. Lejos de palmeras, faroles y bancos.
+ */
+export const BEACH = {
+  umbrellas: [
+    { x: 16.5, z: 9.5, colors: ['pink', 'cream'] },
+    { x: 33.5, z: 8.5, colors: ['teal', 'cream'] },
+    { x: 50.5, z: 10, colors: ['amber', 'coral'] },
+    { x: 93, z: 9, colors: ['sky', 'cream'] },
+    { x: 110, z: 10, colors: ['pink', 'amber'] },
+    { x: 124.5, z: 8.5, colors: ['teal', 'pink'] },
+  ],
+  tower: { x: 64, z: 9 },
+  fisherman: { x: 1.5, z: 96 },
+  people: [
+    { x: 18.5, z: 11.5, facing: 'up' },
+    { x: 35.5, z: 10.5, facing: 'left' },
+    { x: 95, z: 11, facing: 'up' },
+    { x: 112, z: 12, facing: 'right' },
+  ],
+} as const satisfies {
+  umbrellas: readonly { x: number; z: number; colors: readonly [PaletteToken, PaletteToken] }[];
+  tower: { x: number; z: number };
+  fisherman: { x: number; z: number };
+  people: readonly { x: number; z: number; facing: 'up' | 'down' | 'left' | 'right' }[];
+};
+
+/** Carrito de choripán en la punta sur de la plaza, con su parrillero. */
+export const CHORI_CART = { x: 75, z: 173 } as const;
+
+/** Carteles en los techos del relleno del este: se ven por arriba de la fila de la avenida. */
+export const ROOFTOP_ADS = [
+  { z: 92, text: 'FM VICE 98.3' },
+  { z: 190, text: 'HELADOS MIAMI' },
+  { z: 255, text: 'CAFÉ CORTADO' },
+] as const;
 
 /** Lo que dice el guía, de a dos renglones por globo. */
 export const GUIDE_PAGES: readonly (readonly [string, string])[] = [

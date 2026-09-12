@@ -17,6 +17,7 @@ const TILE_TOKENS: Partial<Record<number, PaletteToken>> = {
   [TILE.DASH_Z]: 'panel',
   [TILE.CROSSWALK]: 'panel',
   [TILE.CROSSWALK_X]: 'panel',
+  [TILE.BOARDWALK]: 'amber',
   [TILE.BUS_LANE]: 'panel',
   [TILE.STOP_LINE]: 'panel',
   [TILE.STREET]: 'panel',

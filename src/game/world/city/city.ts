@@ -15,7 +15,8 @@ import { CityLife } from './life';
 import { EdgeFade } from '../edge-fade';
 import { CITY_SPAWN, CITY_ZONES, EDGE_FADE, MAP } from './layout';
 import { buildMinimapData } from './minimap-data';
-import { createCityPalms } from './palm';
+import { createCityPalms, type PalmWind } from './palm';
+import { Rain } from './rain';
 import { Pedestrians } from './pedestrians';
 import { PedestriansView } from './pedestrians-view';
 import { buildCityData, type CityData } from './tilemap';
@@ -61,6 +62,12 @@ export class City extends BaseScene<CityWorld> {
   private readonly ground: CityGround;
   private readonly landmarks: Landmarks;
   private readonly life: CityLife;
+  private readonly palmWind: PalmWind;
+  private readonly rain: Rain;
+  private rainAmount = 0;
+  /** Lluvia con la que se calculó la luz por última vez, y la hora. */
+  private litRain = 0;
+  private lastHours = 18;
   private readonly trafficView: TrafficView;
   private readonly crowdView: PedestriansView;
   private readonly busStopsView: BusStopsView;
@@ -83,8 +90,11 @@ export class City extends BaseScene<CityWorld> {
     scene.add(this.ground.mesh);
     const buildingsMesh = createBuildingsMesh(buildings, createFacadeAtlas(this.palette));
     scene.add(buildingsMesh);
-    const palms = createCityPalms(this.palette, props.palms);
+    const { mesh: palms, wind } = createCityPalms(this.palette, props.palms);
+    this.palmWind = wind;
     scene.add(palms);
+    this.rain = new Rain(this.palette);
+    for (const object of this.rain.objects) scene.add(object);
 
     this.landmarks = createLandmarks(this.palette, engine.iso, buildings, props);
     this.lastViewYaw = engine.iso.yawDeg;
@@ -136,6 +146,9 @@ export class City extends BaseScene<CityWorld> {
     const iso = this.engine.iso;
     this.ground.update(this.time);
     this.landmarks.update(this.time);
+    // Con lluvia sopla más: las copas se mueven hasta tres píxeles.
+    this.palmWind.update(this.time, 0.35 + 0.65 * this.rainAmount, iso.yawDeg);
+    this.rain.update(deltaSeconds, iso);
     if (iso.yawDeg !== this.lastViewYaw) {
       this.landmarks.setView(iso);
       this.busStopsView.setView(iso);
@@ -167,17 +180,32 @@ export class City extends BaseScene<CityWorld> {
     this.edgeFade.setYaw(yawDeg);
   }
 
+  /** Lluvia: piso mojado, gotas, paraguas, viento, tránsito más lento y luz apagada. */
+  setWeather(intensity: number) {
+    if (Math.abs(intensity - this.rainAmount) < 1e-4) return;
+    this.rainAmount = intensity;
+    this.ground.setRain(intensity);
+    this.rain.setAmount(intensity);
+    this.crowdView.setRain(intensity);
+    this.traffic.speedFactor = 1 - 0.35 * intensity;
+    if (Math.abs(intensity - this.litRain) > 0.05 || intensity === 0 || intensity === 1) this.setTimeOfDay(this.lastHours);
+  }
+
   setTimeOfDay(hours: number) {
+    this.lastHours = hours;
+    this.litRain = this.rainAmount;
     const day = daylightAt(hours, this.palette);
+    const r = this.rainAmount;
     const light = this.settings.light;
     light.elevation = day.elevation;
     light.azimuth = day.azimuth;
     light.color = day.sunColor;
-    light.intensity = day.intensity;
-    light.fillIntensity = day.fillIntensity;
+    // Nublado: el sol pierde fuerza y la niebla se vuelve celeste.
+    light.intensity = day.intensity * (1 - 0.5 * r);
+    light.fillIntensity = day.fillIntensity * (1 - 0.15 * r);
     light.fillSky = day.fillSky;
     light.fillGround = day.fillGround;
-    this.settings.fog.color = day.fog;
+    this.settings.fog.color = r > 0 ? `#${new THREE.Color(day.fog).lerp(new THREE.Color(this.palette.sky), 0.35 * r).getHexString()}` : day.fog;
     this.applyLight();
     this.applyFog();
     this.windowGlow.setNight(day.night);

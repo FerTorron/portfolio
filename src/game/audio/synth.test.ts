@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { SAMPLE_RATE, arpeggio, blip, cityAmbience, encodeWav, footstep, horn, wavDataUri } from './synth';
+import { SAMPLE_RATE, arpeggio, blip, cityAmbience, encodeWav, footstep, horn, rain, wavDataUri } from './synth';
 
 const peak = (samples: Float32Array) => samples.reduce((max, s) => Math.max(max, Math.abs(s)), 0);
 
@@ -10,6 +10,7 @@ describe('síntesis de sonidos', () => {
     ['arpegio', arpeggio(523, [0, 4, 7, 12])],
     ['bocina', horn()],
     ['ambiente', cityAmbience(2)],
+    ['lluvia', rain(2)],
   ])('%s tiene señal, sin NaN ni recorte', (_, samples) => {
     expect(samples.length).toBeGreaterThan(0);
     expect(samples.every((s) => Number.isFinite(s))).toBe(true);

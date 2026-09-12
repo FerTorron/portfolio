@@ -39,6 +39,7 @@ export interface Pedestrian {
   readonly look: number;
   /** Perros que pasea (siguen su recorrido un poco atrás). */
   readonly dogs: number;
+  readonly skater: boolean;
   distance: number;
   speed: number;
   /** Distancia caminada, para la animación. */
@@ -101,9 +102,11 @@ export class Pedestrians {
       const spacing = loop.length / route.count;
       const people: Pedestrian[] = [];
       for (let i = 0; i < route.count; i++) {
+        const walking = 1.3 + random() * 0.8;
         const person: Pedestrian = {
           route: routeIndex,
-          maxSpeed: 1.3 + random() * 0.8,
+          maxSpeed: route.kind === 'rect' && route.speed !== undefined ? route.speed : walking,
+          skater: route.kind === 'rect' && route.skater === true,
           look: Math.floor(random() * 4096),
           dogs: i === 0 && route.kind !== 'crossing' ? (route.dogs ?? 0) : 0,
           distance: i * spacing + random() * Math.max(0, spacing - PERSONAL_SPACE * 2) * 0.5,

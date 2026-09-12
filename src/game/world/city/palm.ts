@@ -76,8 +76,48 @@ function palmGeometry() {
   return geometry;
 }
 
+/**
+ * Viento: la copa se corre de a píxeles enteros sobre el eje derecho de la pantalla,
+ * más arriba más, con un paso de tiempo fijo. Cada palmera tiene su fase según dónde está.
+ */
+const WIND_GLSL_PARS = /* glsl */ `
+uniform float uWindTime;
+uniform float uWind;
+uniform vec3 uWindRight;
+`;
+
+const WIND_GLSL = /* glsl */ `
+#include <begin_vertex>
+float windPhase = instanceMatrix[3][0] * 0.37 + instanceMatrix[3][2] * 0.23;
+float windHeight = max(0.0, position.y - 5.0) / 6.0;
+float windShift = sin(uWindTime * 1.6 + windPhase) * uWind * windHeight * windHeight;
+transformed += uWindRight * (floor(windShift * 3.0 + 0.5) / 16.0);
+`;
+
+export interface PalmWind {
+  update(timeSeconds: number, strength: number, yawDeg: number): void;
+}
+
+function attachWind(material: THREE.MeshLambertMaterial): PalmWind {
+  const uniforms = { uWindTime: { value: 0 }, uWind: { value: 0.35 }, uWindRight: { value: new THREE.Vector3(1, 0, 0) } };
+  material.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = WIND_GLSL_PARS + shader.vertexShader.replace('#include <begin_vertex>', WIND_GLSL);
+  };
+  return {
+    update(timeSeconds, strength, yawDeg) {
+      // Cuatro pasos por segundo: el movimiento salta de a un píxel, como en un sprite animado.
+      uniforms.uWindTime.value = Math.floor(timeSeconds * 4) / 4;
+      uniforms.uWind.value = strength;
+      const yaw = (yawDeg * Math.PI) / 180;
+      uniforms.uWindRight.value.set(Math.cos(yaw), 0, -Math.sin(yaw));
+    },
+  };
+}
+
 export function createCityPalms(p: Palette, positions: readonly (readonly [number, number])[]) {
   const material = new THREE.MeshLambertMaterial({ map: canvasTexture(paintPalm(p)), alphaTest: 0.5 });
+  const wind = attachWind(material);
   const mesh = new THREE.InstancedMesh(palmGeometry(), material, positions.length);
   const matrix = new THREE.Matrix4();
   positions.forEach(([x, z], i) => mesh.setMatrixAt(i, matrix.makeTranslation(x, 0, z)));
@@ -86,5 +126,5 @@ export function createCityPalms(p: Palette, positions: readonly (readonly [numbe
   mesh.name = 'palmeras';
   mesh.castShadow = true;
   mesh.receiveShadow = true;
-  return mesh;
+  return { mesh, wind };
 }

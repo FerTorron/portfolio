@@ -624,6 +624,38 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
   sale a dar una vuelta alrededor del Obelisco si el jugador se queda quieto 15 s cerca;
   una pareja baila tango en la plaza entre las 3 y las 4 de la mañana.
 
+### Costanera, plaza y techos
+
+- **Playa:** sombrillas de dos colores con lonas, torre de guardavidas rosa y celeste,
+  bañistas, una rambla de madera (`TILE.BOARDWALK`) entre la arena y la costanera con
+  un skater que va y viene (recorrido de peatón con `speed` y `skater`), y un pescador
+  con caña en el borde oeste.
+- **Carrito de choripán** en la punta sur de la plaza: caja, parrilla, toldo, cartel,
+  humo animado y el parrillero.
+- **Techos:** según el edificio, antena, soga con ropa colgada o macetas sobre el
+  borde +x, donde nunca caen los tanques. Tres carteles de neón en los techos del
+  relleno del este, con marcas inventadas.
+- **Mural** en la medianera del edificio de 5 pisos que da al cruce A: atardecer con
+  el Obelisco, palmeras, sol retro y "VICE AIRES". Un plano con textura apenas delante
+  de la cara +z, desde el primer piso (más arriba quedaba fuera de cuadro).
+
+### Lluvia y viento
+
+- **Clima** (`world/weather.ts`, puro con tests): despejado o lluvia, elegido en el
+  panel del reloj. La intensidad va de 0 a 1 en 4 s y todo la sigue.
+- **Gotas** (`city/rain.ts`): rayitas de 1×6 píxeles alrededor del foco, redondeadas a
+  la grilla y de frente a la cámara, con salpicaduras al tocar el piso. Sus
+  coordenadas son fijas en el mundo y se repiten alrededor del foco: no resbalan al
+  caminar.
+- **Piso mojado:** el shader oscurece calzadas y veredas y dibuja charcos por bloques
+  de 3 u que crecen con la intensidad, con anillos de gotas a pasos de tiempo.
+- **Ciudad bajo la lluvia:** el sol pierde la mitad de su fuerza y la niebla se vuelve
+  celeste; dos de cada tres peatones abren el paraguas; el tránsito anda un 35% más
+  lento; suena un loop de lluvia sintetizado.
+- **Viento en las palmeras:** la copa se corre de a píxeles enteros sobre el eje
+  derecho de la pantalla, cuatro pasos por segundo, con fase propia por palmera. Con
+  lluvia sopla más fuerte.
+
 ### Verificación
 
 - Panel de debug: siempre en dev, en producción con `?debug`. "Verificar píxeles"

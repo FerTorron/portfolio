@@ -8,7 +8,26 @@ import { Billboard } from '@/game/entities/billboard';
 import { CharacterSprite } from '@/game/entities/sprite';
 import { createCarModel } from '@/game/entities/vehicle-models';
 import * as art from './art';
-import { BA_LETTERS, CROSS_STREETS, FLOOR_HEIGHT, OBELISK, TRAFFIC, type CityBuilding, type CityProps } from './layout';
+import {
+  BA_LETTERS,
+  BEACH,
+  CHORI_CART,
+  CROSS_STREETS,
+  FLOOR_HEIGHT,
+  OBELISK,
+  ROOFTOP_ADS,
+  TRAFFIC,
+  type CityBuilding,
+  type CityProps,
+} from './layout';
+
+/** Dónde va cada cartel de techo: sobre el edificio del relleno del este que cubre su z. */
+export function rooftopAdSpots(buildings: readonly CityBuilding[]) {
+  return ROOFTOP_ADS.flatMap((ad) => {
+    const b = buildings.find((building) => building.filler && building.x0 >= 110 && ad.z >= building.z0 && ad.z < building.z1);
+    return b ? [{ ...ad, x: b.x0 + 3, y: b.floors * FLOOR_HEIGHT, z: ad.z }] : [];
+  });
+}
 import { signalState } from './signals';
 
 /*
@@ -131,7 +150,72 @@ function createStreetFurniture(props: CityProps, buildings: readonly CityBuildin
       parts.push(coloredBox(2.5, 0.25, 2.5, tx, top + 2.75, tz, p.line));
     }
     if (i % 2 === 1) parts.push(coloredBox(1.5, 1, 1.25, b.x0 + w * 0.3, top, b.z0 + d * 0.7, p.peach));
+    // Vida en las terrazas, sobre el borde +x donde no llegan los tanques.
+    const edge = b.x1 - 1.2;
+    if (i % 4 === 0) {
+      parts.push(coloredBox(0.12, 4, 0.12, edge, top, b.z0 + 1.5, p.line));
+      parts.push(coloredBox(1.6, 0.08, 0.08, edge, top + 3.1, b.z0 + 1.5, p.line));
+      parts.push(coloredBox(1, 0.08, 0.08, edge, top + 3.6, b.z0 + 1.5, p.line));
+    } else if (i % 4 === 1) {
+      const length = Math.min(6, d - 4);
+      const z0 = b.z0 + 2;
+      parts.push(coloredBox(0.1, 2.2, 0.1, edge, top, z0, p.line), coloredBox(0.1, 2.2, 0.1, edge, top, z0 + length, p.line));
+      parts.push(coloredBox(0.05, 0.05, length, edge, top + 2.1, z0 + length / 2, p.cream));
+      const clothes = [p.pink, p.sky, p.amber, p.cream];
+      for (let k = 0; k < 4; k++) {
+        parts.push(coloredBox(0.08, 0.7, 0.9, edge, top + 1.35, z0 + ((k + 0.5) * length) / 4, clothes[k] ?? p.cream));
+      }
+    } else if (i % 4 === 2) {
+      for (let k = 0; k * 2.5 + 3 < d; k++) {
+        const z = b.z0 + 1.5 + k * 2.5;
+        parts.push(coloredBox(0.8, 0.5, 0.8, edge + 0.2, top, z, p.orange));
+        parts.push(coloredBox(0.9, 0.7, 0.9, edge + 0.2, top + 0.5, z, p.teal));
+        if (k % 2 === 0) parts.push(coloredBox(0.3, 0.2, 0.3, edge + 0.2, top + 1.2, z, p.pink));
+      }
+    }
   });
+  // Postes de los carteles de los techos (el cartel es un billboard).
+  for (const ad of rooftopAdSpots(buildings)) {
+    for (const dz of [-1.8, 1.8]) parts.push(coloredBox(0.2, 3.2, 0.2, ad.x, ad.y, ad.z + dz, p.line));
+  }
+  // Costanera: sombrillas con lona, torre de guardavidas.
+  for (const umbrella of BEACH.umbrellas) {
+    const [a, c] = umbrella.colors.map((token) => p[token]);
+    parts.push(coloredBox(0.12, 2.6, 0.12, umbrella.x, 0, umbrella.z, p.cream));
+    parts.push(coloredBox(3, 0.25, 3, umbrella.x, 2.4, umbrella.z, a ?? p.pink));
+    parts.push(coloredBox(2, 0.25, 2, umbrella.x, 2.65, umbrella.z, c ?? p.cream));
+    parts.push(coloredBox(0.8, 0.2, 0.8, umbrella.x, 2.9, umbrella.z, a ?? p.pink));
+    parts.push(coloredBox(1.1, 0.05, 2.2, umbrella.x + 1.6, 0, umbrella.z + 0.6, c ?? p.cream));
+  }
+  {
+    const { x, z } = BEACH.tower;
+    for (const [dx, dz] of [
+      [-1.1, -1],
+      [1.1, -1],
+      [-1.1, 1],
+      [1.1, 1],
+    ] as const) {
+      parts.push(coloredBox(0.2, 2.5, 0.2, x + dx, 0, z + dz, p.cream));
+    }
+    parts.push(coloredBox(3.2, 0.2, 3, x, 2.5, z, p.sand));
+    parts.push(coloredBox(2.4, 1.8, 2.2, x, 2.7, z - 0.2, p.pink));
+    parts.push(coloredBox(2.42, 0.5, 2.22, x, 3.6, z - 0.2, p.sky));
+    parts.push(coloredBox(3, 0.3, 2.8, x, 4.5, z - 0.2, p.cream));
+    parts.push(coloredBox(0.1, 1.2, 0.1, x + 1.2, 4.8, z - 1.3, p.line));
+    parts.push(coloredBox(0.8, 0.5, 0.05, x + 1.6, 5.4, z - 1.3, p.coral));
+    for (let step = 0; step < 5; step++) parts.push(coloredBox(0.9, 0.1, 0.25, x, 0.5 * step, z + 1.7 + (4 - step) * 0.35, p.sand));
+  }
+  // Carrito de choripán: caja, franja, parrilla, ruedas y toldo.
+  {
+    const { x, z } = CHORI_CART;
+    parts.push(coloredBox(2.2, 1.1, 1.2, x, 0.4, z, p.coral));
+    parts.push(coloredBox(2.22, 0.2, 1.22, x, 1.1, z, p.cream));
+    parts.push(coloredBox(1.6, 0.12, 0.9, x, 1.5, z, p.line));
+    parts.push(coloredBox(0.6, 0.6, 0.15, x - 0.6, 0, z + 0.62, p.night), coloredBox(0.6, 0.6, 0.15, x + 0.6, 0, z + 0.62, p.night));
+    parts.push(coloredBox(0.1, 1.8, 0.1, x - 1, 1.5, z - 0.5, p.line), coloredBox(0.1, 1.8, 0.1, x + 1, 1.5, z - 0.5, p.line));
+    parts.push(coloredBox(2.6, 0.15, 1.4, x, 3.3, z - 0.1, p.amber));
+    parts.push(coloredBox(2.6, 0.1, 1.4, x, 3.45, z - 0.1, p.pink));
+  }
   for (const [x, z] of props.lamps) {
     parts.push(coloredBox(0.3, 9, 0.3, x, 0, z, p.night));
     parts.push(coloredBox(0.25, 0.25, 1.6, x, 9, z - 0.6, p.night));
@@ -196,6 +280,23 @@ function createPlazaMonuments(props: CityProps, p: Palette) {
   parts.push(coloredBox(0.25, 14, 0.25, flag.x, 0.5, flag.z, p.cream));
   parts.push(coloredBox(0.5, 0.4, 0.5, flag.x, 14.5, flag.z, p.amber));
   return mergedMesh(parts, 'plaza-monumentos');
+}
+
+/** Separación de la pared: por delante de marcos y molduras de la fachada. */
+const MURAL_OFFSET = 0.3;
+
+/** Mural en la medianera que da al cruce A: la cara +z del edificio de 5 pisos, desde el segundo piso. */
+function createMural(buildings: readonly CityBuilding[], p: Palette) {
+  const wall = buildings.find((b) => b.x0 === 30 && b.z1 === 58);
+  if (!wall) throw new Error('Falta la medianera del mural');
+  const width = art.MURAL.width / 16;
+  const height = art.MURAL.height / 16;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshLambertMaterial({ map: canvasTexture(art.mural(p)) }));
+  // Arranca arriba de la planta baja: más alto queda fuera de cuadro desde casi cualquier lugar.
+  mesh.position.set((wall.x0 + wall.x1) / 2, FLOOR_HEIGHT + 1 + height / 2, wall.z1 + MURAL_OFFSET);
+  mesh.name = 'mural';
+  mesh.receiveShadow = true;
+  return mesh;
 }
 
 const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
@@ -370,6 +471,13 @@ export function createLandmarks(p: Palette, iso: IsoCamera, buildings: readonly 
   add({ canvas: tallerCanvas, iso, x: (taller.x0 + taller.x1) / 2, y: FLOOR_HEIGHT - 0.4, z: taller.z1 + Billboard.wallClearance(tallerCanvas), lit: false, castShadow: false, name: 'cartel-taller' });
 
   // Calle
+  rooftopAdSpots(buildings).forEach((ad, i) => {
+    add({ canvas: art.rooftopAd(p, ad.text, i), iso, x: ad.x, y: ad.y + 2.4, z: ad.z, lit: false, castShadow: false, name: 'cartel-techo' });
+  });
+  add({ canvas: art.choriSign(p), iso, x: CHORI_CART.x, y: 3.6, z: CHORI_CART.z - 0.1, lit: true, castShadow: false, name: 'cartel-chori' });
+  add({ canvas: art.smokePuffs(p), frames: 3, iso, x: CHORI_CART.x - 0.3, y: 1.6, z: CHORI_CART.z + 0.1, lit: true, castShadow: false, name: 'humo-chori' }, 3);
+  objects.push(createMural(buildings, p));
+
   add({ canvas: art.phoneBooth(p), iso, x: props.phoneBooth.x, y: 0, z: props.phoneBooth.z, lit: true, castShadow: true, name: 'cabina' });
   add({ canvas: art.newsstand(p), iso, x: props.newsstand.x, y: 0, z: props.newsstand.z, lit: true, castShadow: true, name: 'kiosco-diarios' });
   // El flamenco del semáforo vive en life.ts: a veces sale a dar una vuelta.

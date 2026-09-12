@@ -13,6 +13,7 @@ import {
 import { CharacterSprite } from '@/game/entities/sprite';
 import { SPRITE_DEPTH_BIAS } from '../scene';
 import { DOG_FRAME, dogSheet } from './animals';
+import { skateboard, umbrella } from './art';
 import { npcLook } from './npc-looks';
 import { emptySample } from './paths';
 import type { Pedestrian, Pedestrians } from './pedestrians';
@@ -30,6 +31,9 @@ export class PedestriansView {
   readonly objects: THREE.Object3D[] = [];
   private readonly sprites: CharacterSprite[] = [];
   private readonly dogs: { sprite: CharacterSprite; owner: Pedestrian; back: number; side: number }[] = [];
+  private readonly boards = new Map<Pedestrian, CharacterSprite>();
+  private readonly umbrellas = new Map<Pedestrian, CharacterSprite>();
+  private raining = false;
   private readonly right = new THREE.Vector3();
   private readonly up = new THREE.Vector3();
   private readonly position = new THREE.Vector3();
@@ -40,6 +44,8 @@ export class PedestriansView {
     private readonly crowd: Pedestrians,
   ) {
     const coats = [dogSheet(p, p.amber, p.cream), dogSheet(p, p.cream, p.coral), dogSheet(p, p.sand, p.orange)];
+    const boardCanvas = skateboard(p);
+    const umbrellas = [umbrella(p, p.pink, p.cream), umbrella(p, p.teal, p.sky), umbrella(p, p.amber, p.coral), umbrella(p, p.night, p.violet)];
     let dogCount = 0;
     for (const person of crowd.people) {
       const { style, swap } = npcLook(p, person.look);
@@ -56,6 +62,39 @@ export class PedestriansView {
       sprite.object.name = 'peaton';
       this.sprites.push(sprite);
       this.objects.push(sprite.object);
+      // Dos de cada tres llevan paraguas cuando llueve.
+      if (!person.skater && person.look % 3 !== 0) {
+        const sheet = umbrellas[person.look % umbrellas.length] ?? boardCanvas;
+        const shade = new CharacterSprite({
+          sheet,
+          columns: 1,
+          rows: 1,
+          frameWidth: sheet.width,
+          frameHeight: sheet.height,
+          palette: p,
+          swap,
+          depthBias: SPRITE_DEPTH_BIAS + 0.05,
+        });
+        shade.object.name = 'paraguas';
+        shade.object.visible = false;
+        this.umbrellas.set(person, shade);
+        this.objects.push(shade.object);
+      }
+      if (person.skater) {
+        const board = new CharacterSprite({
+          sheet: boardCanvas,
+          columns: 1,
+          rows: 1,
+          frameWidth: boardCanvas.width,
+          frameHeight: boardCanvas.height,
+          palette: p,
+          swap,
+          depthBias: SPRITE_DEPTH_BIAS + 0.05,
+        });
+        board.object.name = 'skate';
+        this.boards.set(person, board);
+        this.objects.push(board.object);
+      }
 
       for (let d = 0; d < Math.min(person.dogs, DOG_SLOTS.length); d++) {
         const slot = DOG_SLOTS[d];
@@ -90,11 +129,26 @@ export class PedestriansView {
     this.crowd.people.forEach((person, i) => {
       const sprite = this.sprites[i];
       if (!sprite) return;
-      this.position.set(person.sample.x, 0, person.sample.z);
+      const board = this.boards.get(person);
+      if (board) {
+        // En tabla: parado arriba, sin pasos.
+        this.position.set(person.sample.x, 0, person.sample.z);
+        iso.snapToPixelGrid(this.position, board.object.position);
+        board.setCameraYaw(iso.yawDeg);
+        this.position.y = 0.3;
+      } else {
+        this.position.set(person.sample.x, 0, person.sample.z);
+      }
       iso.snapToPixelGrid(this.position, sprite.object.position);
-      const frame = person.moving ? 1 + (Math.floor(person.walked / STRIDE) % WALK_FRAMES) : 0;
+      const frame = person.moving && !board ? 1 + (Math.floor(person.walked / STRIDE) % WALK_FRAMES) : 0;
       sprite.setFrame(frame, FACINGS.indexOf(this.facingFor(person.sample.dirX, person.sample.dirZ)));
       sprite.setCameraYaw(iso.yawDeg);
+      const shade = this.umbrellas.get(person);
+      if (shade && this.raining) {
+        this.position.set(person.sample.x, 3.1, person.sample.z);
+        iso.snapToPixelGrid(this.position, shade.object.position);
+        shade.setCameraYaw(iso.yawDeg);
+      }
     });
     for (const dog of this.dogs) {
       const s = this.crowd.trail(dog.owner, dog.back, dog.side, this.sample);
@@ -106,8 +160,15 @@ export class PedestriansView {
     }
   }
 
+  /** Con lluvia se abren los paraguas. */
+  setRain(amount: number) {
+    this.raining = amount > 0.3;
+    for (const shade of this.umbrellas.values()) shade.object.visible = this.raining;
+  }
+
   setSunAzimuth(azimuthDeg: number) {
     for (const sprite of this.sprites) sprite.setSunAzimuth(azimuthDeg);
     for (const dog of this.dogs) dog.sprite.setSunAzimuth(azimuthDeg);
+    for (const board of this.boards.values()) board.setSunAzimuth(azimuthDeg);
   }
 }
