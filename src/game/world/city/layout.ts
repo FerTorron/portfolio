@@ -226,7 +226,7 @@ export type GroundStyle = 'local' | 'puerta' | 'garage' | 'liso' | 'abierto';
  * girando la cámara, todas.
  */
 export type Facing = '+x' | '+z' | '-x' | '-z';
-export type Landmark = 'torre-reclee' | 'lavadero' | 'palteria' | 'tocapp' | 'estudio' | 'taller';
+export type Landmark = 'torre-reclee' | 'lavadero' | 'palteria' | 'tocapp' | 'estudio' | 'taller' | 'joyeria' | 'ferreteria';
 
 export interface CityBuilding {
   id: string;
@@ -339,9 +339,9 @@ export function buildBuildings(): CityBuilding[] {
     [150, 170, 8, 'cream', 'deco', 'local', { landmark: 'torre-reclee' }],
     [170, 182, 3, 'coral', 'balcon', 'puerta'],
     [182, 202, 2, 'sky', 'liso', 'abierto', { landmark: 'lavadero' }],
-    [202, 214, 4, 'sky', 'balcon', 'local'],
+    [202, 214, 4, 'sky', 'balcon', 'local', { landmark: 'joyeria' }],
     [222, 246, 3, 'peach', 'balcon', 'local'],
-    [246, 266, 5, 'coral', 'deco', 'local'],
+    [246, 266, 5, 'coral', 'deco', 'local', { landmark: 'ferreteria' }],
     [266, 290, 4, 'sky', 'balcon', 'puerta'],
   ]);
   /*
@@ -352,7 +352,7 @@ export function buildBuildings(): CityBuilding[] {
    */
   const east = row('este', 96, 110, '-x', [
     [22, 40, 3, 'sky', 'balcon', 'local'],
-    [40, 58, 3, 'violet', 'deco', 'local', { landmark: 'estudio', front: '+z' }],
+    [40, 58, 3, 'sky', 'deco', 'local', { landmark: 'estudio', front: '+z' }],
     [66, 84, 1, 'amber', 'liso', 'local'],
     [84, 100, 2, 'coral', 'liso', 'local'],
     [100, 112, 3, 'peach', 'balcon', 'puerta'],
@@ -418,7 +418,7 @@ export interface CityProps {
  * Letras "BA": cada píxel de la fuente de 5×7 es un cubo de seto. La fila corre en
  * diagonal y mira hacia +x/+z, de frente a la cámara inicial: se leen derechas.
  */
-export const BA_LETTERS = { x: PLAZA.centerX, z: 144, pixel: 0.8, gap: 1, angle: Math.PI / 4 } as const;
+export const BA_LETTERS = { x: 69, z: 175, pixel: 0.8, gap: 1, angle: Math.PI / 4 } as const;
 
 /** La colisión de las letras: cuadrados a lo largo de la diagonal (una sola caja taparía media plaza). */
 export function lettersRects(): Rect[] {
@@ -502,7 +502,8 @@ export function buildProps(): CityProps {
     ],
     plaza: {
       letters: { x: BA_LETTERS.x, z: BA_LETTERS.z, pixel: BA_LETTERS.pixel },
-      flag: { x: 73.5, z: 176 },
+      // Detrás de las letras (más lejos de la cámara), así el mástil no las tapa.
+      flag: { x: 65.5, z: 172.5 },
     },
   };
 }
@@ -519,6 +520,8 @@ export const CITY_ZONES: readonly Zone[] = [
   { ubicacion: 'marquesina', x: 103, z: 131 },
   { ubicacion: 'taller', x: 103, z: 217 },
   { ubicacion: 'cabina', x: 70, z: 19 },
+  { ubicacion: 'joyeria', x: 47, z: 208 },
+  { ubicacion: 'ferreteria', x: 47, z: 256 },
 ];
 
 /** En la plaza, al noroeste del Obelisco: entra entero en pantalla, apenas a la izquierda del centro. */
@@ -594,7 +597,7 @@ export const PEDESTRIAN_ROUTES: readonly PedestrianRoute[] = [
  */
 export const CITY_LIFE = {
   flocks: [
-    { x: 66.5, z: 178, radius: 1.8, count: 7 },
+    { x: 66.5, z: 142, radius: 1.4, count: 7 },
     { x: 40.5, z: 146, radius: 1.5, count: 5 },
     { x: 30, z: 12, radius: 2.5, count: 6 },
   ],
@@ -602,7 +605,7 @@ export const CITY_LIFE = {
   // En el borde del techo bajo que da a la calle de TocApp: ningún edificio lo tapa y
   // desde la zona de TocApp se ve al costado, no encima del jugador.
   cat: { x: 102.8, y: FLOOR_HEIGHT, z: 137 },
-  tango: { x: 67, z: 171 },
+  tango: { x: 74.5, z: 149.5 },
   flamingoFlight: { cx: OBELISK.x, cz: OBELISK.z, radius: 18, height: 16 },
 } as const;
 
@@ -634,8 +637,8 @@ export const BEACH = {
   people: readonly { x: number; z: number; facing: 'up' | 'down' | 'left' | 'right' }[];
 };
 
-/** Carrito de choripán en la punta sur de la plaza, con su parrillero. */
-export const CHORI_CART = { x: 75, z: 173 } as const;
+/** Carrito de choripán en la punta norte de la plaza (junto al spawn), con su parrillero. */
+export const CHORI_CART = { x: 72.5, z: 144.5 } as const;
 
 /** Carteles en los techos del relleno del este: se ven por arriba de la fila de la avenida. */
 export const ROOFTOP_ADS = [
@@ -655,4 +658,4 @@ export const GUIDE_PAGES: readonly (readonly [string, string])[] = [
 ];
 
 /** Textos de los carteles de la ciudad (la fuente pixel tiene que poder dibujarlos). */
-export const SIGN_TEXTS = ['reclee', 'LAVADERO', 'PALTERÍA', 'pip', 'TOCAPP', 'BLUE HOUR', 'TALLER', 'DIARIOS', 'TELÉFONO', 'BA'] as const;
+export const SIGN_TEXTS = ['reclee', 'LAVADERO', 'PALTERÍA', 'pip', 'TOCAPP', 'BLUE HOUR', 'TALLER', 'DIARIOS', 'TELÉFONO', 'BA', 'JOYERÍA', 'MELISA GUEVARA', 'Donto', 'DISTRIBUIDORA', 'tocapp', 'MI LAVADERO'] as const;

@@ -455,6 +455,15 @@ export function createLandmarks(p: Palette, iso: IsoCamera, buildings: readonly 
   // El cartel asoma sobre la terraza: más abajo lo tapa la flecha de la zona.
   add({ canvas: palteriaCanvas, iso, x: palteria.x1 + Billboard.wallClearance(palteriaCanvas), y: FLOOR_HEIGHT - 0.2, z: (palteria.z0 + palteria.z1) / 2, lit: false, castShadow: false, name: 'cartel-palteria' });
   add({ canvas: art.avocadoMascot(p), iso, x: palteria.x1 - 3, y: FLOOR_HEIGHT, z: palteria.z0 + 2.5, lit: true, castShadow: true, name: 'palta' });
+  add({ canvas: art.streakBoard(p), iso, x: palteria.x1 - 3, y: FLOOR_HEIGHT, z: palteria.z0 + 6, lit: true, castShadow: true, name: 'racha-pip' });
+  // Joyería de Melisa Guevara y ferretería de DistriDonto: carteles sobre la planta baja.
+  for (const [id, canvas, name] of [
+    ['joyeria', art.joyeriaSign(p), 'cartel-joyeria'],
+    ['ferreteria', art.ferreteriaSign(p), 'cartel-ferreteria'],
+  ] as const) {
+    const b = byLandmark(buildings, id);
+    add({ canvas, iso, x: b.x1 + Billboard.wallClearance(canvas), y: FLOOR_HEIGHT + 0.2, z: (b.z0 + b.z1) / 2, lit: false, castShadow: false, name });
+  }
   for (const [x, z] of props.avocadoCrates) add({ canvas: art.avocadoCrate(p), iso, x, y: 0, z, lit: true, castShadow: true, name: 'cajon-paltas' });
 
   // TocApp, Blue Hour y el taller: fachadas que miran a la calle transversal (+z).

@@ -90,6 +90,8 @@ export interface GameScene {
   readonly markers: ZoneMarkers;
   /** Solo las escenas con mapa para el minimapa. */
   readonly minimap?: MinimapData;
+  /** Multiplica el tiempo del mundo (tránsito, peatones, animaciones), no el del jugador. */
+  worldTimeScale: number;
   update(deltaSeconds: number, axis: Axis): void;
   resetPlayer(): void;
   /** Peinado, gorro, contextura y lo que lleva abajo: cambia la hoja del sprite. */
@@ -167,6 +169,7 @@ export abstract class BaseScene<W extends SceneWorld = SceneWorld> implements Ga
   readonly player: Player;
   readonly zones: ZoneTracker;
   readonly markers: ZoneMarkers;
+  worldTimeScale = 1;
 
   protected readonly palette: Palette;
   protected time = 0;
@@ -236,7 +239,9 @@ export abstract class BaseScene<W extends SceneWorld = SceneWorld> implements Ga
   update(deltaSeconds: number, axis: Axis) {
     const { mode, speed } = this.settings.camera;
     const iso = this.engine.iso;
-    this.time += deltaSeconds;
+    // El mundo puede ir más rápido que el jugador (reloj acelerado); la cámara y el jugador no.
+    const worldDelta = deltaSeconds * this.worldTimeScale;
+    this.time += worldDelta;
 
     // Con la cámara alejada se ve más mundo: la sombra y la niebla lo acompañan.
     const zoom = this.engine.grid.visibleHeight / this.settings.render.internalHeight;
@@ -264,7 +269,7 @@ export abstract class BaseScene<W extends SceneWorld = SceneWorld> implements Ga
       }
     }
 
-    this.updateWorld(deltaSeconds);
+    this.updateWorld(worldDelta);
     this.player.update(deltaSeconds, axis, iso, this.collision, this.obstacles());
 
     if (mode === 'seguir') {

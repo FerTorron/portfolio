@@ -2,6 +2,8 @@
 export interface Axis {
   x: number;
   y: number;
+  /** Shift apretado o el joystick llevado hasta el borde: corre. */
+  run?: boolean;
 }
 
 // `event.code` es la tecla física: WASD funciona igual con teclados AZERTY o Dvorak.
@@ -9,7 +11,8 @@ const UP = ['KeyW', 'ArrowUp'];
 const DOWN = ['KeyS', 'ArrowDown'];
 const LEFT = ['KeyA', 'ArrowLeft'];
 const RIGHT = ['KeyD', 'ArrowRight'];
-const MOVEMENT = new Set([...UP, ...DOWN, ...LEFT, ...RIGHT]);
+const RUN = ['ShiftLeft', 'ShiftRight'];
+const MOVEMENT = new Set([...UP, ...DOWN, ...LEFT, ...RIGHT, ...RUN]);
 const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 const INTERACT = 'KeyE';
 export type Shortcut = 'KeyC' | 'KeyM' | 'KeyR' | 'KeyF';
@@ -69,6 +72,7 @@ export class KeyboardInput {
     return {
       x: (held(RIGHT) ? 1 : 0) - (held(LEFT) ? 1 : 0),
       y: (held(UP) ? 1 : 0) - (held(DOWN) ? 1 : 0),
+      run: held(RUN),
     };
   }
 

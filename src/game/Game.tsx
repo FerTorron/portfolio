@@ -126,12 +126,27 @@ export default function Game({ data }: Props) {
       };
       host.addEventListener('wheel', onWheel, { passive: false });
       let lastFrame = 0;
+      let lastClockMinutes = clock.minutes();
+      let fastForward = 0;
       let honkCooldown = 0;
       running.onUpdate = (dt) => {
         // El joystick táctil manda mientras se usa; con un overlay abierto nadie camina.
         const touching = touchAxis.x !== 0 || touchAxis.y !== 0;
         const axis = !input.enabled ? STILL : touching ? touchAxis : input.axis();
         applyTime();
+        // Con el reloj acelerado la ciudad también se apura; mover la hora de golpe hace un
+        // avance rápido corto (un segundo por hora saltada, hasta tres).
+        if (scene.setTimeOfDay) {
+          const minutes = clock.minutes();
+          let jump = minutes - lastClockMinutes - (dt * clock.speed) / 60;
+          if (jump > 720) jump -= 1440;
+          if (jump < -720) jump += 1440;
+          lastClockMinutes = minutes;
+          if (Math.abs(jump) > 2) fastForward = Math.min(3, fastForward + Math.abs(jump) / 60);
+          fastForward = Math.max(0, fastForward - dt);
+          const byClock = clock.speed >= 720 ? 6 : clock.speed >= 60 ? 3 : 1;
+          scene.worldTimeScale = fastForward > 0 ? Math.max(byClock, 8) : byClock;
+        }
         weather.update(dt);
         scene.setWeather?.(weather.intensity);
         audio?.setRain(scene.setWeather ? weather.intensity : 0);

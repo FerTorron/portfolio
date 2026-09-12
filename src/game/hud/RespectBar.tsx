@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { useStore } from 'zustand';
 import type { GameStore } from '@/game/state/store';
-import { CV_URL } from '@/lib/perfil';
 import { UBICACIONES } from '@/lib/ubicaciones';
 import { countRender } from './render-count';
 
@@ -9,7 +8,10 @@ interface Props {
   store: GameStore;
 }
 
-/** Barra de Respeto arriba a la derecha: un segmento por lugar visitado; al 100%, el CV. */
+/**
+ * Barra de Respeto arriba a la derecha: un segmento por lugar visitado. Es progreso de
+ * exploración; el CV no depende de ella, se consigue en el Obelisco.
+ */
 export default function RespectBar({ store }: Props) {
   countRender('respeto');
   const cantidad = useStore(store, (s) => s.visitadas.length);
@@ -30,8 +32,8 @@ export default function RespectBar({ store }: Props) {
     return () => clearTimeout(timer);
   }, [cantidad]);
 
-  let mensaje = `Visitá los ${total} lugares para desbloquear el CV`;
-  if (completo) mensaje = CV_URL ? '¡Respeto total! El CV es tuyo' : '¡Respeto total! CV desbloqueado';
+  let mensaje = `Explorá los ${total} lugares. El CV está en el Obelisco`;
+  if (completo) mensaje = '¡Respeto total! Recorriste toda la ciudad';
   else if (sumo) mensaje = '+1 de respeto';
 
   return (
@@ -58,16 +60,6 @@ export default function RespectBar({ store }: Props) {
       <p aria-live="polite" className="mt-2 font-mono text-xs leading-snug max-sm:sr-only">
         {mensaje}
       </p>
-      {completo && CV_URL && (
-        <a
-          href={CV_URL}
-          // Un PDF propio se descarga; un link externo (Drive) se abre en otra pestaña.
-          {...(/^https?:/.test(CV_URL) ? { target: '_blank', rel: 'noopener noreferrer' } : { download: '' })}
-          className="mt-2 block border-2 border-night bg-amber px-3 py-1 text-center font-display text-lg uppercase shadow-[3px_3px_0_var(--night)]"
-        >
-          Descargar CV
-        </a>
-      )}
     </div>
   );
 }

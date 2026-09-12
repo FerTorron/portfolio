@@ -8,6 +8,8 @@ describe('joystick táctil', () => {
 
   it('arrastrar hacia arriba en el DOM (y negativa) es arriba en pantalla', () => {
     expect(joystickAxis(0, -40)).toEqual({ x: 0, y: 1 });
+    // Hasta el borde, corre.
+    expect(joystickAxis(0, -JOYSTICK_RADIUS)).toEqual({ x: 0, y: 1, run: true });
     expect(joystickAxis(0, 40)).toEqual({ x: 0, y: -1 });
     expect(joystickAxis(40, 0)).toEqual({ x: 1, y: 0 });
     expect(joystickAxis(-40, 0)).toEqual({ x: -1, y: 0 });

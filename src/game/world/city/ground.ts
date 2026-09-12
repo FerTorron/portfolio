@@ -175,18 +175,15 @@ const PAINTERS: Partial<Record<number, TilePainter>> = {
     r(0, 0, 8, 8, p.sand);
     r(8, 8, 8, 8, p.sand);
   },
+  // Cantero del medio: pasto con flores, se puede caminar (Fer no quería el piso oscuro).
   [TILE.PLANTER]: (d, r, p) => {
-    r(0, 0, 16, 16, p.peach);
-    r(1, 1, 14, 14, p.line);
-    for (const [x, y] of [
-      [3, 3],
-      [9, 4],
-      [5, 9],
-      [11, 11],
-      [2, 12],
+    lawn(d, r, p);
+    for (const [x, y, c] of [
+      [4, 3, p.amber],
+      [11, 9, p.pink],
     ] as const) {
-      r(x, y, 3, 2, p.teal);
-      d(x + 1, y - 1, p.teal);
+      d(x, y, c);
+      d(x + 1, y, c);
     }
   },
   [TILE.BUILDING]: (_d, r, p) => r(0, 0, 16, 16, p.line),

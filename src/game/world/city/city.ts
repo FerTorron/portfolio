@@ -3,7 +3,7 @@ import type { Engine } from '@/game/core/engine';
 import { PLAYER_FOOTPRINT } from '@/game/entities/player';
 import type { Rect } from '../collision';
 import type { MinimapData } from '../minimap';
-import { OcclusionCutout } from '../occlusion';
+import { Cutaway } from '../cutaway';
 import { BaseScene, type AmbienceLevels, type SceneWorld } from '../scene';
 import { ambienceAt } from './ambience';
 import { daylightAt } from '../daylight';
@@ -14,7 +14,7 @@ import { CityGround } from './ground';
 import { createLandmarks, type Landmarks } from './landmarks';
 import { CityLife } from './life';
 import { EdgeFade } from '../edge-fade';
-import { CITY_SPAWN, CITY_ZONES, EDGE_FADE, MAP } from './layout';
+import { CITY_SPAWN, CITY_ZONES, EDGE_FADE, FLOOR_HEIGHT, MAP } from './layout';
 import { buildMinimapData } from './minimap-data';
 import { createCityPalms, type PalmWind } from './palm';
 import { Rain } from './rain';
@@ -28,6 +28,28 @@ import { TrafficView } from './traffic-view';
  * Vice Aires: la 9 de Julio con el Obelisco, locales, tránsito y peatones.
  * Es la escena por defecto de /vice-aires.
  */
+
+/** Carteles y objetos pegados a un edificio o sobre su techo: se cortan junto con él. */
+const CUT_WITH_BUILDING = new Set([
+  'logo-reclee',
+  'cartel-reclee',
+  'cartel-lavadero',
+  'cartel-palteria',
+  'palta',
+  'marquesina-tocapp',
+  'neon-blue-hour',
+  'camara',
+  'cartel-taller',
+  'cartel-techo',
+  'gato',
+  'mural',
+  'racha-pip',
+  'cartel-joyeria',
+  'cartel-ferreteria',
+]);
+
+/** Paso máximo de la simulación de la calle, en segundos. */
+const SIM_STEP = 1 / 20;
 
 interface CityWorld extends SceneWorld {
   data: CityData;
@@ -58,7 +80,9 @@ export class City extends BaseScene<CityWorld> {
   readonly traffic: Traffic;
   readonly crowd: Pedestrians;
   readonly busStops: BusStopQueues;
-  readonly cutout: OcclusionCutout;
+  readonly cutaway: Cutaway;
+  private readonly screenRight = new THREE.Vector3();
+  private readonly screenUp = new THREE.Vector3();
   readonly minimap: MinimapData;
   private readonly ground: CityGround;
   private readonly landmarks: Landmarks;
@@ -122,13 +146,18 @@ export class City extends BaseScene<CityWorld> {
     this.trafficBlockers = [this.playerRect, ...this.crowd.rects];
     this.crowdBlockers = [this.playerRect, ...this.traffic.rects];
 
-    // Del lado este el jugador queda tapado: se recortan los edificios y lo que hay en sus techos.
-    // El Obelisco no: es angosto y el círculo le mordía el borde con el jugador al lado.
+    // Cuando un edificio tapa al jugador se corta hasta un zócalo, con lo de su techo y los
+    // carteles de su fachada. El Obelisco no: es angosto y casi nunca tapa entero.
     this.windowGlow = addWindowGlow(buildingsMesh, this.palette);
-    this.cutout = new OcclusionCutout(this.player.sprite.object.position);
-    this.cutout.attach(buildingsMesh);
+    this.cutaway = new Cutaway(
+      buildings.map((b) => ({ x0: b.x0, z0: b.z0, x1: b.x1, z1: b.z1, body: b.floors * FLOOR_HEIGHT, top: b.floors * FLOOR_HEIGHT + 6 })),
+    );
+    this.cutaway.attach(buildingsMesh, undefined, true);
     const furniture = scene.getObjectByName('mobiliario');
-    if (furniture instanceof THREE.Mesh) this.cutout.attach(furniture);
+    if (furniture instanceof THREE.Mesh) this.cutaway.attach(furniture);
+    for (const object of [...this.landmarks.objects, ...this.life.objects]) {
+      if (object instanceof THREE.Mesh && CUT_WITH_BUILDING.has(object.name)) this.cutaway.attach(object, object.name === 'mural' ? 0.6 : 1.8);
+    }
 
     // Los bordes lejanos del mapa se desvanecen contra el cielo: piso, edificios y lo que se mueve cerca.
     this.edgeFade.attach(buildingsMesh.material);
@@ -166,9 +195,18 @@ export class City extends BaseScene<CityWorld> {
     this.playerRect.minZ = z - PLAYER_FOOTPRINT.halfZ;
     this.playerRect.maxZ = z + PLAYER_FOOTPRINT.halfZ;
     this.life.update(deltaSeconds, this.time, x, z, this.player.frame !== 0);
-    this.traffic.update(deltaSeconds, this.time, this.trafficBlockers);
-    this.crowd.update(deltaSeconds, this.time, this.crowdBlockers);
-    this.busStops.update(deltaSeconds, this.traffic.stopBoarding);
+    iso.groundAxes(this.screenRight, this.screenUp);
+    this.cutaway.update(deltaSeconds, this.player.sprite.object.position, iso.camera, this.screenRight);
+    // Con el mundo acelerado un frame puede durar varias décimas: se simula en pasos
+    // cortos, así nadie se saltea un semáforo ni se mete en otro.
+    const steps = Math.max(1, Math.ceil(deltaSeconds / SIM_STEP));
+    const step = deltaSeconds / steps;
+    for (let i = 0; i < steps; i++) {
+      const t = this.time - deltaSeconds + step * (i + 1);
+      this.traffic.update(step, t, this.trafficBlockers);
+      this.crowd.update(step, t, this.crowdBlockers);
+      this.busStops.update(step, this.traffic.stopBoarding);
+    }
     this.trafficView.update(iso);
     this.crowdView.update(iso);
     this.busStopsView.update();

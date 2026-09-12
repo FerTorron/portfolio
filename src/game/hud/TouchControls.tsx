@@ -30,6 +30,7 @@ export default function TouchControls({ axis, onInteract, onRotate }: Props) {
     pointer.current = null;
     axis.x = 0;
     axis.y = 0;
+    axis.run = false;
     setKnob({ x: 0, y: 0 });
   };
 
@@ -51,6 +52,7 @@ export default function TouchControls({ axis, onInteract, onRotate }: Props) {
     const next = joystickAxis(dx, dy);
     axis.x = next.x;
     axis.y = next.y;
+    axis.run = next.run === true;
     setKnob(knobOffset(dx, dy));
   };
 

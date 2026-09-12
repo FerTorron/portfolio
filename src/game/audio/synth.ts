@@ -33,18 +33,27 @@ function normalize(samples: Float32Array, peak: number) {
   return samples;
 }
 
-/** Paso sobre baldosa: ruido filtrado muy corto. `variant` cambia el timbre. */
+/**
+ * Paso de zapatilla: un golpe grave y apagado con un roce suave, sin el chasquido del
+ * ataque (el ruido filtrado corto sonaba a disparo). `variant` cambia apenas el tono.
+ */
 export function footstep(variant = 0) {
-  const out = new Float32Array(samplesFor(0.09));
+  const out = new Float32Array(samplesFor(0.12));
   const random = noise(101 + variant * 7919);
   let low = 0;
-  const cutoff = 0.18 + variant * 0.05;
+  let lower = 0;
+  let phase = 0;
+  const pitch = 95 + variant * 12;
   for (let i = 0; i < out.length; i++) {
     const t = i / SAMPLE_RATE;
-    low += cutoff * (random() - low);
-    out[i] = low * envelope(t, 0.004, 0.022);
+    // Dos pasabajos seguidos: casi nada de agudo.
+    low += 0.05 * (random() - low);
+    lower += 0.2 * (low - lower);
+    phase += (pitch * (1 - t * 2)) / SAMPLE_RATE;
+    const thump = Math.sin(phase * Math.PI * 2) * envelope(t, 0.012, 0.03);
+    out[i] = thump * 0.7 + lower * 3 * envelope(t, 0.015, 0.045);
   }
-  return normalize(out, 0.7);
+  return normalize(out, 0.45);
 }
 
 /** Blip de interfaz de onda cuadrada que sube o baja de tono. */

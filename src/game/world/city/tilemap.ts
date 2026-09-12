@@ -32,7 +32,8 @@ export interface TileGrid {
   tiles: Uint8Array;
 }
 
-const BLOCKED_TILES = new Set<number>([TILE.WATER, TILE.WATER_2, TILE.WATER_3, TILE.BUILDING, TILE.PLANTER]);
+// Los canteros del medio se pueden pisar: solo bloquean los troncos de las palmeras.
+const BLOCKED_TILES = new Set<number>([TILE.WATER, TILE.WATER_2, TILE.WATER_3, TILE.BUILDING]);
 
 export const isBlockedTile = (id: number) => BLOCKED_TILES.has(id);
 

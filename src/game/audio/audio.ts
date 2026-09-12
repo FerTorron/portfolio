@@ -31,7 +31,7 @@ export class GameAudio {
     this.rain = howl(rain(6), 0, true);
     this.layers = { trafico: howl(trafficRumble(8), 0, true), olas: howl(waves(8), 0, true), grillos: howl(crickets(4), 0, true) };
     this.effects = {
-      paso: [0, 1, 2].map((variant) => howl(footstep(variant), 0.16)),
+      paso: [0, 1, 2].map((variant) => howl(footstep(variant), 0.09)),
       zona: [howl(blip(660, 990, 0.08), 0.2)],
       abrir: [howl(arpeggio(C5, [0, 7, 12], 0.06), 0.28)],
       cerrar: [howl(blip(700, 350, 0.1), 0.2)],

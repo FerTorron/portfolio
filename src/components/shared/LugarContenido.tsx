@@ -1,4 +1,5 @@
 import type { ContenidoData } from '@/lib/contenido';
+import { CV_URL } from '@/lib/perfil';
 import type { Ubicacion } from '@/lib/ubicaciones';
 import ExperienciaCard from './ExperienciaCard';
 import ProyectoCard from './ProyectoCard';
@@ -47,6 +48,18 @@ export default function LugarContenido({ ubicacion, contenido, titleId }: Props)
             <ProyectoCard key={p.id} proyecto={p} />
           ))}
         </div>
+      )}
+
+      {/* El CV se consigue en el Obelisco, sin tener que recorrer toda la ciudad. */}
+      {ubicacion === 'obelisco' && CV_URL && (
+        <a
+          href={CV_URL}
+          // Un PDF propio se descarga; un link externo (Drive) se abre en otra pestaña.
+          {...(/^https?:/.test(CV_URL) ? { target: '_blank', rel: 'noopener noreferrer' } : { download: '' })}
+          className="self-start border-2 border-night bg-amber px-4 py-2 font-display text-xl uppercase text-night shadow-[3px_3px_0_var(--night)]"
+        >
+          Descargar CV
+        </a>
       )}
 
       {lugar.links.length > 0 && (

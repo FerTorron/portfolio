@@ -40,7 +40,7 @@ export default function Controls({ store, hasMap, onRotate }: Props) {
         <span className="font-mono text-xs">Sonido: {sonido ? 'sí' : 'no'}</span>
       </button>
       <p className="hidden bg-night/70 px-2 py-1 font-mono text-xs text-cream pointer-fine:sm:block">
-        WASD o flechas para caminar · E para entrar · R para girar · F modo foto · rueda: zoom
+        WASD o flechas para caminar · Shift corre · E entrar · R girar · F foto · rueda: zoom
       </p>
     </div>
   );

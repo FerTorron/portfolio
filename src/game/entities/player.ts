@@ -7,6 +7,8 @@ import type { CharacterSprite } from './sprite';
 
 /** Caja de los pies. Cuadrada porque con la cámara a 45° se camina en diagonal respecto de la grilla. */
 export const PLAYER_FOOTPRINT: Footprint = { halfX: 0.4, halfZ: 0.4 };
+/** Corriendo (Shift o el joystick hasta el borde) va casi al doble. */
+export const RUN_MULTIPLIER = 1.8;
 
 export class Player {
   /** Posición lógica continua sobre el piso. El sprite se dibuja redondeado. */
@@ -34,7 +36,7 @@ export class Player {
       else this.facing = axis.y > 0 ? 'up' : 'down';
 
       iso.groundAxes(this.screenRight, this.screenUp);
-      const step = (this.speed * deltaSeconds) / Math.hypot(axis.x, axis.y);
+      const step = (this.speed * (axis.run ? RUN_MULTIPLIER : 1) * deltaSeconds) / Math.hypot(axis.x, axis.y);
       const dx = (this.screenRight.x * axis.x + this.screenUp.x * axis.y) * step;
       const dz = (this.screenRight.z * axis.x + this.screenUp.z * axis.y) * step;
       const result = moveAndSlide(grid, this.position.x, this.position.z, dx, dz, PLAYER_FOOTPRINT, obstacles);

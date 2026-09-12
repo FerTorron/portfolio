@@ -7,6 +7,8 @@ import type { Axis } from './input';
 
 export const JOYSTICK_RADIUS = 48;
 const DEAD_ZONE = 0.22;
+/** Con el dedo casi en el borde, corre. */
+const RUN_ZONE = 0.9;
 
 /**
  * Dirección para un arrastre de (dx, dy) desde el centro. Dentro de la zona muerta
@@ -20,7 +22,9 @@ export function joystickAxis(dx: number, dy: number, radius = JOYSTICK_RADIUS): 
   const sector = Math.round(angle / (Math.PI / 4));
   const snapped = (sector * Math.PI) / 4;
   const round = (value: number) => (Math.abs(value) < 1e-9 ? 0 : Math.sign(value));
-  return { x: round(Math.cos(snapped)), y: round(Math.sin(snapped)) };
+  const axis: Axis = { x: round(Math.cos(snapped)), y: round(Math.sin(snapped)) };
+  if (distance >= radius * RUN_ZONE) axis.run = true;
+  return axis;
 }
 
 /** Posición de la perilla, limitada al borde del joystick. */

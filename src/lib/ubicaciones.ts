@@ -8,6 +8,8 @@ export const UBICACIONES = [
   'marquesina',
   'cabina',
   'taller',
+  'joyeria',
+  'ferreteria',
 ] as const;
 
 export type Ubicacion = (typeof UBICACIONES)[number];
