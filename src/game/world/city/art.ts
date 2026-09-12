@@ -190,11 +190,14 @@ export function bubbles(p: Palette) {
 
 // ── pip ─────────────────────────────────────────────────────────────────────
 
+/** Cartel verde con el nombre del proyecto (Fer no quería que dijera "Paltería"). */
 export function palteriaSign(p: Palette) {
-  const canvas = paintCanvas(108, 26, (painter) => {
-    painter.rect(1, 1, 106, 24, PALTA.skin);
-    painter.rect(3, 3, 102, 20, PALTA.skinLight);
-    centeredText(painter, 'PALTERÍA', 108, 6, p.cream, 2);
+  // En mayúsculas: la "p" minúscula de la fuente pixel no tiene cola y se leía "PiP".
+  const W = measureText('PIP', 1, 2) + 28;
+  const canvas = paintCanvas(W, 26, (painter) => {
+    painter.rect(1, 1, W - 2, 24, PALTA.skin);
+    painter.rect(3, 3, W - 6, 20, PALTA.skinLight);
+    centeredText(painter, 'PIP', W, 6, p.cream, 2);
   });
   outlineCanvas(canvas, p.line);
   return canvas;

@@ -453,7 +453,7 @@ export function createLandmarks(p: Palette, iso: IsoCamera, buildings: readonly 
   objects.push(washer.object);
   add({ canvas: art.bubbles(p), frames: 3, iso, x: lavadero.x1 - 2, y: 1.4, z: lavaderoZ + 1.2, lit: false, castShadow: false, name: 'espuma' }, 4);
 
-  // pip: la Paltería, su mascota y cajones.
+  // pip: el local con su cartel, su mascota y cajones.
   const palteria = byLandmark(buildings, 'palteria');
   const palteriaCanvas = art.palteriaSign(p);
   // El cartel asoma sobre la terraza: más abajo lo tapa la flecha de la zona.

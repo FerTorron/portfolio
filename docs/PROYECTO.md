@@ -137,7 +137,7 @@ Definen si se ve profesional o amateur.
 | El Obelisco (spawn) | Quién soy, placa con nombre y rol |
 | Torre Reclee | Experiencia laboral |
 | El Lavadero | Mi Lavadero (SaaS propio) |
-| La Paltería | pip (app en Google Play) |
+| Pip (el local de la palta; Fer no quiere que diga "Paltería") | pip (app en Google Play) |
 | Estudio de fotografía | Blue Hour |
 | Local con marquesina | TocApp |
 | La cabina telefónica | Contacto |

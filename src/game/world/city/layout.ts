@@ -658,4 +658,4 @@ export const GUIDE_PAGES: readonly (readonly [string, string])[] = [
 ];
 
 /** Textos de los carteles de la ciudad (la fuente pixel tiene que poder dibujarlos). */
-export const SIGN_TEXTS = ['reclee', 'LAVADERO', 'PALTERÍA', 'pip', 'TOCAPP', 'BLUE HOUR', 'TALLER', 'DIARIOS', 'TELÉFONO', 'BA', 'JOYERÍA', 'MELISA GUEVARA', 'Donto', 'DISTRIBUIDORA', 'tocapp', 'MI LAVADERO'] as const;
+export const SIGN_TEXTS = ['reclee', 'LAVADERO', 'PIP', 'pip', 'TOCAPP', 'BLUE HOUR', 'TALLER', 'DIARIOS', 'TELÉFONO', 'BA', 'JOYERÍA', 'MELISA GUEVARA', 'Donto', 'DISTRIBUIDORA', 'tocapp', 'MI LAVADERO'] as const;
