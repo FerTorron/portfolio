@@ -8,6 +8,7 @@ import { Billboard } from '@/game/entities/billboard';
 import { CharacterSprite } from '@/game/entities/sprite';
 import { createCarModel } from '@/game/entities/vehicle-models';
 import * as art from './art';
+import { MESSI_MURAL, messiMural } from './mural-messi';
 import {
   BA_LETTERS,
   BEACH,
@@ -285,15 +286,17 @@ function createPlazaMonuments(props: CityProps, p: Palette) {
 /** Separación de la pared: por delante de marcos y molduras de la fachada. */
 const MURAL_OFFSET = 0.3;
 
-/** Mural en la medianera que da al cruce A: la cara +z del edificio de 5 pisos, desde el segundo piso. */
+/**
+ * Mural de Messi en la medianera que da al cruce A: toda la cara +z del edificio de 5
+ * pisos, como el de la 9 de Julio (reemplaza al mural de Vice Aires, pedido de Fer).
+ */
 function createMural(buildings: readonly CityBuilding[], p: Palette) {
   const wall = buildings.find((b) => b.x0 === 30 && b.z1 === 58);
   if (!wall) throw new Error('Falta la medianera del mural');
-  const width = art.MURAL.width / 16;
-  const height = art.MURAL.height / 16;
-  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshLambertMaterial({ map: canvasTexture(art.mural(p)) }));
-  // Arranca arriba de la planta baja: más alto queda fuera de cuadro desde casi cualquier lugar.
-  mesh.position.set((wall.x0 + wall.x1) / 2, FLOOR_HEIGHT + 1 + height / 2, wall.z1 + MURAL_OFFSET);
+  const width = MESSI_MURAL.width / 16;
+  const height = MESSI_MURAL.height / 16;
+  const mesh = new THREE.Mesh(new THREE.PlaneGeometry(width, height), new THREE.MeshLambertMaterial({ map: canvasTexture(messiMural(p)) }));
+  mesh.position.set((wall.x0 + wall.x1) / 2, 1 + height / 2, wall.z1 + MURAL_OFFSET);
   mesh.name = 'mural';
   mesh.receiveShadow = true;
   return mesh;

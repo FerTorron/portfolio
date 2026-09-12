@@ -695,6 +695,40 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
 - **Sombra de las palmeras con viento:** la pasada de sombra usa un material de
   profundidad con el mismo corrimiento.
 
+### Pedidos de Fer después de probar la ciudad
+
+- **Plaza:** las letras BA pasan al sur del Obelisco (con el mástil detrás, más lejos
+  de la cámara, para que no las tape) y el carrito de choripán al norte, junto al spawn.
+  La pareja de tango y la bandada de la plaza se corrieron para no pisarse.
+- **Pasos:** el ruido corto sonaba a disparo; ahora es un golpe grave y apagado con un
+  roce suave, a la mitad de volumen.
+- **Canteros:** el cantero de las palmeras del medio es pasto con flores y se puede
+  pisar; solo bloquean los troncos.
+- **Vista previa del personaje:** Brave mete ruido de un par de niveles al leer un
+  canvas (anti fingerprinting) y la comparación exacta dejaba píxeles de colores índice.
+  El reemplazo acepta 12 niveles de diferencia por canal.
+- **Correr:** Shift, o el joystick llevado hasta el borde, multiplica la velocidad por 1,8.
+- **El mundo se apura con el reloj:** con x60 la ciudad va a 3×, con x720 a 6×, y mover
+  la hora de golpe hace un avance rápido de un segundo por hora saltada (hasta tres).
+  El jugador y la cámara no se aceleran. La calle se simula en pasos de 1/20 s.
+- **Corte de paredes** (`world/cutaway.ts`, puro con tests): reemplaza al círculo tramado.
+  Rayos desde los pies, el pecho y la cabeza del jugador hacia la cámara encuentran los
+  edificios que lo tapan; esos bajan hasta un zócalo de 0,9 u (y suben de nuevo al
+  salir), junto con lo que hay en su techo y los carteles de su fachada. Las fachadas
+  son de doble cara para ver el interior de las paredes cortadas. Hasta 12 a la vez,
+  los más cercanos primero.
+- **Marcas:** Mi Lavadero con su logo (auto en líneas y "MI LAVADERO") sobre azul
+  oscuro; TocApp con la estrella y las ondas en su violeta; Blue Hour en un edificio
+  celeste con su logo de trazo fino; la palta de pip con joystick y la racha de siete
+  escalones. Colores de marca documentados como excepción a la paleta.
+- **Lugares nuevos:** la joyería de Melisa Guevara (joyería sustentable) y la
+  ferretería de DistriDonto (logo "Donto" manuscrito), en la fila oeste. Textos de
+  contenido todavía placeholder.
+- **CV en el Obelisco:** el Respeto queda como progreso de exploración; el botón
+  "Descargar CV" está en la ficha del Obelisco.
+- **Mural de Messi** (`city/mural-messi.ts`): homenaje en pixel art al de la 9 de Julio,
+  en la medianera del cruce A en lugar del mural de Vice Aires. Sin logos ni firma.
+
 ### Sonido por zonas
 
 - **Tres capas sintetizadas** (`audio/synth.ts`): rumor de tránsito con autos que

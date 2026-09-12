@@ -546,9 +546,6 @@ export function argentineFlag(p: Palette) {
   return canvas;
 }
 
-const BAYER4 = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-const bayer = (x: number, y: number) => ((BAYER4[(y % 4) * 4 + (x % 4)] ?? 0) + 0.5) / 16;
-
 /** Humo de la parrilla: tres frames de bocanadas que suben. */
 export function smokePuffs(p: Palette) {
   const W = 16;
@@ -601,70 +598,6 @@ export function fishingRod(p: Palette) {
     }
   });
   return canvas;
-}
-
-/** Mural de la medianera: atardecer de Vice Aires con el Obelisco, palmeras y el nombre. */
-export const MURAL = { width: 192, height: 288 } as const;
-
-export function mural(p: Palette) {
-  const { width: W, height: H } = MURAL;
-  const bands = [p.night, p.panel, p.violet, p.pink, p.coral, p.orange, p.amber];
-  const horizon = 214;
-  return paintCanvas(W, H, (painter) => {
-    for (let y = 0; y < horizon; y++) {
-      const t = (y / horizon) * (bands.length - 1);
-      const i = Math.floor(t);
-      for (let x = 0; x < W; x++) {
-        const color = t - i > bayer(x, y) ? bands[i + 1] : bands[i];
-        painter.px(x, y, color ?? p.amber);
-      }
-    }
-    // Sol retro con franjas.
-    for (let y = 120; y < horizon; y++) {
-      for (let x = 46; x < 146; x++) {
-        const d = Math.hypot(x + 0.5 - 96, y + 0.5 - 168);
-        if (d > 48) continue;
-        if (y > 170 && (y - 170) % 9 < 1 + Math.floor((y - 170) / 12)) continue;
-        painter.px(x, y, y < 150 ? p.cream : p.amber);
-      }
-    }
-    // Mar.
-    painter.rect(0, horizon, W, H - horizon, p.teal);
-    for (let y = horizon + 6; y < H; y += 9) {
-      for (let x = (y * 7) % 13; x < W; x += 26) painter.rect(x, y, 10, 1, p.sky);
-    }
-    // Obelisco.
-    for (let y = 58; y < horizon; y++) {
-      const half = 3 + Math.round(((y - 58) / (horizon - 58)) * 5);
-      painter.rect(96 - half, y, half * 2, 1, p.night);
-    }
-    for (let y = 44; y < 58; y++) painter.rect(96 - Math.round((y - 44) / 4.5), y, Math.round((y - 44) / 2.25) + 1, 1, p.night);
-    // Palmeras a los costados.
-    for (const [base, lean] of [
-      [24, 1],
-      [168, -1],
-    ] as const) {
-      for (let y = 100; y < horizon; y++) painter.rect(base + Math.round(((horizon - y) / 40) ** 2 * lean * 3), y, 4, 1, p.night);
-      const topX = base + lean * 30;
-      for (let a = 0; a < 7; a++) {
-        const angle = Math.PI * (0.05 + a * 0.15);
-        for (let r = 0; r < 26; r++) {
-          const droop = (r / 26) ** 2 * 10;
-          painter.rect(topX + Math.round(Math.cos(angle) * r * (a < 3.5 ? 1 : 1)), 100 - Math.round(Math.sin(angle) * r * 0.7) + Math.round(droop), 2, 2, p.night);
-        }
-      }
-    }
-    // Nombre arriba.
-    const text = 'VICE AIRES';
-    const tx = Math.round((W - measureText(text, 1, 2)) / 2);
-    drawText(painter, text, tx + 2, 18, p.pink, 1, 2);
-    drawText(painter, text, tx, 16, p.cream, 1, 2);
-    // Marco.
-    painter.rect(0, 0, W, 3, p.cream);
-    painter.rect(0, H - 3, W, 3, p.cream);
-    painter.rect(0, 0, 3, H, p.cream);
-    painter.rect(W - 3, 0, 3, H, p.cream);
-  });
 }
 
 /** Paraguas abierto visto de costado: cúpula con gajos y el mango. */
