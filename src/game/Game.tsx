@@ -15,7 +15,9 @@ import { createGameStore, estiloDe, type Personaje } from './state/store';
 import { City } from './world/city/city';
 import { DayClock } from './world/day-clock';
 import { Weather } from './world/weather';
-import { skyGradient } from './world/daylight';
+import { periodAt, skyGradient, type Daylight } from './world/daylight';
+import type { Postal } from './hud/PhotoMode';
+import { composePostcard } from './hud/postcard';
 import type { MinimapData } from './world/minimap';
 import type { GameScene } from './world/scene';
 import { StyleTest } from './world/style-test';
@@ -50,6 +52,7 @@ export default function Game({ data }: Props) {
   const [failed, setFailed] = useState(false);
   const interactRef = useRef<() => void>(() => {});
   const rotateRef = useRef<(direction: 1 | -1) => void>(() => {});
+  const captureRef = useRef<() => Postal | null>(() => null);
 
   useEffect(() => {
     const host = hostRef.current;
@@ -89,6 +92,7 @@ export default function Game({ data }: Props) {
       // Ciclo de día: la luz sigue al reloj del juego (hora local, movible desde el HUD).
       setHasDaylight(scene.setTimeOfDay !== undefined);
       let lastHours = Number.NaN;
+      let lastSky: Daylight['sky'] | null = null;
       const applyTime = () => {
         if (!scene.setTimeOfDay) return;
         const hours = clock.hours();
@@ -96,6 +100,7 @@ export default function Game({ data }: Props) {
         if (!Number.isNaN(lastHours) && Math.abs(hours - lastHours) < 1 / 120) return;
         lastHours = hours;
         const day = scene.setTimeOfDay(hours);
+        lastSky = day.sky;
         if (skyRef.current) skyRef.current.style.background = skyGradient(day.sky);
       };
       applyTime();
@@ -119,6 +124,8 @@ export default function Game({ data }: Props) {
         weather.update(dt);
         scene.setWeather?.(weather.intensity);
         audio?.setRain(scene.setWeather ? weather.intensity : 0);
+        const levels = scene.ambience?.();
+        if (levels) audio?.setAmbience(levels);
         scene.update(dt, axis);
         const { x, z } = scene.player.position;
         tracker.x = x;
@@ -142,7 +149,7 @@ export default function Game({ data }: Props) {
       // E (o el botón táctil) abre la zona cercana o cierra la que está abierta.
       const interact = () => {
         const state = store.getState();
-        if (state.selectorAbierto || state.mapaAbierto) return;
+        if (state.selectorAbierto || state.mapaAbierto || state.modoFoto) return;
         if (state.zonaAbierta) state.cerrarZona();
         else if (state.zonaCercana) state.abrirZona(state.zonaCercana);
       };
@@ -156,9 +163,20 @@ export default function Game({ data }: Props) {
         audio?.play('girar');
       };
       rotateRef.current = rotate;
+      // Postal del modo foto: la vista actual con cielo, marco, hora, momento del día y clima.
+      captureRef.current = () => {
+        audio?.play('foto');
+        const minutes = clock.minutes();
+        const hora = `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(Math.floor(minutes % 60)).padStart(2, '0')}`;
+        const detalle = [hora, periodAt(minutes / 60), weather.clima === 'lluvia' ? 'con lluvia' : ''].filter(Boolean).join(' · ');
+        return { canvas: composePostcard(running.capture(), lastSky, palette, detalle), hora };
+      };
       input.onShortcut = (shortcut) => {
         const state = store.getState();
-        if (shortcut === 'KeyR') {
+        if (shortcut === 'KeyF') {
+          if (state.modoFoto) state.cerrarFoto();
+          else state.abrirFoto();
+        } else if (shortcut === 'KeyR') {
           rotate(1);
         } else if (shortcut === 'KeyM') {
           if (state.mapaAbierto) state.cerrarMapa();
@@ -175,17 +193,20 @@ export default function Game({ data }: Props) {
         input.enabled = state.zonaAbierta === null && !state.selectorAbierto && !state.mapaAbierto;
         if (state.personaje !== previous.personaje) applyPersonaje(state.personaje);
         if (state.sonido !== previous.sonido) audio?.setMuted(!state.sonido);
+        // En modo foto no se ven las flechas ni los círculos de las zonas.
+        if (state.modoFoto !== previous.modoFoto) scene.markers.setVisible(!state.modoFoto && scene.settings.zones.showMarkers);
         // Llegar al destino marcado en el mapa lo borra.
         if (state.destino && state.zonaCercana === state.destino) state.setDestino(null);
 
         const overlayCambio =
           state.zonaAbierta !== previous.zonaAbierta ||
           state.selectorAbierto !== previous.selectorAbierto ||
-          state.mapaAbierto !== previous.mapaAbierto;
+          state.mapaAbierto !== previous.mapaAbierto ||
+          state.modoFoto !== previous.modoFoto;
         if (state.visitadas.length > previous.visitadas.length) {
           audio?.play(state.visitadas.length === UBICACIONES.length ? 'respetoTotal' : 'respeto');
         } else if (overlayCambio) {
-          audio?.play(state.zonaAbierta || state.selectorAbierto || state.mapaAbierto ? 'abrir' : 'cerrar');
+          audio?.play(state.zonaAbierta || state.selectorAbierto || state.mapaAbierto || state.modoFoto ? 'abrir' : 'cerrar');
         } else if (state.zonaCercana && state.zonaCercana !== previous.zonaCercana) {
           audio?.play('zona');
         }
@@ -213,6 +234,7 @@ export default function Game({ data }: Props) {
         input.dispose();
         interactRef.current = () => {};
         rotateRef.current = () => {};
+        captureRef.current = () => null;
         audio?.dispose();
         scene.dispose?.();
         running.dispose();
@@ -223,6 +245,7 @@ export default function Game({ data }: Props) {
         store.getState().cerrarZona();
         store.getState().cerrarSelector();
         store.getState().cerrarMapa();
+        store.getState().cerrarFoto();
         store.getState().setZonaCercana(null);
       };
     };
@@ -272,6 +295,7 @@ export default function Game({ data }: Props) {
         weather={weather}
         onInteract={() => interactRef.current()}
         onRotate={(direction) => rotateRef.current(direction)}
+        onCapture={() => captureRef.current()}
       />
       <LoadingScreen visible={!listo} />
     </div>

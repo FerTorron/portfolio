@@ -101,6 +101,25 @@ describe('store del juego', () => {
     expect(store.getState().destino).toBe('lavadero');
   });
 
+  it('el modo foto no se abre con otro overlay y los bloquea mientras está activo', () => {
+    const store = createGameStore(null);
+    store.getState().abrirMapa();
+    store.getState().abrirFoto();
+    expect(store.getState().modoFoto).toBe(false);
+    store.getState().cerrarMapa();
+
+    store.getState().abrirFoto();
+    expect(store.getState().modoFoto).toBe(true);
+    store.getState().abrirZona('obelisco');
+    store.getState().abrirMapa();
+    store.getState().abrirSelector();
+    expect(store.getState().zonaAbierta).toBeNull();
+    expect(store.getState().mapaAbierto).toBe(false);
+    expect(store.getState().selectorAbierto).toBe(false);
+    store.getState().cerrarFoto();
+    expect(store.getState().modoFoto).toBe(false);
+  });
+
   it('el selector y la ficha de un lugar no se abren a la vez', () => {
     const store = createGameStore(null);
     store.getState().abrirSelector();

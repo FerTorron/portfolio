@@ -656,6 +656,30 @@ Registro de lo decidido o descubierto en cada sesión. Leer antes de tocar el re
   derecho de la pantalla, cuatro pasos por segundo, con fase propia por palmera. Con
   lluvia sopla más fuerte.
 
+### Modo foto
+
+- **Tecla F** (o el botón "Foto"): desaparece el HUD, las flechas y los círculos de
+  las zonas; queda una barra abajo para girar, mover la hora, poner lluvia, sacar la
+  postal y salir (F o Esc). El jugador puede caminar para encuadrar. No se abre junto a
+  otro overlay y los bloquea mientras está activo.
+- **Postal** (`hud/postcard.ts`): `Engine.capture` dibuja un frame y copia lo visible a
+  un canvas de píxeles internos (un píxel por bloque k×k, leído en la misma tarea que
+  el render). Detrás va el cielo con las mismas cuatro paradas del degradé CSS, tramado
+  para quedar en la paleta; marco crema con filete, "SALUDOS DESDE VICE AIRES" y la
+  hora, el momento del día y el clima con la fuente pixel; todo agrandado ×3 sin
+  suavizado. Vista previa con "Descargar" (PNG) y un obturador sintetizado.
+
+### Sonido por zonas
+
+- **Tres capas sintetizadas** (`audio/synth.ts`): rumor de tránsito con autos que
+  pasan, olas que rompen dos veces por loop y grillos en ráfagas. Suenan siempre y solo
+  cambia el volumen; el ambiente general (con los pájaros) quedó bajo.
+- **Cuánto de cada una** (`city/ambience.ts`, puro con tests): el tránsito según la
+  distancia al borde de las calzadas de la 9 de Julio, las olas según la distancia a la
+  orilla norte y oeste, y los grillos con la noche, callados por la lluvia. Game.tsx
+  se lo pasa a `GameAudio.setAmbience` en cada frame, que solo toca el volumen si
+  cambió algo audible.
+
 ### Verificación
 
 - Panel de debug: siempre en dev, en producción con `?debug`. "Verificar píxeles"

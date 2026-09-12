@@ -4,7 +4,8 @@ import { PLAYER_FOOTPRINT } from '@/game/entities/player';
 import type { Rect } from '../collision';
 import type { MinimapData } from '../minimap';
 import { OcclusionCutout } from '../occlusion';
-import { BaseScene, type SceneWorld } from '../scene';
+import { BaseScene, type AmbienceLevels, type SceneWorld } from '../scene';
+import { ambienceAt } from './ambience';
 import { daylightAt } from '../daylight';
 import { BusStopQueues } from './bus-stops';
 import { BusStopsView } from './bus-stops-view';
@@ -68,6 +69,8 @@ export class City extends BaseScene<CityWorld> {
   /** Lluvia con la que se calculó la luz por última vez, y la hora. */
   private litRain = 0;
   private lastHours = 18;
+  private nightAmount = 0;
+  private readonly ambienceLevels: AmbienceLevels = { trafico: 0, olas: 0, grillos: 0 };
   private readonly trafficView: TrafficView;
   private readonly crowdView: PedestriansView;
   private readonly busStopsView: BusStopsView;
@@ -180,6 +183,10 @@ export class City extends BaseScene<CityWorld> {
     this.edgeFade.setYaw(yawDeg);
   }
 
+  ambience() {
+    return ambienceAt(this.player.position.x, this.player.position.z, this.nightAmount, this.rainAmount, this.ambienceLevels);
+  }
+
   /** Lluvia: piso mojado, gotas, paraguas, viento, tránsito más lento y luz apagada. */
   setWeather(intensity: number) {
     if (Math.abs(intensity - this.rainAmount) < 1e-4) return;
@@ -196,6 +203,7 @@ export class City extends BaseScene<CityWorld> {
     this.litRain = this.rainAmount;
     const day = daylightAt(hours, this.palette);
     const r = this.rainAmount;
+    this.nightAmount = day.night;
     const light = this.settings.light;
     light.elevation = day.elevation;
     light.azimuth = day.azimuth;

@@ -131,6 +131,24 @@ export class Engine {
     this.applySubpixelShift();
   }
 
+  /**
+   * Dibuja un frame y copia lo visible a un canvas de píxeles internos (uno por
+   * bloque k×k): la base de las postales del modo foto. Se lee en la misma tarea que
+   * el render, antes de que el navegador presente el buffer.
+   */
+  capture(): HTMLCanvasElement {
+    this.renderNow();
+    const { margin, scale, visibleWidth, visibleHeight } = this.grid;
+    const out = document.createElement('canvas');
+    out.width = visibleWidth;
+    out.height = visibleHeight;
+    const ctx = out.getContext('2d');
+    if (!ctx) throw new Error('Canvas 2D no disponible');
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(this.renderer.domElement, margin * scale, margin * scale, visibleWidth * scale, visibleHeight * scale, 0, 0, visibleWidth, visibleHeight);
+    return out;
+  }
+
   /** Lee el framebuffer recién dibujado y mide la coherencia del píxel (regla 1). */
   verifyPixels(): PixelReport {
     this.renderNow();

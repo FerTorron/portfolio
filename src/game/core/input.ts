@@ -12,8 +12,8 @@ const RIGHT = ['KeyD', 'ArrowRight'];
 const MOVEMENT = new Set([...UP, ...DOWN, ...LEFT, ...RIGHT]);
 const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 const INTERACT = 'KeyE';
-export type Shortcut = 'KeyC' | 'KeyM' | 'KeyR';
-const SHORTCUTS: readonly Shortcut[] = ['KeyC', 'KeyM', 'KeyR'];
+export type Shortcut = 'KeyC' | 'KeyM' | 'KeyR' | 'KeyF';
+const SHORTCUTS: readonly Shortcut[] = ['KeyC', 'KeyM', 'KeyR', 'KeyF'];
 const asShortcut = (code: string) => SHORTCUTS.find((shortcut) => shortcut === code);
 // El slider del reloj también: con él enfocado, las flechas lo mueven a él y no al personaje.
 const TEXT_INPUT_TYPES = new Set(['text', 'number', 'search', 'email', 'password', 'url', 'tel', 'range']);
@@ -34,7 +34,7 @@ const belongsToFocusedElement = (event: KeyboardEvent) => {
 export class KeyboardInput {
   /** Se llama al apretar E (sin repetición automática). */
   onInteract: (() => void) | null = null;
-  /** Atajos sin repetición automática: C (personaje), M (mapa) y R (girar la cámara). */
+  /** Atajos sin repetición automática: C (personaje), M (mapa), R (girar la cámara) y F (modo foto). */
   onShortcut: ((shortcut: Shortcut) => void) | null = null;
 
   private readonly pressed = new Set<string>();

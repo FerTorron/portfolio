@@ -132,6 +132,87 @@ export function cityAmbience(seconds = 8) {
   return normalize(out, 0.5);
 }
 
+/** Cruza el final con el principio para que el loop no tenga costura. */
+function seamless(raw: Float32Array, length: number, seam: number) {
+  const out = new Float32Array(length);
+  for (let i = 0; i < length; i++) {
+    const tail = i < seam ? (raw[length + i] ?? 0) * (1 - i / seam) : 0;
+    const head = (raw[i] ?? 0) * (i < seam ? i / seam : 1);
+    out[i] = head + tail;
+  }
+  return out;
+}
+
+/** Tránsito: rumor grave con autos que pasan, suben y se alejan. */
+export function trafficRumble(seconds = 8) {
+  const length = samplesFor(seconds);
+  const seam = samplesFor(0.75);
+  const raw = new Float32Array(length + seam);
+  const random = noise(41);
+  let brown = 0;
+  let engine = 0;
+  const passes = [0.8, 2.9, 4.4, 6.6];
+  for (let i = 0; i < raw.length; i++) {
+    const t = i / SAMPLE_RATE;
+    brown = (brown + random() * 0.02) * 0.996;
+    engine += 0.03 * (random() - engine);
+    let swell = 0;
+    for (const at of passes) swell += Math.exp(-(((t - at) / 0.55) ** 2));
+    raw[i] = brown * 3 + engine * 1.6 * swell;
+  }
+  return normalize(seamless(raw, length, seam), 0.5);
+}
+
+/** Olas: rompen y se retiran dos veces por loop. */
+export function waves(seconds = 8) {
+  const length = samplesFor(seconds);
+  const seam = samplesFor(0.75);
+  const raw = new Float32Array(length + seam);
+  const random = noise(59);
+  let surf = 0;
+  let low = 0;
+  for (let i = 0; i < raw.length; i++) {
+    const t = i / SAMPLE_RATE;
+    surf += 0.12 * (random() - surf);
+    low += 0.01 * (random() - low);
+    const swell = 0.5 - 0.5 * Math.cos((t / seconds) * Math.PI * 4);
+    raw[i] = surf * swell ** 3 * 0.9 + low * 2 * swell;
+  }
+  return normalize(seamless(raw, length, seam), 0.5);
+}
+
+/** Grillos: ráfagas de tres chirridos agudos de varios grillos desfasados. */
+export function crickets(seconds = 4) {
+  const out = new Float32Array(samplesFor(seconds));
+  for (const [frequency, offset, every] of [
+    [4400, 0.1, 0.8],
+    [4750, 0.45, 1],
+    [4100, 0.7, 1.3],
+  ] as const) {
+    let phase = 0;
+    for (let i = 0; i < out.length; i++) {
+      const t = i / SAMPLE_RATE;
+      phase += frequency / SAMPLE_RATE;
+      const local = (((t - offset) % every) + every) % every;
+      const pulse = local < 0.18 && local % 0.06 < 0.025 ? Math.sin(((local % 0.06) / 0.025) * Math.PI) : 0;
+      out[i] = (out[i] ?? 0) + Math.sin(phase * Math.PI * 2) * pulse * 0.3;
+    }
+  }
+  return normalize(out, 0.45);
+}
+
+/** Obturador de cámara: dos clics de ruido muy cortos. */
+export function shutter() {
+  const out = new Float32Array(samplesFor(0.16));
+  const random = noise(311);
+  const click = (t: number) => (t >= 0 && t < 0.03 ? Math.exp(-t / 0.006) : 0);
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SAMPLE_RATE;
+    out[i] = random() * (click(t) + 0.8 * click(t - 0.09));
+  }
+  return normalize(out, 0.6);
+}
+
 /** Lluvia: siseo de ruido filtrado con gotas sueltas. Se cruza el final con el principio. */
 export function rain(seconds = 6) {
   const length = samplesFor(seconds);

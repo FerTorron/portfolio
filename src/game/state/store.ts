@@ -58,6 +58,8 @@ export interface GameState {
   personaje: Personaje;
   selectorAbierto: boolean;
   mapaAbierto: boolean;
+  /** Modo foto: sin HUD, con la barra para sacar postales. El jugador puede caminar. */
+  modoFoto: boolean;
   /** Lugar marcado en el mapa: se ve en el minimapa hasta llegar. */
   destino: Ubicacion | null;
   sonido: boolean;
@@ -71,6 +73,8 @@ export interface GameState {
   alternarSonido: () => void;
   abrirMapa: () => void;
   cerrarMapa: () => void;
+  abrirFoto: () => void;
+  cerrarFoto: () => void;
   setDestino: (destino: Ubicacion | null) => void;
 }
 
@@ -142,6 +146,7 @@ export function createGameStore(storage: KeyValueStorage | null = browserStorage
     personaje: parsePersonaje(read(storage, PERSONAJE_KEY)),
     selectorAbierto: false,
     mapaAbierto: false,
+    modoFoto: false,
     destino: null,
     sonido: read(storage, SONIDO_KEY) !== false,
     // Devolver el mismo estado evita notificar a los suscriptores: el motor llama
@@ -149,7 +154,7 @@ export function createGameStore(storage: KeyValueStorage | null = browserStorage
     setZonaCercana: (zona) => set((state) => (state.zonaCercana === zona ? state : { zonaCercana: zona })),
     abrirZona: (zona) =>
       set((state) => {
-        if (state.selectorAbierto || state.mapaAbierto || state.zonaAbierta === zona) return state;
+        if (state.selectorAbierto || state.mapaAbierto || state.modoFoto || state.zonaAbierta === zona) return state;
         const visitadas = state.visitadas.includes(zona)
           ? state.visitadas
           : UBICACIONES.filter((u) => u === zona || state.visitadas.includes(u));
@@ -157,14 +162,17 @@ export function createGameStore(storage: KeyValueStorage | null = browserStorage
       }),
     cerrarZona: () => set((state) => (state.zonaAbierta === null ? state : { zonaAbierta: null })),
     abrirSelector: () =>
-      set((state) => (state.selectorAbierto || state.mapaAbierto || state.zonaAbierta !== null ? state : { selectorAbierto: true })),
+      set((state) => (state.selectorAbierto || state.mapaAbierto || state.modoFoto || state.zonaAbierta !== null ? state : { selectorAbierto: true })),
     cerrarSelector: () => set((state) => (state.selectorAbierto ? { selectorAbierto: false } : state)),
     setPersonaje: (personaje) => set((state) => (samePersonaje(state.personaje, personaje) ? state : { personaje })),
     olvidarProgreso: () => set((state) => (state.visitadas.length === 0 ? state : { visitadas: [] })),
     alternarSonido: () => set((state) => ({ sonido: !state.sonido })),
     abrirMapa: () =>
-      set((state) => (state.mapaAbierto || state.selectorAbierto || state.zonaAbierta !== null ? state : { mapaAbierto: true })),
+      set((state) => (state.mapaAbierto || state.selectorAbierto || state.modoFoto || state.zonaAbierta !== null ? state : { mapaAbierto: true })),
     cerrarMapa: () => set((state) => (state.mapaAbierto ? { mapaAbierto: false } : state)),
+    abrirFoto: () =>
+      set((state) => (state.modoFoto || state.mapaAbierto || state.selectorAbierto || state.zonaAbierta !== null ? state : { modoFoto: true })),
+    cerrarFoto: () => set((state) => (state.modoFoto ? { modoFoto: false } : state)),
     setDestino: (destino) => set((state) => (state.destino === destino ? state : { destino })),
   }));
   store.subscribe((state, previous) => {

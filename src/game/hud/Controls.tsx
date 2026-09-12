@@ -32,11 +32,15 @@ export default function Controls({ store, hasMap, onRotate }: Props) {
         <kbd className={tecla}>R</kbd>
         <span className="font-mono text-xs">Girar</span>
       </button>
+      <button type="button" onClick={() => store.getState().abrirFoto()} className={boton}>
+        <kbd className={tecla}>F</kbd>
+        <span className="font-mono text-xs">Foto</span>
+      </button>
       <button type="button" aria-pressed={sonido} onClick={() => store.getState().alternarSonido()} className={boton}>
         <span className="font-mono text-xs">Sonido: {sonido ? 'sí' : 'no'}</span>
       </button>
       <p className="hidden bg-night/70 px-2 py-1 font-mono text-xs text-cream pointer-fine:sm:block">
-        WASD o flechas para caminar · E para entrar · R para girar
+        WASD o flechas para caminar · E para entrar · R para girar · F modo foto
       </p>
     </div>
   );

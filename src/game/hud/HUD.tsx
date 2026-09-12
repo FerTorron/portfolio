@@ -1,3 +1,4 @@
+import { useStore } from 'zustand';
 import type { Axis } from '@/game/core/input';
 import type { ContenidoData } from '@/lib/contenido';
 import type { GameStore } from '@/game/state/store';
@@ -8,6 +9,7 @@ import CharacterSelector from './CharacterSelector';
 import Clock from './Clock';
 import Controls from './Controls';
 import Minimap, { type PlayerTracker } from './Minimap';
+import PhotoMode, { type Postal } from './PhotoMode';
 import Prompt from './Prompt';
 import RespectBar from './RespectBar';
 import TouchControls from './TouchControls';
@@ -25,10 +27,20 @@ interface Props {
   weather: Weather;
   onInteract: () => void;
   onRotate: (direction: 1 | -1) => void;
+  onCapture: () => Postal | null;
 }
 
 /** Capa HTML sobre el canvas. No intercepta el mouse salvo en sus controles. */
-export default function HUD({ store, contenido, minimap, tracker, touchAxis, clock, weather, onInteract, onRotate }: Props) {
+export default function HUD({ store, contenido, minimap, tracker, touchAxis, clock, weather, onInteract, onRotate, onCapture }: Props) {
+  const modoFoto = useStore(store, (s) => s.modoFoto);
+  if (modoFoto) {
+    // En modo foto no queda nada encima de la imagen salvo la barra.
+    return (
+      <div className="pointer-events-none absolute inset-0">
+        <PhotoMode store={store} clock={clock} weather={weather} onRotate={onRotate} onCapture={onCapture} />
+      </div>
+    );
+  }
   return (
     <div className="pointer-events-none absolute inset-0">
       <Controls store={store} hasMap={minimap !== null} onRotate={onRotate} />

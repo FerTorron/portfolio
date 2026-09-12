@@ -74,6 +74,12 @@ export interface SceneWorld {
   adjustSettings?: (settings: SceneSettings, palette: Palette) => void;
 }
 
+export interface AmbienceLevels {
+  trafico: number;
+  olas: number;
+  grillos: number;
+}
+
 /** Lo que usan Game.tsx y el panel de debug de cualquier escena. */
 export interface GameScene {
   readonly settings: SceneSettings;
@@ -102,6 +108,8 @@ export interface GameScene {
   setTimeOfDay?(hours: number): Daylight;
   /** Intensidad de la lluvia (0 a 1). Solo escenas con clima. */
   setWeather?(intensity: number): void;
+  /** Volumen de cada capa del ambiente (0 a 1) según dónde está el jugador. */
+  ambience?(): AmbienceLevels;
   /** Bocinazos desde la última consulta (para el sonido). */
   consumeHonks?(): number;
   /** Lo que Engine.dispose no encuentra solo (texturas guardadas en uniforms). */
