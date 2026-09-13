@@ -912,7 +912,8 @@ de datos; el clima real, por ahora no.
   anteojos, barba, pestañas, contextura, lo de abajo y los cuatro colores. "Ferchoo" y
   "ferchoo" dan lo mismo; otra letra, otra persona (más de un millón de combinaciones para
   hombre). Mujer: pestañas siempre, sin barba, más pelo largo y pollera. Hombre: sin pollera
-  ni pestañas, a veces barba o bigote. Sorpresa: todo parejo. Remera y pantalón nunca del
+  ni pestañas, a veces barba o bigote. Solo esas dos opciones (Fer sacó "Sorpresa", que
+  mezclaba todo). Remera y pantalón nunca del
   mismo color.
 - **Estilos nuevos del sprite:** anteojos (lentes o de sol), barba o bigote (la piel de la
   cara pasa a pelo en la grilla de la cabeza, con la boca libre) y pestañas (un píxel en la

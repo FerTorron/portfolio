@@ -8,9 +8,9 @@ import type { Personaje } from './store';
  * otra letra da otra persona. Lógica pura, testeada en vecino.test.ts.
  */
 
-export type Sexo = 'mujer' | 'hombre' | 'sorpresa';
-export const SEXOS: readonly Sexo[] = ['mujer', 'hombre', 'sorpresa'];
-export const SEXO_LABEL: Record<Sexo, string> = { mujer: 'Mujer', hombre: 'Hombre', sorpresa: 'Sorpresa' };
+export type Sexo = 'mujer' | 'hombre';
+export const SEXOS: readonly Sexo[] = ['mujer', 'hombre'];
+export const SEXO_LABEL: Record<Sexo, string> = { mujer: 'Mujer', hombre: 'Hombre' };
 
 export interface Vecino {
   nombre: string;
@@ -80,7 +80,7 @@ interface Plan {
   cara: Pesos<Personaje['cara']>;
 }
 
-/** Qué tan seguido sale cada cosa según el sexo elegido. Sorpresa mezcla todo. */
+/** Qué tan seguido sale cada cosa según el sexo elegido. */
 const PLANES: Record<Sexo, Plan> = {
   mujer: {
     pelo: [['largo', 40], ['rulos', 25], ['corto', 25], ['rapado', 10]],
@@ -95,13 +95,6 @@ const PLANES: Record<Sexo, Plan> = {
     abajo: [['pantalon', 65], ['short', 35]],
     barba: [['ninguna', 55], ['barba', 25], ['bigote', 20]],
     cara: [['simple', 1]],
-  },
-  sorpresa: {
-    pelo: [['corto', 1], ['largo', 1], ['rulos', 1], ['rapado', 1]],
-    gorro: [['ninguno', 2], ['gorra', 1], ['sombrero', 1]],
-    abajo: [['pantalon', 1], ['short', 1], ['pollera', 1]],
-    barba: [['ninguna', 3], ['barba', 1], ['bigote', 1]],
-    cara: [['simple', 1], ['pestanas', 1]],
   },
 };
 

@@ -29,8 +29,10 @@ describe('DNI de Vice Aires', () => {
   });
 
   it('cada nombre y cada sexo arman una persona distinta', () => {
-    const avatares = new Set(NOMBRES.map((nombre) => JSON.stringify(avatarDe(nombre, 'sorpresa'))));
-    expect(avatares.size).toBe(NOMBRES.length);
+    for (const sexo of SEXOS) {
+      const avatares = new Set(NOMBRES.map((nombre) => JSON.stringify(avatarDe(nombre, sexo))));
+      expect(avatares.size, sexo).toBe(NOMBRES.length);
+    }
     expect(avatarDe('ferchoo', 'mujer')).not.toEqual(avatarDe('ferchoo', 'hombre'));
     expect(new Set(NOMBRES.map((nombre) => numeroDeVecino(nombre, 'mujer'))).size).toBe(NOMBRES.length);
   });
@@ -49,7 +51,7 @@ describe('DNI de Vice Aires', () => {
     }
   });
 
-  it('el sexo se nota: pestañas y pollera para mujer, barba solo en hombre o sorpresa', () => {
+  it('el sexo se nota: pestañas y pollera para mujer, barba y bigote para hombre', () => {
     const mujeres = NOMBRES.map((nombre) => avatarDe(nombre, 'mujer'));
     const hombres = NOMBRES.map((nombre) => avatarDe(nombre, 'hombre'));
     expect(mujeres.every((a) => a.cara === 'pestanas' && a.barba === 'ninguna')).toBe(true);

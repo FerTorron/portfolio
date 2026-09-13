@@ -49,7 +49,7 @@ describe('DNI y modo liviano en el store', () => {
 
     const otro = createGameStore(null);
     otro.getState().abrirDni();
-    otro.getState().sacarDni('ferchoo', 'sorpresa', '2026-09-12');
+    otro.getState().sacarDni('ferchoo', 'mujer', '2026-09-12');
     otro.getState().cerrarDni();
     expect(otro.getState().sinDni).toBe(false);
   });
