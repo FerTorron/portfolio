@@ -7,12 +7,11 @@ const RADIO_ESTADO: Record<RadioEstado, string> = { apagada: '', sintonizando: '
 interface Props {
   store: GameStore;
   hasMap: boolean;
-  onRotate: (direction: 1 | -1) => void;
 }
 
 const boton = 'flex items-center gap-2 border-2 border-night bg-cream px-3 py-1 font-mono text-xs text-night shadow-[3px_3px_0_var(--night)]';
 
-/** Todas las teclas, en el desplegable de la ayuda (los botones ya no las repiten). */
+/** Todas las teclas, en el desplegable de la ayuda. */
 const TECLAS: readonly { tecla: string; accion: string; soloConMapa?: boolean }[] = [
   { tecla: 'WASD o flechas', accion: 'Caminar' },
   { tecla: 'Shift', accion: 'Correr' },
@@ -27,19 +26,37 @@ const TECLAS: readonly { tecla: string; accion: string; soloConMapa?: boolean }[
 ];
 
 /**
- * Arriba a la izquierda: primero cómo moverse (con el resto de las teclas desplegable),
- * después versión lectura, mapa, personaje, giro, foto, teléfono, radio, sonido y modo rendimiento.
+ * Arriba a la izquierda. Con teclado y mouse: la ayuda de cómo moverse y, desplegable, todas
+ * las teclas más sonido y modo rendimiento (los botones de mapa, personaje, foto y teléfono
+ * sobran: están las teclas). En pantallas táctiles, sin teclado, van los botones.
  */
-export default function Controls({ store, hasMap, onRotate }: Props) {
+export default function Controls({ store, hasMap }: Props) {
   const sonido = useStore(store, (s) => s.sonido);
   const liviano = useStore(store, (s) => s.liviano);
   const radio = useStore(store, (s) => s.radio);
   const radioEstado = useStore(store, (s) => s.radioEstado);
   const emisora = radio === null ? undefined : RADIO_STATIONS[radio];
+
+  const ajustes = (
+    <>
+      <button type="button" aria-pressed={sonido} onClick={() => store.getState().alternarSonido()} className={boton}>
+        Sonido: {sonido ? 'sí' : 'no'}
+      </button>
+      <button
+        type="button"
+        aria-pressed={liviano}
+        title="Sin sombras ni luces de faroles, con menos gente y autos: para computadoras lentas"
+        onClick={() => store.getState().alternarLiviano()}
+        className={boton}
+      >
+        Modo rendimiento: {liviano ? 'sí' : 'no'}
+      </button>
+    </>
+  );
+
   return (
     <div className="pointer-events-auto absolute left-4 top-4 flex flex-col items-start gap-2">
-      {/* Solo con teclado: en pantallas táctiles están los controles en pantalla. */}
-      <details className="group hidden border-2 border-night bg-night/85 font-mono text-xs text-cream pointer-fine:sm:block">
+      <details className="group hidden border-2 border-night bg-night/85 font-mono text-xs text-cream pointer-fine:block">
         <summary className="flex cursor-pointer list-none items-center gap-2 px-2 py-1 [&::-webkit-details-marker]:hidden">
           <span>WASD o flechas caminar · Shift correr · E entrar</span>
           <span className="border border-cream/60 px-1 group-open:bg-cream group-open:text-night">
@@ -56,43 +73,33 @@ export default function Controls({ store, hasMap, onRotate }: Props) {
             </div>
           ))}
         </dl>
+        <div className="flex flex-wrap gap-2 border-t border-cream/30 px-2 py-2">{ajustes}</div>
       </details>
       <a href="/" className={boton}>
         <span aria-hidden="true">←</span>Versión lectura
       </a>
-      {hasMap && (
-        <button type="button" onClick={() => store.getState().abrirMapa()} className={boton}>
-          Mapa
+      {/* Sin teclado (pantalla táctil): los botones hacen lo que harían las teclas. */}
+      <div className="flex flex-col items-start gap-2 pointer-fine:hidden">
+        {hasMap && (
+          <button type="button" onClick={() => store.getState().abrirMapa()} className={boton}>
+            Mapa
+          </button>
+        )}
+        <button type="button" onClick={() => store.getState().abrirSelector()} className={boton}>
+          Personaje
         </button>
-      )}
-      <button type="button" onClick={() => store.getState().abrirSelector()} className={boton}>
-        Personaje
-      </button>
-      <button type="button" onClick={() => onRotate(1)} className={`${boton} pointer-coarse:hidden`}>
-        Girar
-      </button>
-      <button type="button" data-foco="foto" onClick={() => store.getState().abrirFoto()} className={boton}>
-        Foto
-      </button>
-      <button type="button" data-foco="telefono" onClick={() => store.getState().abrirTelefono()} className={boton}>
-        Teléfono
-      </button>
+        <button type="button" data-foco="foto" onClick={() => store.getState().abrirFoto()} className={boton}>
+          Foto
+        </button>
+        <button type="button" data-foco="telefono" onClick={() => store.getState().abrirTelefono()} className={boton}>
+          Teléfono
+        </button>
+        {ajustes}
+      </div>
       {/* La radio se maneja desde el teléfono (o con N): acá solo se ve qué suena. */}
       <p aria-live="polite" className={emisora ? 'border-2 border-night bg-orange px-2 py-0.5 font-mono text-xs text-night' : 'sr-only'}>
         {emisora ? `♪ ${stationLabel(emisora)}${RADIO_ESTADO[radioEstado]}` : ''}
       </p>
-      <button type="button" aria-pressed={sonido} onClick={() => store.getState().alternarSonido()} className={boton}>
-        Sonido: {sonido ? 'sí' : 'no'}
-      </button>
-      <button
-        type="button"
-        aria-pressed={liviano}
-        title="Sin sombras ni luces de faroles, con menos gente y autos: para computadoras lentas"
-        onClick={() => store.getState().alternarLiviano()}
-        className={boton}
-      >
-        Modo rendimiento: {liviano ? 'sí' : 'no'}
-      </button>
     </div>
   );
 }

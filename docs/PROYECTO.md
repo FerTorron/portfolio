@@ -981,8 +981,9 @@ paraba encima.
   brazos al manubrio, casco con visera o gorra, y la mochila cuadrada roja. Los materiales de
   los vehículos usan `alphaTest`: lo que una cara no pinta queda hueco.
 - **HUD:** la ayuda de teclas va arriba de todo (cómo caminar, correr y entrar) con un
-  desplegable "Teclas" que lista todas; solo con teclado y pantalla mediana o más. Los botones
-  de abajo ya no muestran su letra.
+  desplegable "Teclas" que lista todas. Con teclado y mouse no hay botones de mapa, personaje,
+  foto ni teléfono (sobran, están las teclas); sonido y modo rendimiento van dentro del
+  desplegable. En pantallas táctiles, sin teclado, siguen los botones.
 - **Publicado en `main`** (2026-09-13, pedido de Fer para verlo en el teléfono): la rama
   `vice-aires` pasó a `main` por avance rápido y se subió; Vercel lo publica. Radios y
   textos del perfil siguen como están (placeholders) hasta que Fer los defina.

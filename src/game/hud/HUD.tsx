@@ -62,7 +62,7 @@ export default function HUD({ store, contenido, minimap, tracker, touchAxis, clo
     <div className="pointer-events-none absolute inset-0">
       {/* Con el teléfono abierto el resto del HUD queda inerte: el foco no se escapa del teléfono. */}
       <div inert={telefono} className="contents">
-        <Controls store={store} hasMap={minimap !== null} onRotate={onRotate} />
+        <Controls store={store} hasMap={minimap !== null} />
         <div className="absolute right-4 top-4 flex flex-col items-end gap-2">
           <RespectBar store={store} />
           {clock && <Clock clock={clock} weather={weather} />}
