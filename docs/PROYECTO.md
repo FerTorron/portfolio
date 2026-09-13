@@ -968,8 +968,11 @@ paraba encima.
 
 - **"Modo rendimiento"** es el nombre que se ve (antes "Liviano"); en el código sigue siendo
   `liviano`. Además de sombras, nubes y la mitad de la calle, apaga la luz de los faroles.
-- **Corte de edificios sin animación:** baja y sube de golpe. Se mantiene la demora de 0,3 s
-  antes de volver a subir, así no parpadea en los bordes.
+- **Corte de edificios:** primero lo pidió sin animación y después con animación pero corta.
+  Queda con ease-out (`CUT_EASE`): llega al 96% en 0,15 s; la lineal de antes tardaba casi un
+  segundo en los edificios altos. Se mantiene la demora de 0,3 s antes de volver a subir, así
+  no parpadea en los bordes.
+- **Grillos más bajos:** la capa de ambiente pasó de 0,18 a 0,07 (sonaban demasiado).
 - **Vehículos con conductor:** el descapotable, que se ve por dentro, lleva a alguien
   manejando del lado izquierdo (camisa celeste, anteojos de sol, brazos al volante).
 - **Moto y bici rehechas** porque no se entendían: ruedas redondas separadas (la moto con
@@ -978,7 +981,11 @@ paraba encima.
   brazos al manubrio, casco con visera o gorra, y la mochila cuadrada roja. Los materiales de
   los vehículos usan `alphaTest`: lo que una cara no pinta queda hueco.
 - **HUD:** la ayuda de teclas va arriba de todo (cómo caminar, correr y entrar) con un
-  desplegable "Teclas" que lista todas; solo con teclado y pantalla mediana o más.
+  desplegable "Teclas" que lista todas; solo con teclado y pantalla mediana o más. Los botones
+  de abajo ya no muestran su letra.
+- **Publicado en `main`** (2026-09-13, pedido de Fer para verlo en el teléfono): la rama
+  `vice-aires` pasó a `main` por avance rápido y se subió; Vercel lo publica. Radios y
+  textos del perfil siguen como están (placeholders) hasta que Fer los defina.
 
 ### Verificación
 

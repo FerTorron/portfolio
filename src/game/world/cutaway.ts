@@ -4,8 +4,8 @@ import { PPU } from '@/game/core/camera';
 /*
  * Corte de edificios al estilo Project Zomboid: cuando un edificio queda entre la
  * cámara y el jugador, sus paredes bajan hasta un zócalo y se ve lo que hay detrás
- * (y adentro). Reemplaza al círculo tramado alrededor del jugador. El corte es de golpe,
- * sin animación (pedido de Fer); cada píxel se descarta entero, así respeta la grilla.
+ * (y adentro). Reemplaza al círculo tramado alrededor del jugador. El corte baja y sube
+ * rápido y frenando al final; cada píxel se descarta entero, así respeta la grilla.
  */
 
 export interface CutawayBox {
@@ -28,6 +28,14 @@ const MAX_CUTS = 12;
 export const CUT_STUB = 0.9;
 /** Segundos que el corte se mantiene después de dejar de tapar: no parpadea en los bordes. */
 const LINGER = 0.3;
+/**
+ * Qué tan rápido llega el corte a su altura, por segundo (ease-out): en 0,1 s hizo el 89% y
+ * en 0,15 s el 96%. Fer quiso animación pero corta: la lineal de antes tardaba casi un segundo
+ * en los edificios altos.
+ */
+const CUT_EASE = 22;
+/** Más cerca que esto del destino, llega de una. */
+const CUT_SNAP = 0.05;
 /** Alturas del cuerpo desde las que se busca qué tapa al jugador, y corrimientos a los costados. */
 const HEIGHTS = [0.5, 1.6, 2.9] as const;
 const SIDES = [-0.5, 0, 0.5] as const;
@@ -224,7 +232,9 @@ export class Cutaway {
       const box = this.boxes[i];
       if (!box) continue;
       if (!this.occluding.has(i)) current.linger -= dt;
-      current.level = current.linger > 0 ? CUT_STUB : box.top;
+      const target = current.linger > 0 ? CUT_STUB : box.top;
+      current.level += (target - current.level) * (1 - Math.exp(-CUT_EASE * dt));
+      if (Math.abs(target - current.level) < CUT_SNAP) current.level = target;
       if (current.linger <= 0 && current.level >= box.top) this.state.delete(i);
     }
 

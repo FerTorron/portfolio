@@ -30,7 +30,7 @@ import {
 const AMBIENCE_VOLUME = 0.12;
 
 /** Volumen máximo de cada capa del ambiente. */
-const LAYER_VOLUME: Record<keyof AmbienceLevels, number> = { trafico: 0.3, olas: 0.35, grillos: 0.18, plaza: 0.2 };
+const LAYER_VOLUME: Record<keyof AmbienceLevels, number> = { trafico: 0.3, olas: 0.35, grillos: 0.07, plaza: 0.2 };
 
 /** Volumen de cada sonido de la calle a distancia cero; el evento lo escala. */
 const STREET_VOLUME: Record<StreetSoundKind, number> = {

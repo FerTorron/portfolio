@@ -10,10 +10,9 @@ interface Props {
   onRotate: (direction: 1 | -1) => void;
 }
 
-const boton = 'flex items-center gap-2 border-2 border-night bg-cream px-3 py-1 text-night shadow-[3px_3px_0_var(--night)]';
-const tecla = 'border-2 border-night bg-pink px-1 font-mono text-xs font-bold text-cream pointer-coarse:hidden';
+const boton = 'flex items-center gap-2 border-2 border-night bg-cream px-3 py-1 font-mono text-xs text-night shadow-[3px_3px_0_var(--night)]';
 
-/** Todas las teclas, en el desplegable de la ayuda. */
+/** Todas las teclas, en el desplegable de la ayuda (los botones ya no las repiten). */
 const TECLAS: readonly { tecla: string; accion: string; soloConMapa?: boolean }[] = [
   { tecla: 'WASD o flechas', accion: 'Caminar' },
   { tecla: 'Shift', accion: 'Correr' },
@@ -58,37 +57,32 @@ export default function Controls({ store, hasMap, onRotate }: Props) {
           ))}
         </dl>
       </details>
-      <a href="/" className={`${boton} font-mono text-xs`}>
+      <a href="/" className={boton}>
         <span aria-hidden="true">←</span>Versión lectura
       </a>
       {hasMap && (
         <button type="button" onClick={() => store.getState().abrirMapa()} className={boton}>
-          <kbd className={tecla}>M</kbd>
-          <span className="font-mono text-xs">Mapa</span>
+          Mapa
         </button>
       )}
       <button type="button" onClick={() => store.getState().abrirSelector()} className={boton}>
-        <kbd className={tecla}>C</kbd>
-        <span className="font-mono text-xs">Personaje</span>
+        Personaje
       </button>
       <button type="button" onClick={() => onRotate(1)} className={`${boton} pointer-coarse:hidden`}>
-        <kbd className={tecla}>R</kbd>
-        <span className="font-mono text-xs">Girar</span>
+        Girar
       </button>
       <button type="button" data-foco="foto" onClick={() => store.getState().abrirFoto()} className={boton}>
-        <kbd className={tecla}>F</kbd>
-        <span className="font-mono text-xs">Foto</span>
+        Foto
       </button>
       <button type="button" data-foco="telefono" onClick={() => store.getState().abrirTelefono()} className={boton}>
-        <kbd className={tecla}>T</kbd>
-        <span className="font-mono text-xs">Teléfono</span>
+        Teléfono
       </button>
       {/* La radio se maneja desde el teléfono (o con N): acá solo se ve qué suena. */}
       <p aria-live="polite" className={emisora ? 'border-2 border-night bg-orange px-2 py-0.5 font-mono text-xs text-night' : 'sr-only'}>
         {emisora ? `♪ ${stationLabel(emisora)}${RADIO_ESTADO[radioEstado]}` : ''}
       </p>
       <button type="button" aria-pressed={sonido} onClick={() => store.getState().alternarSonido()} className={boton}>
-        <span className="font-mono text-xs">Sonido: {sonido ? 'sí' : 'no'}</span>
+        Sonido: {sonido ? 'sí' : 'no'}
       </button>
       <button
         type="button"
@@ -97,7 +91,7 @@ export default function Controls({ store, hasMap, onRotate }: Props) {
         onClick={() => store.getState().alternarLiviano()}
         className={boton}
       >
-        <span className="font-mono text-xs">Modo rendimiento: {liviano ? 'sí' : 'no'}</span>
+        Modo rendimiento: {liviano ? 'sí' : 'no'}
       </button>
     </div>
   );
