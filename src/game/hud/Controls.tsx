@@ -1,45 +1,35 @@
-import { useStore } from "zustand";
-import { RADIO_STATIONS, stationLabel } from "@/game/audio/radio-stations";
-import type { GameStore, RadioEstado } from "@/game/state/store";
-import { useCoarsePointer } from "./TouchControls";
+import { useStore } from 'zustand';
+import { RADIO_STATIONS, stationLabel } from '@/game/audio/radio-stations';
+import type { GameStore, RadioEstado } from '@/game/state/store';
+import { useCoarsePointer } from './TouchControls';
 
-const RADIO_ESTADO: Record<RadioEstado, string> = {
-  apagada: "",
-  sintonizando: "…",
-  sonando: "",
-  "sin-senal": " (sin señal)",
-};
+const RADIO_ESTADO: Record<RadioEstado, string> = { apagada: '', sintonizando: '…', sonando: '', 'sin-senal': ' (sin señal)' };
 
 interface Props {
   store: GameStore;
   hasMap: boolean;
 }
 
-const boton =
-  "flex items-center gap-2 border-2 border-night bg-cream px-3 py-1 font-mono text-xs text-night shadow-[3px_3px_0_var(--night)]";
+const boton = 'flex items-center gap-2 border-2 border-night bg-cream px-3 py-1 font-mono text-xs text-night shadow-[3px_3px_0_var(--night)]';
 
 /** Todas las teclas, en el desplegable de la ayuda. */
-const TECLAS: readonly {
-  tecla: string;
-  accion: string;
-  soloConMapa?: boolean;
-}[] = [
-  { tecla: "WASD o flechas", accion: "Caminar" },
-  { tecla: "Shift", accion: "Correr" },
-  { tecla: "E", accion: "Entrar a un lugar o tomar el colectivo" },
-  { tecla: "R", accion: "Girar la cámara" },
-  { tecla: "T", accion: "Teléfono" },
-  { tecla: "M", accion: "Mapa", soloConMapa: true },
-  { tecla: "C", accion: "Personaje" },
-  { tecla: "F", accion: "Modo foto" },
-  { tecla: "N", accion: "Cambiar de radio" },
-  { tecla: "Rueda", accion: "Acercar o alejar" },
+const TECLAS: readonly { tecla: string; accion: string; soloConMapa?: boolean }[] = [
+  { tecla: 'WASD o flechas', accion: 'Caminar' },
+  { tecla: 'Shift', accion: 'Correr' },
+  { tecla: 'E', accion: 'Entrar a un lugar o tomar el colectivo' },
+  { tecla: 'R', accion: 'Girar la cámara' },
+  { tecla: 'T', accion: 'Teléfono' },
+  { tecla: 'M', accion: 'Mapa', soloConMapa: true },
+  { tecla: 'C', accion: 'Personaje' },
+  { tecla: 'F', accion: 'Modo foto' },
+  { tecla: 'N', accion: 'Cambiar de radio' },
+  { tecla: 'Rueda', accion: 'Acercar o alejar' },
 ];
 
 /**
  * Arriba a la izquierda. Con teclado y mouse: la ayuda de cómo moverse y, desplegable, todas
  * las teclas más sonido y modo rendimiento (los botones de mapa, personaje, foto y teléfono
- * sobran: están las teclas). En pantallas táctiles, sin teclado, van los botones.
+ * sobran: están las teclas). Sin teclado (celular): los botones y nada que hable de teclas.
  */
 export default function Controls({ store, hasMap }: Props) {
   const sonido = useStore(store, (s) => s.sonido);
@@ -51,13 +41,8 @@ export default function Controls({ store, hasMap }: Props) {
 
   const ajustes = (
     <>
-      <button
-        type="button"
-        aria-pressed={sonido}
-        onClick={() => store.getState().alternarSonido()}
-        className={boton}
-      >
-        Sonido: {sonido ? "sí" : "no"}
+      <button type="button" aria-pressed={sonido} onClick={() => store.getState().alternarSonido()} className={boton}>
+        Sonido: {sonido ? 'sí' : 'no'}
       </button>
       <button
         type="button"
@@ -66,7 +51,7 @@ export default function Controls({ store, hasMap }: Props) {
         onClick={() => store.getState().alternarLiviano()}
         className={boton}
       >
-        Modo rendimiento: {liviano ? "sí" : "no"}
+        Modo rendimiento: {liviano ? 'sí' : 'no'}
       </button>
     </>
   );
@@ -91,64 +76,34 @@ export default function Controls({ store, hasMap }: Props) {
               </div>
             ))}
           </dl>
-          <div className="flex flex-wrap gap-2 border-t border-cream/30 px-2 py-2">
-            {ajustes}
-          </div>
+          <div className="flex flex-wrap gap-2 border-t border-cream/30 px-2 py-2">{ajustes}</div>
         </details>
       )}
       <a href="/" className={boton}>
         <span aria-hidden="true">←</span>Versión lectura
       </a>
-      {/* Sin teclado (pantalla táctil): los botones hacen lo que harían las teclas. */}
       {tactil && (
         <div className="flex flex-col items-start gap-2">
           {hasMap && (
-            <button
-              type="button"
-              onClick={() => store.getState().abrirMapa()}
-              className={boton}
-            >
+            <button type="button" onClick={() => store.getState().abrirMapa()} className={boton}>
               Mapa
             </button>
           )}
-          <button
-            type="button"
-            onClick={() => store.getState().abrirSelector()}
-            className={boton}
-          >
+          <button type="button" onClick={() => store.getState().abrirSelector()} className={boton}>
             Personaje
           </button>
-          <button
-            type="button"
-            data-foco="foto"
-            onClick={() => store.getState().abrirFoto()}
-            className={boton}
-          >
+          <button type="button" data-foco="foto" onClick={() => store.getState().abrirFoto()} className={boton}>
             Foto
           </button>
-          <button
-            type="button"
-            data-foco="telefono"
-            onClick={() => store.getState().abrirTelefono()}
-            className={boton}
-          >
+          <button type="button" data-foco="telefono" onClick={() => store.getState().abrirTelefono()} className={boton}>
             Teléfono
           </button>
           {ajustes}
         </div>
       )}
       {/* La radio se maneja desde el teléfono (o con N): acá solo se ve qué suena. */}
-      <p
-        aria-live="polite"
-        className={
-          emisora
-            ? "border-2 border-night bg-orange px-2 py-0.5 font-mono text-xs text-night"
-            : "sr-only"
-        }
-      >
-        {emisora
-          ? `♪ ${stationLabel(emisora)}${RADIO_ESTADO[radioEstado]}`
-          : ""}
+      <p aria-live="polite" className={emisora ? 'border-2 border-night bg-orange px-2 py-0.5 font-mono text-xs text-night' : 'sr-only'}>
+        {emisora ? `♪ ${stationLabel(emisora)}${RADIO_ESTADO[radioEstado]}` : ''}
       </p>
     </div>
   );

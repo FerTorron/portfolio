@@ -1,9 +1,5 @@
-import { Howl, Howler } from "howler";
-import type {
-  AmbienceLevels,
-  StreetSound,
-  StreetSoundKind,
-} from "@/game/world/scene";
+import { Howl, Howler } from 'howler';
+import type { AmbienceLevels, StreetSound, StreetSoundKind } from '@/game/world/scene';
 import {
   arpeggio,
   bikeBell,
@@ -28,20 +24,16 @@ import {
   trafficRumble,
   wavDataUri,
   waves,
-} from "./synth";
+} from './synth';
 
 /** Ambiente general (con los pájaros), bajo. */
 const AMBIENCE_VOLUME = 0.12;
 
 /** Volumen máximo de cada capa del ambiente. */
-/** Segundos entre ráfagas de grillos. */
+const LAYER_VOLUME: Record<keyof AmbienceLevels, number> = { trafico: 0.3, olas: 0.35, grillos: 0.07, plaza: 0.2 };
+
+/** Segundos entre ráfagas de grillos: no es el campo, suenan cada tanto. */
 const CRICKETS_EVERY = [14, 34] as const;
-const LAYER_VOLUME: Record<keyof AmbienceLevels, number> = {
-  trafico: 0.3,
-  olas: 0.35,
-  grillos: 0.07,
-  plaza: 0.2,
-};
 
 /** Volumen de cada sonido de la calle a distancia cero; el evento lo escala. */
 const STREET_VOLUME: Record<StreetSoundKind, number> = {
@@ -64,20 +56,20 @@ const STREET_VOLUME: Record<StreetSoundKind, number> = {
  */
 
 export type Efecto =
-  | "paso"
-  | "zona"
-  | "abrir"
-  | "cerrar"
-  | "respeto"
-  | "respetoTotal"
-  | "girar"
-  | "foto"
-  | "telefono"
-  | "notificacion"
-  | "llamada"
-  | "figurita"
-  | "colectivo"
-  | "subte";
+  | 'paso'
+  | 'zona'
+  | 'abrir'
+  | 'cerrar'
+  | 'respeto'
+  | 'respetoTotal'
+  | 'girar'
+  | 'foto'
+  | 'telefono'
+  | 'notificacion'
+  | 'llamada'
+  | 'figurita'
+  | 'colectivo'
+  | 'subte';
 
 const C5 = 523.25;
 const D5 = 587.33;
@@ -97,7 +89,7 @@ export class GameAudio {
 
   constructor(muted: boolean) {
     const howl = (samples: Float32Array, volume: number, loop = false) =>
-      new Howl({ src: [wavDataUri(samples)], format: ["wav"], volume, loop });
+      new Howl({ src: [wavDataUri(samples)], format: ['wav'], volume, loop });
     // El ambiente general queda bajo, con los pájaros; encima, las capas por zona.
     this.ambience = howl(cityAmbience(8), AMBIENCE_VOLUME, true);
     this.rain = howl(rain(6), 0, true);
@@ -138,8 +130,7 @@ export class GameAudio {
     };
     Howler.mute(muted);
     this.ambience.play();
-    for (const [key, layer] of Object.entries(this.layers))
-      if (key !== "grillos") layer.play();
+    for (const [key, layer] of Object.entries(this.layers)) if (key !== 'grillos') layer.play();
   }
 
   /**
@@ -147,24 +138,20 @@ export class GameAudio {
    * cambia su volumen; se toca el gain únicamente si cambió algo audible.
    */
   setAmbience(levels: AmbienceLevels) {
-    for (const key of ["trafico", "olas", "grillos", "plaza"] as const) {
+    for (const key of ['trafico', 'olas', 'grillos', 'plaza'] as const) {
       const layer = this.layers[key];
-      const volume =
-        LAYER_VOLUME[key] * Math.min(1, Math.max(0, levels[key])) * this.duck;
+      const volume = LAYER_VOLUME[key] * Math.min(1, Math.max(0, levels[key])) * this.duck;
       if (Math.abs(layer.volume() - volume) > 0.005) layer.volume(volume);
-      if (key === "grillos") this.chirp(layer, volume);
+      if (key === 'grillos') this.chirp(layer, volume);
     }
   }
 
-  /** No es el campo: los grillos no suenan de corrido, sino una ráfaga cada 14 a 34 s. */
+  /** Una ráfaga de grillos cada 14 a 34 s, si es de noche y no está sonando otra. */
   private chirp(layer: Howl, volume: number) {
     const now = performance.now() / 1000;
     if (volume <= 0.005 || layer.playing() || now < this.cricketsAt) return;
     layer.play();
-    this.cricketsAt =
-      now +
-      CRICKETS_EVERY[0] +
-      Math.random() * (CRICKETS_EVERY[1] - CRICKETS_EVERY[0]);
+    this.cricketsAt = now + CRICKETS_EVERY[0] + Math.random() * (CRICKETS_EVERY[1] - CRICKETS_EVERY[0]);
   }
 
   /** 0 sin lluvia, 1 lluvia plena: el loop de lluvia sube, baja y se apaga. */
@@ -178,7 +165,7 @@ export class GameAudio {
   play(efecto: Efecto) {
     const variants = this.effects[efecto];
     // Los pasos alternan timbres para que no suenen a metrónomo.
-    const index = efecto === "paso" ? this.step++ % variants.length : 0;
+    const index = efecto === 'paso' ? this.step++ % variants.length : 0;
     variants[index]?.play();
   }
 
@@ -207,10 +194,6 @@ export class GameAudio {
     this.ambience.unload();
     this.rain.unload();
     for (const layer of Object.values(this.layers)) layer.unload();
-    for (const variants of [
-      ...Object.values(this.effects),
-      ...Object.values(this.street),
-    ])
-      for (const sound of variants) sound.unload();
+    for (const variants of [...Object.values(this.effects), ...Object.values(this.street)]) for (const sound of variants) sound.unload();
   }
 }

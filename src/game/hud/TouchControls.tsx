@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState, type PointerEvent } from "react";
-import type { Axis } from "@/game/core/input";
-import { joystickAxis, knobOffset } from "@/game/core/joystick";
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import type { Axis } from '@/game/core/input';
+import { joystickAxis, knobOffset } from '@/game/core/joystick';
 
 interface Props {
   /** Dirección que lee el motor cada frame; se escribe sin pasar por React. */
@@ -9,18 +9,14 @@ interface Props {
   onRotate: () => void;
 }
 
-const TOUCH_QUERIES = ["(pointer: coarse)", "(max-width: 1023px)"] as const;
+const TOUCH_QUERIES = ['(pointer: coarse)', '(max-width: 1023px)'] as const;
 
 /**
  * Sin teclado a mano: pantalla táctil como puntero principal, o táctil y angosta (hay
  * celulares que se anuncian con puntero fino y mostraban la ayuda de teclas).
  */
 export function sinTeclado() {
-  return (
-    window.matchMedia("(pointer: coarse)").matches ||
-    (navigator.maxTouchPoints > 0 &&
-      window.matchMedia("(max-width: 1023px)").matches)
-  );
+  return window.matchMedia('(pointer: coarse)').matches || (navigator.maxTouchPoints > 0 && window.matchMedia('(max-width: 1023px)').matches);
 }
 
 export function useCoarsePointer() {
@@ -28,10 +24,9 @@ export function useCoarsePointer() {
   useEffect(() => {
     const queries = TOUCH_QUERIES.map((q) => window.matchMedia(q));
     const onChange = () => setCoarse(sinTeclado());
-    for (const query of queries) query.addEventListener("change", onChange);
+    for (const query of queries) query.addEventListener('change', onChange);
     return () => {
-      for (const query of queries)
-        query.removeEventListener("change", onChange);
+      for (const query of queries) query.removeEventListener('change', onChange);
     };
   }, []);
   return coarse;
