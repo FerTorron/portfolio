@@ -962,6 +962,23 @@ paraba encima.
   el personaje o el auto queda en el mismo escalón, sin cortarse al medio. Las fachadas y el
   mobiliario la toman por píxel: una pared junto a un farol muestra su círculo de luz.
 - El piso sigue con sus círculos y haces tramados de siempre.
+- **En modo rendimiento no ilumina** (`StreetLights.setEnabled`): pedido de Fer.
+
+### Pedidos de Fer después de probar el DNI y las luces (2026-09-13)
+
+- **"Modo rendimiento"** es el nombre que se ve (antes "Liviano"); en el código sigue siendo
+  `liviano`. Además de sombras, nubes y la mitad de la calle, apaga la luz de los faroles.
+- **Corte de edificios sin animación:** baja y sube de golpe. Se mantiene la demora de 0,3 s
+  antes de volver a subir, así no parpadea en los bordes.
+- **Vehículos con conductor:** el descapotable, que se ve por dentro, lleva a alguien
+  manejando del lado izquierdo (camisa celeste, anteojos de sol, brazos al volante).
+- **Moto y bici rehechas** porque no se entendían: ruedas redondas separadas (la moto con
+  llanta, la bici con rayos y hueca), cuerpo y tanque de la moto con carenado y faro, cuadro
+  de la bici hueco, manubrio, y el repartidor con piernas, torso con franja reflectiva,
+  brazos al manubrio, casco con visera o gorra, y la mochila cuadrada roja. Los materiales de
+  los vehículos usan `alphaTest`: lo que una cara no pinta queda hueco.
+- **HUD:** la ayuda de teclas va arriba de todo (cómo caminar, correr y entrar) con un
+  desplegable "Teclas" que lista todas; solo con teclado y pantalla mediana o más.
 
 ### Verificación
 

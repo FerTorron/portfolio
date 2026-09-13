@@ -360,7 +360,7 @@ export class City extends BaseScene<CityWorld> {
     return day;
   }
 
-  /** Modo liviano: sin sombras ni nubes, con la mitad de la gente y los autos y menos gotas. */
+  /** Modo rendimiento: sin sombras, nubes ni luz de faroles, con la mitad de la gente y los autos y menos gotas. */
   setLiviano(on: boolean) {
     if (on === this.liviano) return;
     this.liviano = on;
@@ -368,6 +368,7 @@ export class City extends BaseScene<CityWorld> {
     this.lighting.sun.castShadow = !on;
     this.invalidateMaterials();
     this.rain.setDensity(on ? 0.35 : 1);
+    this.streetLights.setEnabled(!on);
     this.setTimeOfDay(this.lastHours);
   }
 

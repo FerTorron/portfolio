@@ -101,11 +101,13 @@ function buildModel(boxes: readonly BoxSpec[]): VehicleModel {
   if (!geometry) throw new Error('No se pudo armar el vehículo');
   const width = Math.max(...boxes.map((b) => b.w));
   const length = Math.max(...boxes.map((b) => b.l));
+  // alphaTest: lo que una cara no pinta queda hueco (ruedas redondas, cuadro de la bici).
   const material = new THREE.MeshLambertMaterial({
     map: canvasTexture(canvas),
     emissiveMap: canvasTexture(glowCanvas),
     emissive: new THREE.Color(1, 1, 1),
     emissiveIntensity: 0,
+    alphaTest: 0.5,
   });
   return { geometry, material, length, width };
 }
@@ -222,106 +224,253 @@ export function createConvertibleModel(p: Palette, body: string): VehicleModel {
     z: -0.3,
     faces: { px: plain(p.peach), nx: plain(p.peach), py: plain(p.peach), ny: plain(p.night), pz: plain(p.peach), nz: plain(p.orange) },
   });
-  return buildModel([lower, windshieldBox, headrest(-0.7), headrest(0.7)]);
-}
-
-/** Torso, cabeza y mochila cuadrada roja (sin marca) de un repartidor; `under` es la altura del asiento. */
-function deliveryRider(p: Palette, under: number, head: string, back: number): BoxSpec[] {
-  const jacket: FacePainter = (pt, w, h) => {
-    pt.rect(0, 0, w, h, p.pink);
-    pt.rect(0, h - 2, w, 2, p.line);
-  };
-  const bag: FacePainter = (pt, w, h) => {
-    pt.rect(0, 0, w, h, p.pink);
-    pt.rect(0, 0, w, 2, p.coral);
-    pt.rect(1, 3, w - 2, 1, p.coral);
-  };
-  return [
-    {
-      w: 0.75,
-      h: 0.875,
-      l: 0.5,
-      y: under,
-      z: back + 0.5,
-      faces: { px: jacket, nx: jacket, py: plain(p.pink), ny: plain(p.line), pz: jacket, nz: jacket },
-    },
+  // El que maneja, del lado izquierdo (+x con la trompa hacia +z): camisa celeste y anteojos de sol.
+  const driverX = 0.7;
+  const shirt = p.sky;
+  const driver: BoxSpec[] = [
+    { w: 0.75, h: 0.625, l: 0.5, x: driverX, y: 1.375, z: 0.1, faces: { px: plain(shirt), nx: plain(shirt), py: plain(shirt), ny: plain(p.line), pz: plain(shirt), nz: plain(shirt) } },
     {
       w: 0.5,
       h: 0.5,
       l: 0.5,
-      y: under + 0.875,
-      z: back + 0.625,
+      x: driverX,
+      y: 2,
+      z: 0.1,
       faces: {
-        px: plain(head),
-        nx: plain(head),
-        py: plain(head),
+        px: headSide(p, p.peach, p.night),
+        nx: headSide(p, p.peach, p.night),
+        py: plain(p.night),
         ny: plain(p.line),
         pz: (pt, w, h) => {
-          pt.rect(0, 0, w, h, head);
-          pt.rect(1, 2, w - 2, 3, p.night);
+          pt.rect(0, 0, w, h, p.peach);
+          pt.rect(0, 0, w, 2, p.night);
+          pt.rect(1, 3, w - 2, 2, p.night);
+          pt.px(2, 3, p.sky);
         },
-        nz: plain(head),
+        nz: plain(p.night),
       },
     },
-    { w: 0.875, h: 0.875, l: 0.625, y: under + 0.125, z: back, faces: { px: bag, nx: bag, py: plain(p.coral), ny: plain(p.line), pz: bag, nz: bag } },
+    // Brazos hacia el volante.
+    { w: 0.625, h: 0.1875, l: 0.5, x: driverX, y: 1.6875, z: 0.5, faces: { px: plain(shirt), nx: plain(shirt), py: armsTop(shirt, p.peach), ny: plain(p.line), pz: plain(p.peach), nz: plain(shirt) } },
+    { w: 0.5, h: 0.125, l: 0.125, x: driverX, y: 1.8125, z: 0.75, faces: { px: plain(p.night), nx: plain(p.night), py: plain(p.night), ny: plain(p.night), pz: plain(p.night), nz: plain(p.night) } },
   ];
+  return buildModel([lower, windshieldBox, headrest(-0.7), headrest(0.7), ...driver]);
 }
 
-/** Repartidor en moto: moto negra con carenado coral y faro, y el repartidor con casco. */
-export function createDeliveryMotoModel(p: Palette, helmet: string): VehicleModel {
-  const side: FacePainter = (pt, w, h) => {
-    pt.rect(0, 0, w, h, p.line);
-    pt.rect(8, 1, w - 16, 6, p.coral);
-    wheel(pt, 7, h, 5, p);
-    wheel(pt, w - 7, h, 5, p);
+/** Cabeza de costado: pelo arriba y atrás, piel en la cara. */
+const headSide =
+  (p: Palette, skin: string, hair: string): FacePainter =>
+  (pt, w, h) => {
+    pt.rect(0, 0, w, h, skin);
+    pt.rect(0, 0, w, 3, hair);
+    pt.px(Math.floor(w / 2), 4, p.night);
   };
+
+/** Brazos vistos desde arriba: dos tiras con las manos al final (la última fila es la trompa). */
+const armsTop =
+  (sleeve: string, skin: string): FacePainter =>
+  (pt, w, h) => {
+    const arm = Math.max(2, Math.floor((w - 2) / 2));
+    for (const x of [0, w - arm]) {
+      pt.rect(x, 0, arm, h, sleeve);
+      pt.rect(x, h - 2, arm, 2, skin);
+    }
+  };
+
+/** Rueda de costado sobre fondo transparente: goma, llanta y buje, o rayos si es de bici. */
+const wheelSide =
+  (p: Palette, spokes: boolean): FacePainter =>
+  (pt, w, h) => {
+    const r = Math.min(w, h) / 2;
+    const tire = spokes ? 1.5 : 2;
+    for (let y = 0; y < h; y++) {
+      for (let x = 0; x < w; x++) {
+        const d = Math.hypot(x + 0.5 - w / 2, y + 0.5 - h / 2);
+        if (d > r) continue;
+        if (d > r - tire) pt.px(x, y, p.night);
+        else if (!spokes) pt.px(x, y, d < r * 0.4 ? p.cream : p.line);
+        else if (d < 1.2 || x === Math.floor(w / 2) || y === Math.floor(h / 2)) pt.px(x, y, p.cream);
+      }
+    }
+  };
+
+/** Caja con todas las caras de un color. */
+const solid = (color: string, bottom = color) => ({ px: plain(color), nx: plain(color), py: plain(color), ny: plain(bottom), pz: plain(color), nz: plain(color) });
+
+/** Campera de repartidor con una franja reflectiva. */
+const jacketFace =
+  (p: Palette, jacket: string): FacePainter =>
+  (pt, w, h) => {
+    pt.rect(0, 0, w, h, jacket);
+    pt.rect(0, Math.floor(h * 0.55), w, 1, p.amber);
+  };
+
+/** Mochila cuadrada roja (sin marca) de un repartidor. */
+function deliveryBag(p: Palette, w: number, h: number, l: number, y: number, z: number): BoxSpec {
+  const side: FacePainter = (pt, fw, fh) => {
+    pt.rect(0, 0, fw, fh, p.pink);
+    pt.rect(0, 0, fw, 2, p.coral);
+    pt.rect(1, Math.floor(fh / 2), fw - 2, 1, p.coral);
+  };
+  const lid: FacePainter = (pt, fw, fh) => {
+    pt.rect(0, 0, fw, fh, p.coral);
+    pt.rect(2, 2, fw - 4, fh - 4, p.pink);
+  };
+  return { w, h, l, y, z, faces: { px: side, nx: side, py: lid, ny: plain(p.line), pz: side, nz: side } };
+}
+
+/**
+ * Repartidor en moto: dos ruedas redondas, cuerpo coral con tanque, carenado con faro y
+ * manubrio, y el repartidor sentado con las manos en el manubrio, casco con visera y la
+ * mochila atrás. La trompa mira a +z.
+ */
+export function createDeliveryMotoModel(p: Palette, helmet: string): VehicleModel {
+  const wheelBox = (z: number): BoxSpec => ({
+    w: 0.25,
+    h: 0.75,
+    l: 0.75,
+    y: 0,
+    z,
+    faces: { px: wheelSide(p, false), nx: wheelSide(p, false), py: plain(p.night), ny: plain(p.night), pz: plain(p.night), nz: plain(p.night) },
+  });
+  const bodySide: FacePainter = (pt, w, h) => {
+    pt.rect(0, 0, w, h, p.coral);
+    pt.rect(0, 0, w, 1, p.line);
+    pt.rect(Math.floor(w / 2) - 4, h - 4, 8, 4, p.night);
+  };
+  // Campera violeta: la oscura se perdía contra el asfalto.
+  const jacket = jacketFace(p, p.violet);
   return buildModel([
+    wheelBox(0.75),
+    wheelBox(-0.75),
     {
-      w: 0.5,
-      h: 0.875,
-      l: 2.25,
-      y: 0,
+      w: 0.375,
+      h: 0.5,
+      l: 1.375,
+      y: 0.375,
       z: 0,
       faces: {
-        px: side,
-        nx: side,
+        px: bodySide,
+        nx: bodySide,
+        // Arriba: asiento atrás (primeras filas) y tanque adelante.
         py: (pt, w, h) => {
-          pt.rect(0, 0, w, h, p.night);
-          pt.rect(1, 10, w - 2, 12, p.line);
+          pt.rect(0, 0, w, h, p.coral);
+          pt.rect(0, 0, w, Math.floor(h / 2), p.line);
         },
+        ny: plain(p.night),
+        pz: plain(p.coral),
+        nz: (pt, w, h, glow) => {
+          pt.rect(0, 0, w, h, p.coral);
+          pt.rect(1, 2, w - 2, 2, p.pink);
+          glow.rect(1, 2, w - 2, 2, p.pink);
+        },
+      },
+    },
+    {
+      w: 0.5,
+      h: 0.5,
+      l: 0.25,
+      y: 0.625,
+      z: 0.875,
+      faces: {
+        px: plain(p.coral),
+        nx: plain(p.coral),
+        py: plain(p.coral),
         ny: plain(p.night),
         pz: (pt, w, h, glow) => {
           pt.rect(0, 0, w, h, p.night);
           pt.rect(2, 2, 4, 3, p.cream);
           glow.rect(2, 2, 4, 3, p.cream);
         },
-        nz: (pt, w, h, glow) => {
-          pt.rect(0, 0, w, h, p.night);
-          pt.rect(2, 3, 4, 2, p.coral);
-          glow.rect(2, 3, 4, 2, p.pink);
-        },
+        nz: plain(p.night),
       },
     },
-    ...deliveryRider(p, 0.875, helmet, -0.875),
+    { w: 0.875, h: 0.125, l: 0.125, y: 1.125, z: 0.75, faces: solid(p.line) },
+    // Piernas sentadas, torso, brazos al manubrio y cabeza con casco.
+    { w: 0.625, h: 0.375, l: 0.875, y: 0.75, z: -0.125, faces: solid(p.night) },
+    { w: 0.625, h: 0.75, l: 0.5, y: 1, z: -0.25, faces: { px: jacket, nx: jacket, py: plain(p.violet), ny: plain(p.line), pz: jacket, nz: jacket } },
+    { w: 0.75, h: 0.25, l: 0.625, y: 1.375, z: 0.375, faces: { px: plain(p.violet), nx: plain(p.violet), py: armsTop(p.violet, p.night), ny: plain(p.line), pz: plain(p.night), nz: plain(p.violet) } },
+    {
+      w: 0.5,
+      h: 0.5,
+      l: 0.5,
+      y: 1.75,
+      z: -0.2,
+      faces: {
+        px: plain(helmet),
+        nx: plain(helmet),
+        py: (pt, w, h) => {
+          pt.rect(0, 0, w, h, helmet);
+          pt.rect(Math.floor(w / 2) - 1, 0, 2, h, p.coral);
+        },
+        ny: plain(p.line),
+        pz: (pt, w, h) => {
+          pt.rect(0, 0, w, h, helmet);
+          pt.rect(1, 2, w - 2, 4, p.night);
+          pt.px(2, 3, p.sky);
+        },
+        nz: plain(helmet),
+      },
+    },
+    deliveryBag(p, 0.75, 0.75, 0.625, 1.125, -0.8),
   ]);
 }
 
-/** Repartidor en bici: cuadro teal con ruedas finas y el repartidor con gorra. */
+/**
+ * Repartidor en bici: ruedas finas con rayos (se ve a través), cuadro turquesa, manubrio,
+ * y el repartidor pedaleando con gorra y la mochila atrás.
+ */
 export function createDeliveryBikeModel(p: Palette): VehicleModel {
-  const side: FacePainter = (pt, w, h) => {
-    pt.rect(0, 0, w, h, p.line);
-    for (const cx of [6, w - 6]) {
-      for (let a = 0; a < 16; a++) {
-        const angle = (a / 16) * Math.PI * 2;
-        pt.px(cx + Math.round(Math.cos(angle) * 5), h - 6 + Math.round(Math.sin(angle) * 5), p.night);
-      }
-    }
-    pt.rect(6, 5, w - 12, 1, p.teal);
-    pt.rect(w / 2 - 1, 3, 1, 6, p.teal);
+  const wheelBox = (z: number): BoxSpec => ({
+    w: 0.125,
+    h: 0.875,
+    l: 0.875,
+    y: 0,
+    z,
+    faces: { px: wheelSide(p, true), nx: wheelSide(p, true), py: plain(p.night), ny: plain(p.night), pz: plain(p.night), nz: plain(p.night) },
+  });
+  // Cuadro: caño de arriba y caño diagonal, lo demás hueco.
+  const frame: FacePainter = (pt, w, h) => {
+    pt.rect(0, 0, w, 1, p.teal);
+    for (let x = 0; x < w; x++) pt.px(x, Math.min(h - 1, Math.floor((x / (w - 1)) * (h - 1))), p.teal);
+  };
+  const jacket = jacketFace(p, p.teal);
+  const cap: FacePainter = (pt, w, h) => {
+    pt.rect(0, 0, w, h, p.sand);
+    pt.rect(0, 0, w, 3, p.cream);
+    pt.rect(0, 3, w, 1, p.night);
   };
   return buildModel([
-    { w: 0.25, h: 0.875, l: 1.875, y: 0, z: 0, faces: { px: side, nx: side, py: plain(p.teal), ny: plain(p.line), pz: plain(p.line), nz: plain(p.line) } },
-    ...deliveryRider(p, 0.75, p.cream, -0.625),
+    wheelBox(0.5),
+    wheelBox(-0.5),
+    { w: 0.125, h: 0.375, l: 0.875, y: 0.375, z: 0, faces: { px: frame, nx: frame, py: plain(p.teal), ny: plain(p.teal), pz: plain(p.teal), nz: plain(p.teal) } },
+    { w: 0.625, h: 0.125, l: 0.125, y: 0.875, z: 0.5, faces: solid(p.line) },
+    { w: 0.5, h: 0.5, l: 0.375, y: 0.375, z: -0.05, faces: solid(p.night) },
+    { w: 0.625, h: 0.75, l: 0.5, y: 0.875, z: -0.2, faces: { px: jacket, nx: jacket, py: plain(p.teal), ny: plain(p.line), pz: jacket, nz: jacket } },
+    { w: 0.625, h: 0.25, l: 0.5, y: 1.25, z: 0.2, faces: { px: plain(p.teal), nx: plain(p.teal), py: armsTop(p.teal, p.sand), ny: plain(p.line), pz: plain(p.sand), nz: plain(p.teal) } },
+    {
+      w: 0.5,
+      h: 0.5,
+      l: 0.5,
+      y: 1.625,
+      z: -0.15,
+      faces: {
+        px: cap,
+        nx: cap,
+        py: plain(p.cream),
+        ny: plain(p.line),
+        pz: (pt, w, h) => {
+          cap(pt, w, h, pt);
+          pt.px(2, 5, p.night);
+          pt.px(w - 3, 5, p.night);
+        },
+        nz: (pt, w, h) => {
+          pt.rect(0, 0, w, h, p.night);
+          pt.rect(0, 0, w, 3, p.cream);
+        },
+      },
+    },
+    deliveryBag(p, 0.75, 0.75, 0.5, 1, -0.68),
   ]);
 }
 

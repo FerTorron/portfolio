@@ -406,7 +406,7 @@ export function createGameStore(storage: KeyValueStorage | null = browserStorage
     livianoPorLentitud: () =>
       set((state) => {
         if (state.liviano || state.livianoElegido !== null) return state;
-        const texto = 'Iba lento: prendí el modo liviano. Lo apagás arriba a la izquierda.';
+        const texto = 'Iba lento: prendí el modo rendimiento. Lo apagás arriba a la izquierda.';
         return { liviano: true, notificacion: { de: 'Vice Aires', texto, clave: (state.notificacion?.clave ?? 0) + 1 } };
       }),
   }));

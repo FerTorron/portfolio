@@ -144,6 +144,9 @@ export class StreetLights {
   private readonly attached = new WeakSet<THREE.Material>();
   private lampFocusX = Number.NaN;
   private lampFocusZ = Number.NaN;
+  private night = 0;
+  /** En modo rendimiento no ilumina: los círculos del piso siguen. */
+  private enabled = true;
 
   constructor(p: Palette, lamps: readonly (readonly [number, number])[]) {
     this.lampXs = lamps.map(([x]) => x);
@@ -171,7 +174,17 @@ export class StreetLights {
 
   /** 0 de día, 1 de noche: la misma cuenta con la que se prenden los faroles y los faros. */
   setNight(amount: number) {
-    this.uniforms.uStreetNight.value = amount > 0.05 ? amount : 0;
+    this.night = amount;
+    this.applyNight();
+  }
+
+  setEnabled(enabled: boolean) {
+    this.enabled = enabled;
+    this.applyNight();
+  }
+
+  private applyNight() {
+    this.uniforms.uStreetNight.value = this.enabled && this.night > 0.05 ? this.night : 0;
   }
 
   /** Elige los faroles y faros más cercanos a la cámara. */

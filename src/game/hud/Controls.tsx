@@ -13,7 +13,24 @@ interface Props {
 const boton = 'flex items-center gap-2 border-2 border-night bg-cream px-3 py-1 text-night shadow-[3px_3px_0_var(--night)]';
 const tecla = 'border-2 border-night bg-pink px-1 font-mono text-xs font-bold text-cream pointer-coarse:hidden';
 
-/** Arriba a la izquierda: versión lectura, mapa, personaje, giro, foto, radio, sonido y la ayuda de teclas. */
+/** Todas las teclas, en el desplegable de la ayuda. */
+const TECLAS: readonly { tecla: string; accion: string; soloConMapa?: boolean }[] = [
+  { tecla: 'WASD o flechas', accion: 'Caminar' },
+  { tecla: 'Shift', accion: 'Correr' },
+  { tecla: 'E', accion: 'Entrar a un lugar o tomar el colectivo' },
+  { tecla: 'R', accion: 'Girar la cámara' },
+  { tecla: 'T', accion: 'Teléfono' },
+  { tecla: 'M', accion: 'Mapa', soloConMapa: true },
+  { tecla: 'C', accion: 'Personaje' },
+  { tecla: 'F', accion: 'Modo foto' },
+  { tecla: 'N', accion: 'Cambiar de radio' },
+  { tecla: 'Rueda', accion: 'Acercar o alejar' },
+];
+
+/**
+ * Arriba a la izquierda: primero cómo moverse (con el resto de las teclas desplegable),
+ * después versión lectura, mapa, personaje, giro, foto, teléfono, radio, sonido y modo rendimiento.
+ */
 export default function Controls({ store, hasMap, onRotate }: Props) {
   const sonido = useStore(store, (s) => s.sonido);
   const liviano = useStore(store, (s) => s.liviano);
@@ -22,6 +39,25 @@ export default function Controls({ store, hasMap, onRotate }: Props) {
   const emisora = radio === null ? undefined : RADIO_STATIONS[radio];
   return (
     <div className="pointer-events-auto absolute left-4 top-4 flex flex-col items-start gap-2">
+      {/* Solo con teclado: en pantallas táctiles están los controles en pantalla. */}
+      <details className="group hidden border-2 border-night bg-night/85 font-mono text-xs text-cream pointer-fine:sm:block">
+        <summary className="flex cursor-pointer list-none items-center gap-2 px-2 py-1 [&::-webkit-details-marker]:hidden">
+          <span>WASD o flechas caminar · Shift correr · E entrar</span>
+          <span className="border border-cream/60 px-1 group-open:bg-cream group-open:text-night">
+            Teclas <span aria-hidden="true">▾</span>
+          </span>
+        </summary>
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 border-t border-cream/30 px-2 py-2">
+          {TECLAS.filter((t) => !t.soloConMapa || hasMap).map((t) => (
+            <div key={t.tecla} className="contents">
+              <dt>
+                <kbd className="border border-cream/60 px-1">{t.tecla}</kbd>
+              </dt>
+              <dd>{t.accion}</dd>
+            </div>
+          ))}
+        </dl>
+      </details>
       <a href="/" className={`${boton} font-mono text-xs`}>
         <span aria-hidden="true">←</span>Versión lectura
       </a>
@@ -57,15 +93,12 @@ export default function Controls({ store, hasMap, onRotate }: Props) {
       <button
         type="button"
         aria-pressed={liviano}
-        title="Sin sombras y con menos gente y autos, para computadoras lentas"
+        title="Sin sombras ni luces de faroles, con menos gente y autos: para computadoras lentas"
         onClick={() => store.getState().alternarLiviano()}
         className={boton}
       >
-        <span className="font-mono text-xs">Liviano: {liviano ? 'sí' : 'no'}</span>
+        <span className="font-mono text-xs">Modo rendimiento: {liviano ? 'sí' : 'no'}</span>
       </button>
-      <p className="hidden bg-night/70 px-2 py-1 font-mono text-xs text-cream pointer-fine:sm:block">
-        WASD o flechas para caminar · Shift corre · E entrar · R girar · F foto · T teléfono · N radio · rueda: zoom
-      </p>
     </div>
   );
 }
