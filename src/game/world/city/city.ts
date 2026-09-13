@@ -10,6 +10,7 @@ import { crowdDensity, deliveryDensity, trafficDensity } from './street-rhythm';
 import { StreetSounds } from './street-sound';
 import { stickerAt } from './stickers';
 import { StickersView } from './stickers-view';
+import { StreetLights } from './street-lights';
 import { transitAt as transitStopAt } from './transit';
 import { PlanesView } from './planes-view';
 
@@ -116,6 +117,7 @@ export class City extends BaseScene<CityWorld> {
   private readonly crowdView: PedestriansView;
   private readonly busStopsView: BusStopsView;
   private readonly windowGlow: { setNight(amount: number): void };
+  private readonly streetLights: StreetLights;
   private readonly edgeFade = new EdgeFade(MAP, EDGE_FADE);
   private readonly playerRect = { minX: 0, maxX: 0, minZ: 0, maxZ: 0 };
   private lastViewYaw: number;
@@ -194,6 +196,18 @@ export class City extends BaseScene<CityWorld> {
       if (object instanceof THREE.Mesh) this.edgeFade.attach(object.material);
     }
     for (const mesh of this.trafficView.meshes) this.edgeFade.attach(mesh.material);
+
+    // De noche los faroles y los faros iluminan a la gente, los autos, el mobiliario y las fachadas.
+    this.streetLights = new StreetLights(this.palette, props.lamps);
+    scene.traverse((object) => {
+      if (!(object instanceof THREE.Mesh) || !(object.material instanceof THREE.MeshLambertMaterial)) return;
+      if (object.material.customProgramCacheKey().startsWith('vice-aires-sprite')) this.streetLights.attach(object.material, 'origen');
+    });
+    for (const mesh of this.trafficView.meshes) {
+      if (mesh.name !== 'transito-luces-piso') this.streetLights.attach(mesh.material as THREE.Material, 'origen');
+    }
+    this.streetLights.attach(buildingsMesh.material, 'superficie');
+    if (furniture instanceof THREE.Mesh) this.streetLights.attach(furniture.material as THREE.Material, 'superficie');
     this.applyViewFacing(engine.iso.yawDeg);
 
     this.finishSetup();
@@ -240,6 +254,7 @@ export class City extends BaseScene<CityWorld> {
       this.busStops.update(step, this.traffic.stopBoarding);
     }
     this.trafficView.update(iso);
+    this.streetLights.update(iso.focus.x, iso.focus.z, this.traffic.vehicles);
     this.crowdView.update(iso);
     this.busStopsView.update();
     this.streetSounds.update(deltaSeconds, this.traffic.vehicles, this.traffic.honkers, this.traffic.density, x, z, this.screenRight);
@@ -331,6 +346,7 @@ export class City extends BaseScene<CityWorld> {
     this.windowGlow.setNight(day.night);
     this.landmarks.setNight(day.night);
     this.trafficView.setNight(day.night);
+    this.streetLights.setNight(day.night);
     this.life.setNight(day.night);
     this.life.setHours(hours);
     // En modo liviano la calle tiene la mitad de todo.

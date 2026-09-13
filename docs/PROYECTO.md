@@ -943,6 +943,26 @@ de datos; el clima real, por ahora no.
   desactualizados; para ver imágenes se suben desde la página a un servidor local del
   scratchpad (`upload-server.mjs`) y se abren como PNG.
 
+### Faroles y faros que iluminan
+
+Pedido de Fer (2026-09-13): las luces se veían en el piso pero no iluminaban al que se
+paraba encima.
+
+- **Luz de mentira en el shader** (`city/street-lights.ts`, niveles y cercanía con tests):
+  no son luces de three (serían decenas y las reglas de render piden solo sol y relleno).
+  Cada material suma `diffuse × ámbar × escalón` antes de `opaque_fragment`, con los 24
+  faroles y los 12 faros más cercanos a la cámara como uniforms compartidos. Los faroles se
+  eligen de nuevo cuando la cámara se corre 2 u; los faros, en cada cuadro.
+- **En escalones:** tres niveles más apagado, como el pixel art; nada de degradé. Un farol
+  llega a 3,2 u de su lámpara (1,3 u hacia -z del poste, como su círculo del piso) y hasta
+  9 u de alto; el faro sale de la trompa, se abre a lo largo de 7 u y solo ilumina hasta 2 u
+  de alto. La bici no tiene faro. Se prende con la noche, igual que los círculos y los haces.
+- **Quién recibe:** los sprites de personajes (jugador, peatones, perros, paraguas, gente de
+  las paradas, Tito y compañía) y los autos toman la luz en un solo punto, su origen: todo
+  el personaje o el auto queda en el mismo escalón, sin cortarse al medio. Las fachadas y el
+  mobiliario la toman por píxel: una pared junto a un farol muestra su círculo de luz.
+- El piso sigue con sus círculos y haces tramados de siempre.
+
 ### Verificación
 
 - Panel de debug: siempre en dev, en producción con `?debug`. "Verificar píxeles"
