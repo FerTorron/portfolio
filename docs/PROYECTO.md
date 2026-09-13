@@ -972,7 +972,9 @@ paraba encima.
   Queda con ease-out (`CUT_EASE`): llega al 96% en 0,15 s; la lineal de antes tardaba casi un
   segundo en los edificios altos. Se mantiene la demora de 0,3 s antes de volver a subir, así
   no parpadea en los bordes.
-- **Grillos más bajos:** la capa de ambiente pasó de 0,18 a 0,07 (sonaban demasiado).
+- **Grillos cada tanto:** Fer quería menos cantidad, no menos volumen ("no estamos en el
+  campo"). La capa ya no es un loop: suena una ráfaga de 3 s cada 14 a 34 s, de noche. El
+  volumen quedó en 0,07 (antes 0,18), que a Fer le pareció bien.
 - **Vehículos con conductor:** el descapotable, que se ve por dentro, lleva a alguien
   manejando del lado izquierdo (camisa celeste, anteojos de sol, brazos al volante).
 - **Moto y bici rehechas** porque no se entendían: ruedas redondas separadas (la moto con
@@ -983,7 +985,10 @@ paraba encima.
 - **HUD:** la ayuda de teclas va arriba de todo (cómo caminar, correr y entrar) con un
   desplegable "Teclas" que lista todas. Con teclado y mouse no hay botones de mapa, personaje,
   foto ni teléfono (sobran, están las teclas); sonido y modo rendimiento van dentro del
-  desplegable. En pantallas táctiles, sin teclado, siguen los botones.
+  desplegable. En pantallas táctiles, sin teclado, siguen los botones y no hay ayuda de
+  teclas. "Sin teclado" (`sinTeclado` en `TouchControls.tsx`) es puntero táctil principal, o
+  táctil y más angosto que 1024 px: en el celular de Fer, que se anunciaba con puntero fino,
+  seguía apareciendo "WASD". Los consejos de la pantalla de carga tienen su versión sin teclas.
 - **Publicado en `main`** (2026-09-13, pedido de Fer para verlo en el teléfono): la rama
   `vice-aires` pasó a `main` por avance rápido y se subió; Vercel lo publica. Radios y
   textos del perfil siguen como están (placeholders) hasta que Fer los defina.
