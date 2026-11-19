@@ -46,7 +46,7 @@ const CUT_WITH_BUILDING = new Set([
   'cartel-lavadero',
   'cartel-palteria',
   'palta',
-  'marquesina-tocapp',
+  'marquesina-odex',
   'neon-blue-hour',
   'camara',
   'cartel-taller',
@@ -54,7 +54,7 @@ const CUT_WITH_BUILDING = new Set([
   'gato',
   'mural',
   'cartel-kiosco',
-  'cartel-joyeria',
+  'cartel-club',
   'cartel-ferreteria',
 ]);
 

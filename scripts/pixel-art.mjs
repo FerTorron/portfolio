@@ -48,18 +48,6 @@ const ARTS = [
     ],
   },
   {
-    name: 'TOCAPP_LOGO',
-    src: 'tocapp.jpg',
-    mode: 'flat',
-    crop: { left: 130, top: 440, width: 815, height: 185 },
-    width: 112,
-    thin: 0.4,
-    classes: [
-      { spec: null, ref: '#7B2FF2' },
-      { spec: 'cream', ref: '#FFFFFF' },
-    ],
-  },
-  {
     name: 'BLUE_HOUR_LOGO',
     src: 'blue-hour.png',
     mode: 'flat',

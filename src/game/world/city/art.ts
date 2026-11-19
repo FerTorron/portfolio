@@ -5,12 +5,12 @@ import { paintCharacterFrame } from '@/game/entities/art/player-sheet';
 import { SWAP_INDEX } from '@/game/entities/palette-swap';
 import { paintPixelArt, type PixelArt } from './pixel-art';
 import type { Sticker } from './stickers';
-import { BLUE_HOUR_LOGO, DONTO_LOGO, MI_LAVADERO_LOGO, PIP_MASCOT, TOCAPP_LOGO } from './pixel-art.generated';
+import { BLUE_HOUR_LOGO, DONTO_LOGO, MI_LAVADERO_LOGO, PIP_MASCOT } from './pixel-art.generated';
 
 /*
  * Arte pixel de la ciudad, generado por código: carteles, logos y sprites.
  * Excepciones a la paleta, documentadas: los colores de marca de Reclee, Mi Lavadero,
- * TocApp y DistriDonto, y los verdes de la palta de pip (la paleta no tiene verde).
+ * y DistriDonto, y los verdes de la palta de pip (la paleta no tiene verde).
  */
 
 const RECLEE = {
@@ -25,9 +25,6 @@ const PALTA = { skin: '#2F6B2F', skinLight: '#4E8F3A', flesh: '#C5E07A', pit: '#
 
 /** Colores de marca de Mi Lavadero (azul del logo y el fondo azul oscuro que pidió Fer). */
 const MI_LAVADERO = { blue: '#2F6BF6', navy: '#0D1B3E' } as const;
-
-/** Violeta de la marca TocApp. */
-const TOCAPP = { purple: '#7B2FF2' } as const;
 
 /** Colores del logo de DistriDonto. */
 const DONTO = { orange: '#E9A06A', slate: '#3F6479' } as const;
@@ -225,24 +222,26 @@ export function avocadoCrate(p: Palette) {
   return canvas;
 }
 
-// ── Joyería y ferretería ────────────────────────────────────────────────────
+// ── Club de Sospechosos y ferretería ────────────────────────────────────────
 
-/** Joyería sustentable de Melisa Guevara: anillo con piedra y una hojita, nombre y rubro. */
-export function joyeriaSign(p: Palette) {
+/** Club de Sospechosos: una lupa, el nombre en dos líneas y filetes ámbar, como un cartel de noche. */
+export function clubSign(p: Palette) {
   const W = 122;
   const H = 40;
   const canvas = paintCanvas(W, H, (painter) => {
     painter.rect(1, 1, W - 2, H - 2, p.night);
     painter.rect(3, 3, W - 6, 1, p.amber);
     painter.rect(3, H - 4, W - 6, 1, p.amber);
+    circle(painter, 14, 18, 5, p.sky);
+    painter.px(12, 16, p.cream);
+    painter.px(13, 15, p.cream);
     for (let a = 0; a < 32; a++) {
       const angle = (a / 32) * Math.PI * 2;
-      painter.px(15 + Math.round(Math.cos(angle) * 6), 24 + Math.round(Math.sin(angle) * 6), p.amber);
+      painter.px(14 + Math.round(Math.cos(angle) * 6), 18 + Math.round(Math.sin(angle) * 6), p.amber);
     }
-    polygon(painter, [[11, 16], [15, 11], [19, 16], [15, 20]], (_x, y) => (y < 15 ? p.cream : p.sky));
-    polygon(painter, [[21, 32], [25, 27], [27, 29], [23, 33]], () => p.teal);
-    drawText(painter, 'JOYERÍA', 32, 8, p.amber, 1, 2);
-    drawText(painter, 'MELISA GUEVARA', 32, 26, p.cream);
+    for (let i = 0; i < 7; i++) painter.rect(18 + i, 22 + i, 2, 2, p.amber);
+    drawText(painter, 'CLUB DE', 32, 8, p.amber, 1, 2);
+    drawText(painter, 'SOSPECHOSOS', 32, 26, p.cream);
   });
   outlineCanvas(canvas, p.line);
   return canvas;
@@ -262,11 +261,31 @@ export function ferreteriaSign(p: Palette) {
   });
 }
 
-// ── TocApp ──────────────────────────────────────────────────────────────────
+// ── Odex Motor ──────────────────────────────────────────────────────────────
 
-/** El logo de TocApp, convertido de la imagen de la marca: estrella con ondas y "tocapp" sobre su violeta. */
-export function tocappMarquee(p: Palette) {
-  return logoPlate(p, TOCAPP_LOGO, TOCAPP.purple, 7, 6);
+/** Marquesina de Odex Motor, la agencia de autos usados: un auto y el nombre en dos líneas. */
+export function odexMarquee(p: Palette) {
+  const W = 98;
+  const H = 40;
+  const canvas = paintCanvas(W, H, (painter) => {
+    painter.rect(1, 1, W - 2, H - 2, p.night);
+    painter.rect(3, 3, W - 6, 1, p.pink);
+    painter.rect(3, H - 4, W - 6, 1, p.pink);
+    // El auto, de perfil: techo, carrocería, ventanilla y ruedas.
+    painter.rect(9, 14, 12, 6, p.coral);
+    painter.rect(11, 15, 4, 4, p.sky);
+    painter.rect(16, 15, 4, 4, p.sky);
+    painter.rect(5, 20, 22, 6, p.coral);
+    painter.rect(5, 22, 22, 1, p.amber);
+    circle(painter, 10, 26, 3, p.line);
+    circle(painter, 22, 26, 3, p.line);
+    painter.px(10, 26, p.cream);
+    painter.px(22, 26, p.cream);
+    drawText(painter, 'ODEX', 34, 6, p.pink, 1, 2);
+    drawText(painter, 'MOTOR', 34, 22, p.cream, 1, 2);
+  });
+  outlineCanvas(canvas, p.line);
+  return canvas;
 }
 
 // ── Blue Hour y taller ──────────────────────────────────────────────────────

@@ -4,7 +4,7 @@ interface Props {
   proyecto: ProyectoData;
 }
 
-const LINK_LABELS = { sitio: 'Sitio', repo: 'Código', tienda: 'Tienda' } as const;
+const LINK_LABELS = { sitio: 'Sitio', docs: 'Documentación', repo: 'Código', tienda: 'Google Play' } as const;
 
 export default function ProyectoCard({ proyecto }: Props) {
   const links = (Object.keys(LINK_LABELS) as (keyof typeof LINK_LABELS)[]).flatMap((key) => {
@@ -16,7 +16,7 @@ export default function ProyectoCard({ proyecto }: Props) {
     <article className="flex flex-col gap-3 border border-line bg-panel p-6 text-cream">
       <header>
         <p className="font-mono text-xs uppercase text-amber">
-          {proyecto.rol} · {proyecto.anio}
+          {proyecto.rol} · {proyecto.periodo}
         </p>
         <h3 className="font-display text-4xl uppercase">{proyecto.titulo}</h3>
       </header>

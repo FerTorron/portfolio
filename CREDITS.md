@@ -15,8 +15,10 @@ licencia y link. Solo se aceptan licencias libres (CC0, OFL, MIT o equivalentes)
 
 | Archivo | Autor | Licencia | Link |
 |---|---|---|---|
+| `simple-icons` (logos de tecnologías: álbum de figuritas y versión lectura) | Simple Icons y colaboradores | CC0 1.0 | https://simpleicons.org |
 
-No hay archivos: texturas, sprites, fachadas, vehículos, carteles y logos se generan
+Los logos de simple-icons son marcas de sus dueños; se usan solo para nombrar la
+tecnología. Fuera de eso no hay archivos: texturas, sprites, fachadas, vehículos, carteles y logos se generan
 por código. El logo de Reclee está redibujado en pixel art a partir del SVG de la
 marca (reclee.com); la marca pertenece a Reclee.
 
@@ -24,8 +26,10 @@ marca (reclee.com); la marca pertenece a Reclee.
 
 | Archivo | Autor | Licencia | Link |
 |---|---|---|---|
+| `simple-icons` (logos de tecnologías: álbum de figuritas y versión lectura) | Simple Icons y colaboradores | CC0 1.0 | https://simpleicons.org |
 
-No hay archivos: todos los sonidos se sintetizan al cargar el juego en
+Los logos de simple-icons son marcas de sus dueños; se usan solo para nombrar la
+tecnología. Fuera de eso no hay archivos: todos los sonidos se sintetizan al cargar el juego en
 `src/game/audio/synth.ts`. Se reproducen con Howler (MIT).
 
 ## Radio

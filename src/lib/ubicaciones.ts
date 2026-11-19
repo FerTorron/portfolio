@@ -8,7 +8,7 @@ export const UBICACIONES = [
   'marquesina',
   'cabina',
   'taller',
-  'joyeria',
+  'club',
   'ferreteria',
 ] as const;
 

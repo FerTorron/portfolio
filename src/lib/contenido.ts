@@ -1,4 +1,4 @@
-import { getCollection, type CollectionEntry } from 'astro:content';
+import { getCollection, getEntry, type CollectionEntry } from 'astro:content';
 import { validarLugares } from './lugares';
 
 /*
@@ -26,10 +26,20 @@ export type LugarData = CollectionEntry<'lugares'>['data'] & {
   html: string;
 };
 
+export type SitioData = CollectionEntry<'sitio'>['data'];
+export type Idioma = SitioData['id'];
+
 export interface ContenidoData {
   proyectos: ProyectoData[];
   experiencia: ExperienciaData[];
   lugares: LugarData[];
+}
+
+/** Textos de la versión lectura en un idioma (portada, sobre mí, tecnologías, etc.). */
+export async function getSitio(idioma: Idioma): Promise<SitioData> {
+  const entrada = await getEntry('sitio', idioma);
+  if (!entrada) throw new Error(`Falta el idioma "${idioma}" en src/content/sitio.json`);
+  return entrada.data;
 }
 
 const isoDate = (d: Date) => d.toISOString().slice(0, 10);

@@ -1,0 +1,14 @@
+---
+/* Franja entre secciones: un recorte apaisado de Vice Aires que se desliza despacio. */
+import type { ImageMetadata } from 'astro';
+
+interface Props {
+  imagen: ImageMetadata;
+  fondo: string;
+}
+const { imagen, fondo } = Astro.props;
+---
+
+<div class="l-franja" data-strip style={`--fondo:${fondo}`} aria-hidden="true">
+  <img src={imagen.src} width={imagen.width} height={imagen.height} alt="" loading="lazy" decoding="async" />
+</div>

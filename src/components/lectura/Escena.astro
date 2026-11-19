@@ -1,0 +1,61 @@
+---
+/*
+ * Atardecer sobre el agua detrás de la portada: sol, nubes y olas en SVG, y las palmeras
+ * como máscara (silueta recortada de una imagen) pintada con el color de silueta del tema.
+ */
+import palmeras from '@/assets/vice-aires/palmeras.webp';
+---
+
+<div class="l-escena" data-scene aria-hidden="true" style={`--palmeras:url(${palmeras.src})`}>
+<svg class="l-escena-svg" viewBox="0 0 1440 900" preserveAspectRatio="xMidYMax slice">
+  <defs>
+    <radialGradient id="vaGlow" cx="50%" cy="50%" r="50%">
+      <stop offset="0%" stop-color="var(--sc-glow1)" stop-opacity=".85"></stop>
+      <stop offset="42%" stop-color="var(--sc-glow2)" stop-opacity=".34"></stop>
+      <stop offset="100%" stop-color="var(--sc-glow3)" stop-opacity="0"></stop>
+    </radialGradient>
+    <linearGradient id="vaSea" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="var(--sc-sea1)"></stop>
+      <stop offset="38%" stop-color="var(--sc-sea2)"></stop>
+      <stop offset="100%" stop-color="var(--sc-sea3)"></stop>
+    </linearGradient>
+    <linearGradient id="vaPath" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0%" stop-color="var(--sc-path)" stop-opacity=".55"></stop>
+      <stop offset="100%" stop-color="var(--sc-path)" stop-opacity="0"></stop>
+    </linearGradient>
+  </defs>
+
+  <circle cx="742" cy="742" r="330" fill="url(#vaGlow)"></circle>
+  <circle data-sun cx="742" cy="748" r="52" fill="var(--sc-sun)" opacity=".95"></circle>
+  <g data-clouds opacity=".3" fill="var(--sc-cloud)">
+    <path d="M180 470 h250 l-40 14 h-250z"></path><path d="M1020 408 h300 l-44 13 h-300z"></path><path
+      d="M520 356 h210 l-34 11 h-210z"></path>
+  </g>
+
+  <rect y="768" width="1440" height="132" fill="url(#vaSea)"></rect>
+  <path d="M706 768 h74 l104 132 h-282z" fill="url(#vaPath)"></path>
+
+  <g data-wave="1" fill="var(--sc-w1)" opacity=".5">
+    <path
+      d="M-720 790 q90 -12 180 0 q90 12 180 0 q90 -12 180 0 q90 12 180 0 q90 -12 180 0 q90 12 180 0 q90 -12 180 0 q90 12 180 0 q90 -12 180 0 q90 12 180 0 q90 -12 180 0 q90 12 180 0 v40 h-2880z"
+    ></path>
+  </g>
+  <g data-wave="2" fill="var(--sc-w2)" opacity=".4">
+    <path
+      d="M-720 822 q120 -14 240 0 q120 14 240 0 q120 -14 240 0 q120 14 240 0 q120 -14 240 0 q120 14 240 0 q120 -14 240 0 q120 14 240 0 q120 -14 240 0 q120 14 240 0 q120 -14 240 0 q120 14 240 0 v40 h-2880z"
+    ></path>
+  </g>
+  <g data-wave="3" fill="var(--sc-w3)" opacity=".28">
+    <path
+      d="M-720 852 q150 -16 300 0 q150 16 300 0 q150 -16 300 0 q150 16 300 0 q150 -16 300 0 q150 16 300 0 q150 -16 300 0 q150 16 300 0 q150 -16 300 0 q150 16 300 0 v40 h-2880z"
+    ></path>
+  </g>
+  <g data-wave="4" fill="var(--sc-w4)" opacity=".55">
+    <path
+      d="M-720 876 q180 -18 360 0 q180 18 360 0 q180 -18 360 0 q180 18 360 0 q180 -18 360 0 q180 18 360 0 q180 -18 360 0 q180 18 360 0 v80 h-2880z"
+    ></path>
+  </g>
+
+</svg>
+<div class="l-palmeras"></div>
+</div>

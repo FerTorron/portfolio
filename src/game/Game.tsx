@@ -132,12 +132,19 @@ export default function Game({ data }: Props) {
       applyTime();
       if (debugEnabled()) Object.assign(window, { __viceAiresClock: clock, __viceAiresWeather: weather });
 
+      // El sonido se sintetiza en el navegador (~0,4 s de CPU): se arma cuando la ciudad ya
+      // está en pantalla, así no alarga la carga. Hasta entonces `audio` es null y todo lo
+      // que suena usa `audio?.`; igual nada suena antes del primer toque o tecla.
       let audio: GameAudio | null = null;
-      try {
-        audio = new GameAudio(!store.getState().sonido);
-      } catch (error) {
-        console.warn('[vice-aires] el juego sigue sin sonido', error);
-      }
+      const crearAudio = () => {
+        try {
+          audio = new GameAudio(!store.getState().sonido);
+          if (store.getState().radioEstado === 'sonando') audio.setRadio(true);
+        } catch (error) {
+          console.warn('[vice-aires] el juego sigue sin sonido', error);
+        }
+      };
+      let audioTimer = 0;
 
       const input = new KeyboardInput();
       // Ruedita del mouse: aleja o acerca la cámara de a una escala entera. Los trackpads
@@ -378,7 +385,10 @@ export default function Game({ data }: Props) {
       });
       running.start();
       // La pantalla de carga se va cuando ya hay un frame dibujado debajo.
-      const readyFrame = requestAnimationFrame(() => setListo(true));
+      const readyFrame = requestAnimationFrame(() => {
+        setListo(true);
+        audioTimer = window.setTimeout(crearAudio, 250);
+      });
 
       let disposed = false;
       let panel: DebugPanel | undefined;
@@ -394,6 +404,7 @@ export default function Game({ data }: Props) {
       return () => {
         disposed = true;
         cancelAnimationFrame(readyFrame);
+        window.clearTimeout(audioTimer);
         unsubscribe();
         panel?.destroy();
         input.dispose();

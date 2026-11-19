@@ -45,7 +45,7 @@ export const ZONES: readonly Zone[] = [
   { ubicacion: 'marquesina', x: 6, z: 8 },
   { ubicacion: 'cabina', x: 0, z: 9 },
   { ubicacion: 'taller', x: -9, z: 9 },
-  { ubicacion: 'joyeria', x: -11, z: -7 },
+  { ubicacion: 'club', x: -11, z: -7 },
   { ubicacion: 'ferreteria', x: 12, z: 10 },
 ];
 

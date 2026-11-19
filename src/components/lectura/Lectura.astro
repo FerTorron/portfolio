@@ -1,0 +1,577 @@
+---
+import Base from '@/layouts/Base.astro';
+import { getContenido, getSitio, type ExperienciaData, type Idioma } from '@/lib/contenido';
+import { CV_URLS, EMAIL, GITHUB_URL, LINKEDIN_URL, NOMBRE } from '@/lib/perfil';
+import Captura from './Captura.astro';
+import Escena from './Escena.astro';
+import Franja from './Franja.astro';
+import Vinetas from './Vinetas.astro';
+import franjaAvenida from '@/assets/vice-aires/franja-avenida.webp';
+import franjaCostanera from '@/assets/vice-aires/franja-costanera.webp';
+import { icono } from './iconos';
+import '@/styles/lectura.css';
+
+interface Props {
+  idioma: Idioma;
+}
+
+const { idioma } = Astro.props;
+const en = idioma === 'en';
+const t = await getSitio(idioma);
+const { proyectos, experiencia } = await getContenido();
+
+const RUTA = { es: '/', en: '/en/' } as const;
+const otraRuta = RUTA[en ? 'es' : 'en'];
+const site = Astro.site ?? new URL('https://fertorron.vercel.app');
+
+const MESES = {
+  es: ['ene', 'feb', 'mar', 'abr', 'may', 'jun', 'jul', 'ago', 'sep', 'oct', 'nov', 'dic'],
+  en: ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'],
+} as const;
+// Fechas ISO de días calendario: se leen en UTC para que no corran un mes en GMT-3.
+const mes = (iso: string) => {
+  const d = new Date(iso);
+  return `${MESES[idioma][d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+};
+const periodo = (desde: string, hasta: string | null) => `${mes(desde)} — ${hasta ? mes(hasta) : t.experiencia.hoy}`;
+
+const listaProyectos = proyectos.map((p, i) => ({
+  ...p,
+  numero: String(i + 1).padStart(2, '0'),
+  texto: en ? p.en.resumen : p.resumen,
+  periodoTexto: en ? p.en.periodo : p.periodo,
+  links: (['sitio', 'docs', 'tienda', 'repo'] as const).flatMap((clave) => {
+    const href = p.links[clave];
+    if (!href) return [];
+    // Un dominio propio se muestra tal cual; uno de vercel.app, como "Sitio".
+    const host = new URL(href).host;
+    const propio = (clave === 'sitio' || clave === 'docs') && !host.endsWith('.vercel.app');
+    return [{ clave, href, etiqueta: propio ? host : t.proyectos.links[clave] }];
+  }),
+}));
+const destacados = listaProyectos.filter((p) => p.destacado);
+const chicos = listaProyectos.filter((p) => !p.destacado);
+const porId = (id: string) => listaProyectos.find((p) => p.id === id);
+
+// La experiencia se agrupa por empresa: los tres cargos de Reclee van juntos, como en LinkedIn.
+interface Grupo {
+  empresa: string;
+  lugar: string;
+  roles: ExperienciaData[];
+}
+const grupos: Grupo[] = [];
+for (const e of experiencia) {
+  const empresa = (en && e.en.empresa) || e.empresa;
+  let grupo = grupos.find((g) => g.empresa === empresa);
+  if (!grupo) {
+    grupo = { empresa, lugar: en ? e.en.lugar : e.lugar, roles: [] };
+    grupos.push(grupo);
+  }
+  grupo.roles.push(e);
+}
+const periodoGrupo = (g: Grupo) => {
+  const desde = g.roles.map((r) => r.desde).sort()[0] ?? '';
+  const hastas = g.roles.map((r) => r.hasta);
+  const hasta = hastas.includes(null) ? null : (hastas.sort().at(-1) ?? null);
+  return periodo(desde, hasta);
+};
+
+const nav = [
+  ['sobre-mi', t.nav.sobreMi],
+  ['tecnologias', t.nav.tecnologias],
+  ['proyectos', t.nav.proyectos],
+  ['experiencia', t.nav.experiencia],
+  ['como-trabajo', t.nav.comoTrabajo],
+  ['vice-aires', t.nav.viceAires],
+  ['contacto', t.nav.contacto],
+] as const;
+
+const CV_URL = CV_URLS[idioma];
+const linkExterno = (href: string) => (/^https?:/.test(href) ? { target: '_blank', rel: 'noopener noreferrer' } : {});
+
+const personaJsonLd = JSON.stringify({
+  '@context': 'https://schema.org',
+  '@type': 'Person',
+  name: NOMBRE,
+  jobTitle: 'AI Product Engineer',
+  url: new URL(RUTA[idioma], site).href,
+  email: `mailto:${EMAIL}`,
+  address: { '@type': 'PostalAddress', addressLocality: 'Buenos Aires', addressCountry: 'AR' },
+  sameAs: [LINKEDIN_URL, GITHUB_URL],
+  knowsAbout: ['TypeScript', 'React', 'Next.js', 'Node.js', 'PostgreSQL', 'LLMs', 'Model Context Protocol'],
+});
+---
+
+<Base title={t.meta.titulo} description={t.meta.descripcion} lang={idioma} bodyClass="l-body">
+  <Fragment slot="head">
+    <link rel="canonical" href={new URL(RUTA[idioma], site).href} />
+    <link rel="alternate" hreflang="es" href={new URL(RUTA.es, site).href} />
+    <link rel="alternate" hreflang="en" href={new URL(RUTA.en, site).href} />
+    <link rel="alternate" hreflang="x-default" href={new URL(RUTA.es, site).href} />
+    <meta property="og:type" content="profile" />
+    <meta property="og:url" content={new URL(RUTA[idioma], site).href} />
+    <meta property="og:locale" content={en ? 'en_US' : 'es_AR'} />
+    <meta name="theme-color" content="#1B0B2E" />
+    <script is:inline type="application/ld+json" set:html={personaJsonLd} />
+    {/* Tema antes de pintar, para que no parpadee: oscuro salvo que se haya elegido claro. */}
+    <script is:inline>
+      try {
+        document.documentElement.dataset.theme = localStorage.getItem('va-theme') === 'light' ? 'light' : 'dark';
+      } catch {
+        document.documentElement.dataset.theme = 'dark';
+      }
+    </script>
+  </Fragment>
+
+  <div class="l-pagina">
+    <a class="l-saltar" href="#sobre-mi">{en ? 'Skip to content' : 'Saltar al contenido'}</a>
+    <div class="l-cielo" data-sky aria-hidden="true"></div>
+    <Escena />
+    <div class="l-grano" aria-hidden="true"></div>
+
+    <nav class="l-topbar" data-topbar aria-label={en ? 'Sections' : 'Secciones'}>
+      <div class="l-navpill" data-navpill>
+        <a class="l-nav-marca" href="#portada">Fernando Torrón</a>
+        <div class="l-navlinks" id="l-navlinks">
+          {
+            nav.map(([id, etiqueta]) => (
+              <a class="l-nav" data-nav href={`#${id}`}>
+                {etiqueta}
+              </a>
+            ))
+          }
+        </div>
+        <span class="l-navsep" aria-hidden="true"></span>
+        <button type="button" class="l-temabtn" data-themebtn aria-label={t.nav.tema} title={t.nav.tema}>
+          <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"
+            ><circle cx="12" cy="12" r="4.2"></circle><path
+              d="M12 2.6v2.2M12 19.2v2.2M2.6 12h2.2M19.2 12h2.2M5.4 5.4l1.6 1.6M17 17l1.6 1.6M18.6 5.4L17 7M7 17l-1.6 1.6"></path></svg
+          >
+        </button>
+        <a class="l-langbtn" data-langbtn href={otraRuta} hreflang={en ? 'es' : 'en'} lang={en ? 'es' : 'en'} aria-label={t.nav.idioma}>
+          {en ? 'ES' : 'EN'}
+        </a>
+        <button type="button" class="l-menubtn" data-menubtn aria-expanded="false" aria-controls="l-navlinks">
+          <span class="l-menubtn-txt">{en ? 'Menu' : 'Menú'}</span>
+          <span class="l-menubtn-ico" aria-hidden="true"><span></span><span></span></span>
+        </button>
+      </div>
+    </nav>
+
+    <div class="l-cursor" data-cursor aria-hidden="true"><div></div></div>
+
+    <main>
+      <!-- PORTADA -->
+      <header id="portada" class="l-portada" data-section>
+        <div class="l-portada-in">
+          <div class="l-cover" data-cover>
+            <div class="l-tile l-tile-foto" data-vig data-par="1" style="--d:0ms">
+              <Captura imagen={t.foto} alt={t.sobreMi.foto} etiqueta={t.sobreMi.foto} sizes="25vw" eager />
+              <span class="l-tag l-tag-top">{t.portada.vinetas.protagonista}</span>
+            </div>
+            <Vinetas t={t.portada.vinetas} />
+            <a href="#proyecto-mi-lavadero" class="l-tile l-tile-lav" data-vig data-par="4" style="--d:195ms">
+              <Captura
+                imagen={porId('mi-lavadero')?.imagen}
+                alt={`${t.proyectos.captura} MI Lavadero`}
+                etiqueta="MI Lavadero"
+                sizes="25vw"
+                eager
+              />
+              <span class="l-tag l-tag-top">MI Lavadero</span>
+            </a>
+            <a href="#proyecto-odex-motor" class="l-tile l-tile-odex" data-vig data-par="2" style="--d:325ms">
+              <Captura
+                imagen={porId('odex-motor')?.imagen}
+                alt={`${t.proyectos.captura} Odex Motor`}
+                etiqueta="Odex Motor"
+                sizes="25vw"
+                eager
+              />
+              <span class="l-tag l-tag-top">Odex Motor</span>
+            </a>
+            <a href="#proyecto-pip" class="l-tile l-tile-pip" data-vig data-par="3" style="--d:390ms">
+              <Captura imagen={porId('pip')?.imagen} alt={`${t.proyectos.captura} pip`} etiqueta="pip" sizes="25vw" eager />
+              <span class="l-tag l-tag-top">pip</span>
+            </a>
+            <a href="#proyecto-blue-hour" class="l-tile l-tile-bluehour" data-vig data-par="2" style="--d:585ms">
+              <Captura
+                imagen={porId('blue-hour')?.imagen}
+                alt={`${t.proyectos.captura} Blue Hour`}
+                etiqueta="Blue Hour"
+                sizes="25vw"
+                eager
+              />
+              <span class="l-tag l-tag-top">Blue Hour</span>
+            </a>
+
+            <div class="l-titlepanel" data-titlepanel>
+              <span class="l-titlepanel-top" aria-hidden="true"></span>
+              <p class="l-kicker">Vice Aires</p>
+              <h1 class="l-hero-title" data-hero-title>Fernando<br />Torrón</h1>
+              <p class="l-hero-rol">{t.portada.rol}</p>
+              <span class="l-titlepanel-bot" aria-hidden="true"></span>
+            </div>
+          </div>
+
+          <div class="l-herobar">
+            <p class="l-herobar-text">{t.portada.bajada}</p>
+            <div class="l-herobar-cta">
+              <div class="l-botones">
+                <a class="l-btn" data-magnet href="#proyectos">{t.portada.verPortfolio}</a>
+                <a class="l-btn l-btn-rosa" data-magnet href="/vice-aires">{t.portada.jugar}</a>
+              </div>
+              <p class="l-mono-chico">{t.portada.ubicacion}</p>
+            </div>
+          </div>
+        </div>
+      </header>
+
+      <!-- 01 SOBRE MÍ -->
+      <section id="sobre-mi" class="l-seccion" data-section aria-labelledby="t-sobre-mi">
+        <div class="l-contenedor">
+          <div class="l-encabezado">
+            <span data-rev class="l-num">01</span>
+            <h2 data-rev id="t-sobre-mi" class="l-h2">{t.sobreMi.titulo}</h2>
+          </div>
+          <div class="l-sobre">
+            <div data-rev data-shot class="l-sobre-foto">
+              <div class="l-marco">
+                <Captura imagen={t.foto} alt={t.sobreMi.foto} etiqueta={t.sobreMi.foto} sizes="(max-width: 700px) 100vw, 40vw" class="l-ratio-45" />
+              </div>
+              <dl class="l-datos">
+                {
+                  t.sobreMi.datos.map((d) => (
+                    <>
+                      <dt>{d.clave}</dt>
+                      <dd>{d.valor}</dd>
+                    </>
+                  ))
+                }
+              </dl>
+            </div>
+            <div data-rev class="l-sobre-texto">
+              <p class="l-lead">{t.sobreMi.destacado}</p>
+              {t.sobreMi.parrafos.map((p) => <p>{p}</p>)}
+              <div class="l-sobre-contacto">
+                <p class="l-mono-chico">{t.sobreMi.contacto}</p>
+                <div class="l-sobre-links">
+                  <a class="l-btn l-btn-rosa l-btn-chico" href={`mailto:${EMAIL}`}>{EMAIL}</a>
+                  <a class="l-btn l-btn-chico" href={LINKEDIN_URL} {...linkExterno(LINKEDIN_URL)}>LinkedIn</a>
+                  <a class="l-btn l-btn-chico" href={GITHUB_URL} {...linkExterno(GITHUB_URL)}>GitHub</a>
+                  {
+                    CV_URL && (
+                      <a class="l-btn l-btn-chico" href={CV_URL} {...(/^https?:/.test(CV_URL) ? linkExterno(CV_URL) : { download: '' })}>
+                        {t.contacto.cv}
+                      </a>
+                    )
+                  }
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 02 TECNOLOGÍAS -->
+      <section id="tecnologias" class="l-seccion l-seccion-2 l-borde" data-section aria-labelledby="t-tecnologias">
+        <div class="l-contenedor">
+          <div class="l-encabezado l-encabezado-bajada">
+            <span data-rev class="l-num">02</span>
+            <h2 data-rev id="t-tecnologias" class="l-h2">{t.tecnologias.titulo}</h2>
+          </div>
+          <p data-rev class="l-bajada">{t.tecnologias.bajada}</p>
+          <div class="l-grupos">
+            {
+              t.tecnologias.grupos.map((g) => (
+                <div data-rev class="l-grupo">
+                  <h3 class="l-grupo-titulo">{g.nombre}</h3>
+                  <ul class="l-techs" data-span>
+                    {g.items.map((item) => {
+                      const i = icono(item.icono);
+                      return (
+                      <li class="l-tech" data-tech>
+                        <svg
+                          viewBox="0 0 24 24"
+                          width="16"
+                          height="16"
+                          fill={i.relleno ? 'currentColor' : 'none'}
+                          stroke={i.relleno ? 'none' : 'currentColor'}
+                          stroke-width="1.4"
+                          aria-hidden="true"
+                          set:html={i.svg}
+                        />
+                        {item.nombre}
+                      </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))
+            }
+          </div>
+        </div>
+      </section>
+
+      <Franja imagen={franjaAvenida} fondo="var(--l-surface-2)" />
+
+      <!-- 03 PROYECTOS -->
+      <section id="proyectos" class="l-seccion l-seccion-2" data-section aria-labelledby="t-proyectos">
+        <div class="l-contenedor">
+          <div class="l-encabezado l-encabezado-bajada">
+            <span data-rev class="l-num">03</span>
+            <h2 data-rev id="t-proyectos" class="l-h2">{t.proyectos.titulo}</h2>
+          </div>
+          <p data-rev class="l-bajada l-bajada-muted">{t.proyectos.bajada}</p>
+
+          <div class="l-proyectos">
+            {
+              destacados.map((p, i) => (
+                <article data-rev id={`proyecto-${p.id}`} class:list={['l-proyecto', { 'l-proyecto-alt': i % 2 === 1 }]}>
+                  <a data-shot class={`l-shot l-ratio-1610 l-shot-${p.id}`} {...(p.links[0] ? { href: p.links[0].href, ...linkExterno(p.links[0].href) } : {})} aria-label={p.links[0] ? `${p.titulo}: ${p.links[0].etiqueta}` : undefined}>
+                    <Captura
+                      imagen={p.imagen}
+                      alt={`${t.proyectos.captura} ${p.titulo}`}
+                      etiqueta={`${t.proyectos.captura} ${p.titulo}`}
+                      sizes="(max-width: 700px) 100vw, 50vw"
+                    />
+                  </a>
+                  <div class="l-proyecto-texto">
+                    <div class="l-proyecto-meta">
+                      <span class="l-muted">{p.numero}</span>
+                      <span class="l-raya" aria-hidden="true" />
+                      <span class:list={[p.tipo === 'trabajo' ? 'l-acento' : 'l-acento-2']}>{t.proyectos.tipos[p.tipo]}</span>
+                      <span class="l-muted">· {p.periodoTexto}</span>
+                    </div>
+                    <h3 class="l-h3">{p.titulo}</h3>
+                    <p class="l-proyecto-resumen">{p.texto}</p>
+                    {p.links.length > 0 && (
+                      <p class="l-links">
+                        {p.links.map((l) => (
+                          <a class="l-link" href={l.href} {...linkExterno(l.href)}>
+                            {l.etiqueta}
+                          </a>
+                        ))}
+                      </p>
+                    )}
+                    <ul class="l-chips">
+                      {p.stack.map((s) => (
+                        <li>{s}</li>
+                      ))}
+                    </ul>
+                  </div>
+                </article>
+              ))
+            }
+
+            <div class="l-chicos">
+              {
+                chicos.map((p) => (
+                  <article data-rev id={`proyecto-${p.id}`} class="l-chico">
+                    <a data-shot class={`l-shot l-ratio-1611 l-shot-${p.id}`} {...(p.links[0] ? { href: p.links[0].href, ...linkExterno(p.links[0].href) } : {})} aria-label={p.links[0] ? `${p.titulo}: ${p.links[0].etiqueta}` : undefined}>
+                      <Captura
+                        imagen={p.imagen}
+                        alt={`${t.proyectos.captura} ${p.titulo}`}
+                        etiqueta={`${t.proyectos.captura} ${p.titulo}`}
+                        sizes="(max-width: 700px) 100vw, 33vw"
+                      />
+                    </a>
+                    <div class="l-proyecto-meta l-proyecto-meta-chica">
+                      <span class="l-muted">{p.numero}</span>
+                      <span class:list={[p.tipo === 'cliente' ? 'l-muted' : 'l-acento-2']}>{t.proyectos.tipos[p.tipo]}</span>
+                    </div>
+                    <h3 class="l-h3-chico">{p.titulo}</h3>
+                    <p class="l-chico-resumen">{p.texto}</p>
+                    <p class="l-chico-stack">{p.stack.join(' · ')}</p>
+                    {p.links.map((l) => (
+                      <a class="l-link" href={l.href} {...linkExterno(l.href)}>
+                        {l.etiqueta}
+                      </a>
+                    ))}
+                  </article>
+                ))
+              }
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 04 EXPERIENCIA -->
+      <section id="experiencia" class="l-seccion l-borde" data-section aria-labelledby="t-experiencia">
+        <div class="l-contenedor">
+          <div class="l-encabezado">
+            <span data-rev class="l-num">04</span>
+            <h2 data-rev id="t-experiencia" class="l-h2">{t.experiencia.titulo}</h2>
+          </div>
+          <div class="l-experiencias">
+            {
+              grupos.map((g) => (
+                <article data-rev class="l-exp">
+                  <div class="l-exp-meta">
+                    <span class="l-ink-soft">{periodoGrupo(g)}</span>
+                    <span class="l-muted">{g.lugar}</span>
+                  </div>
+                  <div class="l-exp-cuerpo" data-span>
+                    <h3 class="l-h3-exp">{g.empresa}</h3>
+                    {g.roles.map((r) => (
+                      <div class="l-rol">
+                        <p class="l-rol-titulo">
+                          <span>{en ? r.en.rol : r.rol}</span>
+                          <span class="l-muted">{periodo(r.desde, r.hasta)}</span>
+                        </p>
+                        <p class="l-rol-resumen">{en ? r.en.resumen : r.resumen}</p>
+                        <ul class="l-logros">
+                          {(en ? r.en.logros : r.logros).map((logro) => (
+                            <li>{logro}</li>
+                          ))}
+                        </ul>
+                      </div>
+                    ))}
+                  </div>
+                </article>
+              ))
+            }
+            <div data-rev class="l-formacion">
+              <span class="l-muted">{t.experiencia.formacion.titulo}</span>
+              <span>{t.experiencia.formacion.detalle}</span>
+              <span class="l-muted">{t.experiencia.formacion.periodo}</span>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- 05 CÓMO TRABAJO -->
+      <section id="como-trabajo" class="l-seccion l-seccion-2 l-borde" data-section aria-labelledby="t-como-trabajo">
+        <div class="l-contenedor">
+          <div class="l-encabezado l-encabezado-bajada">
+            <span data-rev class="l-num">05</span>
+            <h2 data-rev id="t-como-trabajo" class="l-h2">{t.comoTrabajo.titulo}</h2>
+          </div>
+          <p data-rev class="l-bajada">{t.comoTrabajo.bajada}</p>
+          <ol class="l-pasos">
+            {
+              t.comoTrabajo.pasos.map((paso, i) => (
+                <li data-rev class="l-paso">
+                  <span class="l-paso-num">{String(i + 1).padStart(2, '0')}</span>
+                  <h3 class="l-paso-titulo">{paso.titulo}</h3>
+                  <p>{paso.texto}</p>
+                </li>
+              ))
+            }
+          </ol>
+        </div>
+      </section>
+
+      <!-- 06 IDIOMAS -->
+      <section id="idiomas" class="l-seccion l-seccion-2" data-section aria-labelledby="t-idiomas">
+        <div class="l-contenedor l-contenedor-idiomas">
+          <div class="l-encabezado l-encabezado-chico">
+            <span data-rev class="l-num">06</span>
+            <h2 data-rev id="t-idiomas" class="l-h2 l-h2-chico">{t.idiomas.titulo}</h2>
+          </div>
+          <div data-rev class="l-idiomas">
+            {
+              t.idiomas.lista.map((idiomaItem, i) => (
+                <div>
+                  <div class="l-idioma-fila">
+                    <span>{idiomaItem.idioma}</span>
+                    <span class="l-muted">{idiomaItem.nivel}</span>
+                  </div>
+                  <div class="l-barra">
+                    <div class={`l-barra-${i}`} style={`width:${idiomaItem.porcentaje}%`} />
+                  </div>
+                </div>
+              ))
+            }
+          </div>
+        </div>
+      </section>
+
+      <Franja imagen={franjaCostanera} fondo="var(--l-surface-2)" />
+
+      <!-- 07 VICE AIRES -->
+      <section id="vice-aires" class="l-seccion l-oscura" data-section data-dark aria-labelledby="t-vice-aires">
+        <div class="l-vice-brillo" aria-hidden="true"></div>
+        <div class="l-contenedor l-vice">
+          <div class="l-vice-col">
+            <div class="l-encabezado l-encabezado-kicker">
+              <span data-rev class="l-num l-num-oscura">07</span>
+              <p data-rev class="l-kicker-rosa">{t.viceAires.kicker}</p>
+            </div>
+            <h2 data-rev id="t-vice-aires" class="l-h2-vice">{t.viceAires.titulo}</h2>
+            <p data-rev class="l-vice-texto">{t.viceAires.texto}</p>
+            <div data-rev class="l-vice-cta">
+              <a class="l-btn l-btn-rosa l-btn-grande" data-magnet href="/vice-aires">{t.viceAires.entrar}</a>
+              <p class="l-mono-chico l-vice-nota">{t.viceAires.nota}</p>
+            </div>
+          </div>
+          <a data-rev class="l-vice-captura" href="/vice-aires" aria-label={t.viceAires.entrar}>
+            <div data-shot class="l-ratio-169">
+              <Captura imagen={t.capturaJuego} alt={t.viceAires.captura} etiqueta={t.viceAires.captura} sizes="(max-width: 960px) 100vw, 640px" pixel />
+            </div>
+          </a>
+        </div>
+      </section>
+    </main>
+
+    <!-- 08 CONTACTO -->
+    <footer id="contacto" class="l-seccion l-contacto" data-section data-dark aria-labelledby="t-contacto">
+      <svg class="l-contacto-escena" viewBox="0 0 1440 420" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
+        <defs>
+          <linearGradient id="vaNight" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stop-color="#7B3FE4" stop-opacity="0"></stop>
+            <stop offset="60%" stop-color="#FF4D9D" stop-opacity=".22"></stop>
+            <stop offset="100%" stop-color="#FFC24B" stop-opacity=".3"></stop>
+          </linearGradient>
+        </defs>
+        <rect y="120" width="1440" height="300" fill="url(#vaNight)"></rect>
+        <g fill="#150822">
+          <path d="M712 140 l10 -40 l10 40 z"></path><path d="M712 140 h20 l9 280 h-38 z"></path>
+        </g>
+        <g fill="#FFC24B" opacity=".7"><circle cx="722" cy="132" r="3"></circle><rect x="716" y="220" width="12" height="3"></rect><rect x="716" y="280" width="12" height="3"></rect></g>
+      </svg>
+
+      <div class="l-contenedor l-contacto-in">
+        <div class="l-encabezado l-encabezado-kicker">
+          <span data-rev class="l-num l-num-oscura">08</span>
+          <h2 data-rev id="t-contacto" class="l-kicker-oscuro">{t.contacto.titulo}</h2>
+        </div>
+        <p data-rev class="l-email">
+          <a data-magnet href={`mailto:${EMAIL}`}>{EMAIL}</a>
+        </p>
+        <div data-rev class="l-contacto-botones">
+          {
+            CV_URL && (
+              <a class="l-btn-claro" data-magnet href={CV_URL} {...(/^https?:/.test(CV_URL) ? linkExterno(CV_URL) : { download: '' })}>
+                {t.contacto.cv}
+              </a>
+            )
+          }
+          <a class="l-btn-claro l-btn-icono" data-magnet href={GITHUB_URL} {...linkExterno(GITHUB_URL)}>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"
+              ><path
+                d="M12 2a10 10 0 00-3.16 19.49c.5.09.68-.22.68-.48l-.01-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.91-.62.07-.61.07-.61 1 .07 1.53 1.03 1.53 1.03.89 1.53 2.34 1.09 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.95 0-1.09.39-1.98 1.03-2.68-.1-.25-.45-1.27.1-2.64 0 0 .84-.27 2.75 1.02a9.5 9.5 0 015 0c1.91-1.29 2.75-1.02 2.75-1.02.55 1.37.2 2.39.1 2.64.64.7 1.03 1.59 1.03 2.68 0 3.85-2.34 4.7-4.57 4.95.36.31.68.92.68 1.85l-.01 2.75c0 .27.18.58.69.48A10 10 0 0012 2z"
+              ></path></svg
+            >GitHub
+          </a>
+          <a class="l-btn-claro l-btn-icono" data-magnet href={LINKEDIN_URL} {...linkExterno(LINKEDIN_URL)}>
+            <svg viewBox="0 0 24 24" width="16" height="16" fill="currentColor" aria-hidden="true"
+              ><path
+                d="M4.98 3.5a2.5 2.5 0 11-.02 5 2.5 2.5 0 01.02-5zM3 9h4v12H3zM10 9h3.8v1.7h.05c.53-.95 1.83-1.95 3.77-1.95 4.03 0 4.78 2.5 4.78 5.76V21h-4v-5.6c0-1.34-.02-3.06-1.9-3.06-1.9 0-2.2 1.45-2.2 2.96V21h-4z"
+              ></path></svg
+            >LinkedIn
+          </a>
+        </div>
+        <div class="l-pie">
+          <span class="l-pie-estado"><span class="l-punto" aria-hidden="true"></span>{t.contacto.abierto}</span>
+          <span>{t.contacto.pie}</span>
+        </div>
+      </div>
+    </footer>
+  </div>
+</Base>
+
+<script>
+  import { iniciarLectura } from './lectura';
+  iniciarLectura();
+</script>

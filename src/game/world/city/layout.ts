@@ -226,7 +226,7 @@ export type GroundStyle = 'local' | 'puerta' | 'garage' | 'liso' | 'abierto';
  * girando la cámara, todas.
  */
 export type Facing = '+x' | '+z' | '-x' | '-z';
-export type Landmark = 'torre-reclee' | 'lavadero' | 'palteria' | 'tocapp' | 'estudio' | 'taller' | 'joyeria' | 'ferreteria';
+export type Landmark = 'torre-reclee' | 'lavadero' | 'palteria' | 'odex' | 'estudio' | 'taller' | 'club' | 'ferreteria';
 
 export interface CityBuilding {
   id: string;
@@ -339,7 +339,7 @@ export function buildBuildings(): CityBuilding[] {
     [150, 170, 8, 'cream', 'deco', 'local', { landmark: 'torre-reclee' }],
     [170, 182, 3, 'coral', 'balcon', 'puerta'],
     [182, 202, 2, 'sky', 'liso', 'abierto', { landmark: 'lavadero' }],
-    [202, 214, 4, 'sky', 'balcon', 'local', { landmark: 'joyeria' }],
+    [202, 214, 4, 'sky', 'balcon', 'local', { landmark: 'club' }],
     [222, 246, 3, 'peach', 'balcon', 'local'],
     [246, 266, 5, 'coral', 'deco', 'local', { landmark: 'ferreteria' }],
     [266, 290, 4, 'sky', 'balcon', 'puerta'],
@@ -356,7 +356,7 @@ export function buildBuildings(): CityBuilding[] {
     [66, 84, 1, 'amber', 'liso', 'local'],
     [84, 100, 2, 'coral', 'liso', 'local'],
     [100, 112, 3, 'peach', 'balcon', 'puerta'],
-    [112, 128, 2, 'pink', 'liso', 'local', { landmark: 'tocapp', front: '+z' }],
+    [112, 128, 2, 'pink', 'liso', 'local', { landmark: 'odex', front: '+z' }],
     [136, 152, 1, 'sand', 'liso', 'local'],
     [152, 166, 3, 'sky', 'balcon', 'puerta'],
     [166, 184, 3, 'coral', 'deco', 'local'],
@@ -520,7 +520,7 @@ export const CITY_ZONES: readonly Zone[] = [
   { ubicacion: 'marquesina', x: 103, z: 131 },
   { ubicacion: 'taller', x: 103, z: 217 },
   { ubicacion: 'cabina', x: 70, z: 19 },
-  { ubicacion: 'joyeria', x: 47, z: 208 },
+  { ubicacion: 'club', x: 47, z: 208 },
   { ubicacion: 'ferreteria', x: 47, z: 256 },
 ];
 
@@ -607,8 +607,8 @@ export const CITY_LIFE = {
     { x: 30, z: 12, radius: 2.5, count: 6 },
   ],
   guide: { x: 63.5, z: 148.5 },
-  // En el borde del techo bajo que da a la calle de TocApp: ningún edificio lo tapa y
-  // desde la zona de TocApp se ve al costado, no encima del jugador.
+  // En el borde del techo bajo que da a la calle de Odex Motor: ningún edificio lo tapa y
+  // desde la zona de Odex Motor se ve al costado, no encima del jugador.
   cat: { x: 102.8, y: FLOOR_HEIGHT, z: 137 },
   tango: { x: 74.5, z: 149.5 },
   flamingoFlight: { cx: OBELISK.x, cz: OBELISK.z, radius: 18, height: 16 },
@@ -663,4 +663,4 @@ export const GUIDE_PAGES: readonly (readonly [string, string])[] = [
 ];
 
 /** Textos de los carteles de la ciudad (la fuente pixel tiene que poder dibujarlos). */
-export const SIGN_TEXTS = ['reclee', 'LAVADERO', 'PIP', 'pip', 'TOCAPP', 'BLUE HOUR', 'TALLER', 'DIARIOS', 'TELÉFONO', 'BA', 'JOYERÍA', 'MELISA GUEVARA', 'Donto', 'DISTRIBUIDORA', 'tocapp', 'MI LAVADERO'] as const;
+export const SIGN_TEXTS = ['reclee', 'LAVADERO', 'PIP', 'pip', 'ODEX', 'MOTOR', 'BLUE HOUR', 'TALLER', 'DIARIOS', 'TELÉFONO', 'BA', 'CLUB DE', 'SOSPECHOSOS', 'Donto', 'DISTRIBUIDORA', 'MI LAVADERO'] as const;

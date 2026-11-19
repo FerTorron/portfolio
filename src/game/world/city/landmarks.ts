@@ -494,9 +494,9 @@ export function createLandmarks(p: Palette, iso: IsoCamera, buildings: readonly 
   // La palta de pip con su racha, en la esquina de la terraza que da a la avenida: más
   // adentro o más cerca del edificio de 5 pisos de al lado, ese edificio la tapa.
   add({ canvas: art.pipMascot(p), iso, x: palteria.x1 - 2, y: FLOOR_HEIGHT, z: palteria.z0 + 2, lit: true, castShadow: true, name: 'palta' });
-  // Joyería de Melisa Guevara y ferretería de DistriDonto: carteles sobre la planta baja.
+  // Club de Sospechosos y ferretería de DistriDonto: carteles sobre la planta baja.
   for (const [id, canvas, name] of [
-    ['joyeria', art.joyeriaSign(p), 'cartel-joyeria'],
+    ['club', art.clubSign(p), 'cartel-club'],
     ['ferreteria', art.ferreteriaSign(p), 'cartel-ferreteria'],
   ] as const) {
     const b = byLandmark(buildings, id);
@@ -504,10 +504,10 @@ export function createLandmarks(p: Palette, iso: IsoCamera, buildings: readonly 
   }
   for (const [x, z] of props.avocadoCrates) add({ canvas: art.avocadoCrate(p), iso, x, y: 0, z, lit: true, castShadow: true, name: 'cajon-paltas' });
 
-  // TocApp, Blue Hour y el taller: fachadas que miran a la calle transversal (+z).
-  const tocapp = byLandmark(buildings, 'tocapp');
-  const marquee = art.tocappMarquee(p);
-  add({ canvas: marquee, iso, x: (tocapp.x0 + tocapp.x1) / 2 + 1.5, y: FLOOR_HEIGHT - 2.6, z: tocapp.z1 + Billboard.wallClearance(marquee), lit: false, castShadow: false, name: 'marquesina-tocapp' });
+  // Odex Motor, Blue Hour y el taller: fachadas que miran a la calle transversal (+z).
+  const odex = byLandmark(buildings, 'odex');
+  const marquee = art.odexMarquee(p);
+  add({ canvas: marquee, iso, x: (odex.x0 + odex.x1) / 2 + 1.5, y: FLOOR_HEIGHT - 2.6, z: odex.z1 + Billboard.wallClearance(marquee), lit: false, castShadow: false, name: 'marquesina-odex' });
   const estudio = byLandmark(buildings, 'estudio');
   const neon = art.blueHourSign(p);
   add({ canvas: neon, iso, x: (estudio.x0 + estudio.x1) / 2, y: FLOOR_HEIGHT * 2, z: estudio.z1 + Billboard.wallClearance(neon), lit: false, castShadow: false, name: 'neon-blue-hour' });

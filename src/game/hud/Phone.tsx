@@ -3,6 +3,7 @@ import { useStore } from 'zustand';
 import { RADIO_STATIONS, stationLabel } from '@/game/audio/radio-stations';
 import type { AppTelefono, GameStore, RadioEstado } from '@/game/state/store';
 import { STICKERS } from '@/game/world/city/stickers';
+import { STICKER_LOGOS } from './sticker-logos';
 import { SUBTE_STATIONS, TRANSIT_STOPS } from '@/game/world/city/transit';
 import type { DayClock } from '@/game/world/day-clock';
 import { periodAt } from '@/game/world/daylight';
@@ -170,7 +171,7 @@ export default function Phone({ store, contenido, clock, weather, hasMap }: Prop
             <li key={p.id} className="border-2 border-night bg-sand p-2">
               <p className="font-display text-lg uppercase leading-none">{p.titulo}</p>
               <p className="mt-1 font-mono text-[11px]">
-                {p.rol} · {p.anio}
+                {p.rol} · {p.periodo}
               </p>
               <p className="mt-1 text-sm">{p.resumen}</p>
               <div className="mt-2 flex gap-2">
@@ -360,7 +361,18 @@ export default function Phone({ store, contenido, clock, weather, hasMap }: Prop
                 style={tiene ? { background: `var(--${sticker.color})`, color: `var(--${sticker.ink})` } : undefined}
               >
                 {tiene ? (
-                  <span className="font-display text-sm uppercase leading-tight">{sticker.nombre}</span>
+                  <>
+                    {STICKER_LOGOS[sticker.id] ? (
+                      <svg viewBox="0 0 24 24" className="mx-auto mb-1 size-8" fill="currentColor" aria-hidden="true">
+                        <path d={STICKER_LOGOS[sticker.id]?.path} />
+                      </svg>
+                    ) : (
+                      <span className="mx-auto mb-1 font-mono text-lg font-bold leading-none" aria-hidden="true">
+                        {sticker.sigla}
+                      </span>
+                    )}
+                    <span className="font-display text-sm uppercase leading-tight">{sticker.nombre}</span>
+                  </>
                 ) : (
                   <>
                     <span className="font-display text-xl leading-none" aria-hidden="true">

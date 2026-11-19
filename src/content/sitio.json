@@ -1,0 +1,324 @@
+[
+  {
+    "id": "es",
+    "foto": "./capturas/fer.webp",
+    "capturaJuego": "../assets/vice-aires/juego.webp",
+    "meta": {
+      "titulo": "Fernando Torrón · AI Product Engineer",
+      "descripcion": "Fernando Torrón, AI Product Engineer con base full stack en TypeScript, React, Next.js y Node.js. LLMs en producción, MCP y productos propios con usuarios reales."
+    },
+    "nav": {
+      "sobreMi": "Sobre mí",
+      "tecnologias": "Tecnologías",
+      "proyectos": "Proyectos",
+      "experiencia": "Experiencia",
+      "comoTrabajo": "Cómo trabajo",
+      "viceAires": "Vice Aires",
+      "contacto": "Contacto",
+      "tema": "Cambiar tema claro u oscuro",
+      "idioma": "Read in English"
+    },
+    "portada": {
+      "rol": "AI Product Engineer",
+      "bajada": "Full Stack Engineer enfocado en productos con IA: de la interfaz y el backend a la integración de LLMs en producción.",
+      "ubicacion": "Buenos Aires, Argentina · Remoto o presencial",
+      "verPortfolio": "Ver portfolio",
+      "jugar": "Jugar el portfolio",
+      "vinetas": {
+        "protagonista": "El protagonista",
+        "obelisco": "El Obelisco",
+        "colectivo": "El colectivo",
+        "subte": "El subte",
+        "mural": "El mural",
+        "avenida": "La 9 de Julio"
+      }
+    },
+    "sobreMi": {
+      "titulo": "Sobre mí",
+      "destacado": "Soy Full Stack Engineer y me enfoco en productos con IA: desde la interfaz y el backend hasta la integración de LLMs.",
+      "parrafos": [
+        "Los últimos dos años trabajé en Reclee, una startup de software de reclutamiento con IA. Entré como desarrollador frontend, pasé a un rol full stack y en marzo de 2026 asumí como CTO. Ahí construí un copiloto con tool calling, un servidor MCP con más de 100 tools, el sourcing con IA y la API REST pública.",
+        "Además de las funcionalidades, trabajé en arquitectura, seguridad multi-tenant, diseño de APIs, testing y CI/CD. Como CTO lideré un equipo pequeño con Scrum: planificación, asignación de tareas y revisión de los PRs del equipo.",
+        "Por mi cuenta desarrollé y opero MI Lavadero, un software de gestión para lavaderos de autos con usuarios reales que ya factura. Me gusta trabajar cerca del producto, hacerme cargo de las decisiones técnicas y entregar software confiable.",
+        "Y me gustan los videojuegos: de ahí salió la idea de convertir este portfolio en una ciudad que se puede caminar."
+      ],
+      "datos": [
+        { "clave": "Rol", "valor": "AI Product Engineer" },
+        { "clave": "Base", "valor": "Full Stack · TypeScript" },
+        { "clave": "Ubicación", "valor": "Buenos Aires, AR (GMT-3)" },
+        { "clave": "Modalidad", "valor": "Remoto o presencial" },
+        { "clave": "Experiencia", "valor": "3 años" }
+      ],
+      "foto": "Foto de Fernando Torrón",
+      "contacto": "Escribime"
+    },
+    "tecnologias": {
+      "titulo": "Tecnologías",
+      "bajada": "Lo que uso todos los días, del navegador al servidor y a los LLMs.",
+      "grupos": [
+        {
+          "nombre": "IA y LLMs",
+          "items": [
+            { "nombre": "LLMs", "icono": "llm" },
+            { "nombre": "MCP", "icono": "mcp" },
+            { "nombre": "Tool calling", "icono": "tool" },
+            { "nombre": "Vercel AI SDK", "icono": "vercel" },
+            { "nombre": "OpenRouter", "icono": "router" },
+            { "nombre": "Embeddings", "icono": "pgvector" },
+            { "nombre": "pgvector", "icono": "pgvector" }
+          ]
+        },
+        {
+          "nombre": "Frontend",
+          "items": [
+            { "nombre": "React", "icono": "react" },
+            { "nombre": "Next.js", "icono": "next" },
+            { "nombre": "TypeScript", "icono": "typescript" },
+            { "nombre": "Astro", "icono": "astro" },
+            { "nombre": "Tailwind CSS", "icono": "tailwind" },
+            { "nombre": "Zustand", "icono": "zustand" },
+            { "nombre": "React Native · Expo", "icono": "expo" },
+            { "nombre": "Storybook", "icono": "storybook" }
+          ]
+        },
+        {
+          "nombre": "Backend y datos",
+          "items": [
+            { "nombre": "Node.js", "icono": "node" },
+            { "nombre": "Express", "icono": "express" },
+            { "nombre": "REST · OpenAPI", "icono": "api" },
+            { "nombre": "GraphQL", "icono": "graphql" },
+            { "nombre": "Prisma", "icono": "prisma" },
+            { "nombre": "PostgreSQL", "icono": "postgres" },
+            { "nombre": "Supabase", "icono": "supabase" },
+            { "nombre": "Stripe", "icono": "card" },
+            { "nombre": "Python", "icono": "python" },
+            { "nombre": "Go", "icono": "go" }
+          ]
+        },
+        {
+          "nombre": "Infra y calidad",
+          "items": [
+            { "nombre": "Google Cloud", "icono": "cloud" },
+            { "nombre": "Cloud Run", "icono": "cloudrun" },
+            { "nombre": "Vercel", "icono": "vercel" },
+            { "nombre": "CI/CD", "icono": "ci" },
+            { "nombre": "Git", "icono": "git" },
+            { "nombre": "OAuth", "icono": "oauth" },
+            { "nombre": "Vitest", "icono": "vitest" },
+            { "nombre": "Playwright", "icono": "check" },
+            { "nombre": "pgTAP", "icono": "check" }
+          ]
+        }
+      ]
+    },
+    "proyectos": {
+      "titulo": "Proyectos",
+      "bajada": "Mi trabajo en Reclee y los productos que lancé por mi cuenta, con usuarios reales.",
+      "tipos": { "trabajo": "Trabajo", "propio": "Producto propio", "cliente": "Cliente" },
+      "links": { "sitio": "Sitio", "docs": "Documentación", "repo": "Código", "tienda": "Google Play" },
+      "captura": "Captura de",
+      "sinLink": "Sin página pública"
+    },
+    "experiencia": {
+      "titulo": "Experiencia",
+      "hoy": "hoy",
+      "formacion": { "titulo": "Formación", "detalle": "Coderhouse · Desarrollo Web Full Stack", "periodo": "2022 — 2023" }
+    },
+    "comoTrabajo": {
+      "titulo": "Cómo trabajo",
+      "bajada": "Uso agentes de código para acelerar el desarrollo, con specs claras, revisión de cada PR y verificación con tests y CI antes de llegar a producción.",
+      "pasos": [
+        { "titulo": "Contexto antes que código", "texto": "Brief de producto, guía de desarrollo, orden de construcción y un archivo de reglas para los agentes (AGENTS.md) con lo no negociable: arquitectura por features, seguridad multi-tenant, testing." },
+        { "titulo": "Tareas bien detalladas", "texto": "Cada tarea sale con alcance, criterios de aceptación y lo que no hay que tocar, escrita tan clara que el agente pueda trabajar solo." },
+        { "titulo": "Varios agentes a la vez", "texto": "Cada uno en su git worktree y su rama, con una tarea independiente. Yo orquesto y destrabo." },
+        { "titulo": "Verificar y revisar", "texto": "Lint, typecheck, tests unitarios y de base de datos, gates de CI. Después reviso cada PR y corrijo antes de mergear." },
+        { "titulo": "Memoria del proyecto", "texto": "Las decisiones tomadas en el camino quedan escritas, así el próximo agente no las rehace." },
+        { "titulo": "Herramientas propias", "texto": "Servidores MCP propios, Supabase con RLS y migraciones, CI, crons y entornos configurados de cero." }
+      ]
+    },
+    "idiomas": {
+      "titulo": "Idiomas",
+      "lista": [
+        { "idioma": "Español", "nivel": "Nativo", "porcentaje": 100 },
+        { "idioma": "Inglés", "nivel": "Competencia profesional", "porcentaje": 66 },
+        { "idioma": "Italiano", "nivel": "Básico", "porcentaje": 30 }
+      ]
+    },
+    "viceAires": {
+      "kicker": "Buenos Aires × Miami",
+      "titulo": "También podés jugarlo",
+      "texto": "Una ciudad que no existe, mitad Buenos Aires y mitad Miami. Caminás, entrás a los edificios y cada uno te cuenta una parte de mi trabajo. Hay colectivos, figuritas escondidas y hasta radio.",
+      "captura": "Captura de Vice Aires",
+      "entrar": "Entrar a la ciudad",
+      "nota": "Mejor experiencia en computadora"
+    },
+    "contacto": {
+      "titulo": "Contacto",
+      "cv": "Descargar CV",
+      "abierto": "Abierto a nuevas oportunidades",
+      "pie": "Vice Aires · Buenos Aires, Argentina"
+    }
+  },
+  {
+    "id": "en",
+    "foto": "./capturas/fer.webp",
+    "capturaJuego": "../assets/vice-aires/juego.webp",
+    "meta": {
+      "titulo": "Fernando Torrón · AI Product Engineer",
+      "descripcion": "Fernando Torrón, AI Product Engineer with a full stack background in TypeScript, React, Next.js and Node.js. LLMs in production, MCP and own products with real users."
+    },
+    "nav": {
+      "sobreMi": "About",
+      "tecnologias": "Stack",
+      "proyectos": "Work",
+      "experiencia": "Experience",
+      "comoTrabajo": "How I work",
+      "viceAires": "Vice Aires",
+      "contacto": "Contact",
+      "tema": "Toggle light or dark theme",
+      "idioma": "Leer en español"
+    },
+    "portada": {
+      "rol": "AI Product Engineer",
+      "bajada": "Full Stack Engineer focused on AI-powered products: from the interface and the backend to LLM integrations in production.",
+      "ubicacion": "Buenos Aires, Argentina · Remote or on-site",
+      "verPortfolio": "View portfolio",
+      "jugar": "Play the portfolio",
+      "vinetas": {
+        "protagonista": "The protagonist",
+        "obelisco": "The Obelisk",
+        "colectivo": "The city bus",
+        "subte": "The subway",
+        "mural": "The mural",
+        "avenida": "9 de Julio Avenue"
+      }
+    },
+    "sobreMi": {
+      "titulo": "About",
+      "destacado": "I'm a Full Stack Engineer focused on building AI-powered products, from frontend interfaces to backend systems and LLM integrations.",
+      "parrafos": [
+        "Over the past two years I've worked at Reclee, an AI-powered recruiting software startup. I joined as a Frontend Developer, moved into a full stack role and, in March 2026, took on the CTO role. There I built an AI copilot with tool calling, an MCP server with 100+ tools, AI sourcing and the public REST API.",
+        "Beyond feature development, I've worked on technical architecture, multi-tenant security, API design, testing and CI/CD. As CTO I led a small Scrum team: planning, assigning work and reviewing the team's PRs.",
+        "On my own, I built and run MI Lavadero, management software for car wash businesses with real users that already generates revenue. I enjoy working close to the product, taking ownership of technical decisions and shipping reliable software.",
+        "And I love video games: that's where the idea of turning this portfolio into a walkable city came from."
+      ],
+      "datos": [
+        { "clave": "Role", "valor": "AI Product Engineer" },
+        { "clave": "Background", "valor": "Full Stack · TypeScript" },
+        { "clave": "Location", "valor": "Buenos Aires, AR (GMT-3)" },
+        { "clave": "Setup", "valor": "Remote or on-site" },
+        { "clave": "Experience", "valor": "3 years" }
+      ],
+      "foto": "Photo of Fernando Torrón",
+      "contacto": "Get in touch"
+    },
+    "tecnologias": {
+      "titulo": "Stack",
+      "bajada": "What I use every day, from the browser to the server and LLMs.",
+      "grupos": [
+        {
+          "nombre": "AI & LLMs",
+          "items": [
+            { "nombre": "LLMs", "icono": "llm" },
+            { "nombre": "MCP", "icono": "mcp" },
+            { "nombre": "Tool calling", "icono": "tool" },
+            { "nombre": "Vercel AI SDK", "icono": "vercel" },
+            { "nombre": "OpenRouter", "icono": "router" },
+            { "nombre": "Embeddings", "icono": "pgvector" },
+            { "nombre": "pgvector", "icono": "pgvector" }
+          ]
+        },
+        {
+          "nombre": "Frontend",
+          "items": [
+            { "nombre": "React", "icono": "react" },
+            { "nombre": "Next.js", "icono": "next" },
+            { "nombre": "TypeScript", "icono": "typescript" },
+            { "nombre": "Astro", "icono": "astro" },
+            { "nombre": "Tailwind CSS", "icono": "tailwind" },
+            { "nombre": "Zustand", "icono": "zustand" },
+            { "nombre": "React Native · Expo", "icono": "expo" },
+            { "nombre": "Storybook", "icono": "storybook" }
+          ]
+        },
+        {
+          "nombre": "Backend & data",
+          "items": [
+            { "nombre": "Node.js", "icono": "node" },
+            { "nombre": "Express", "icono": "express" },
+            { "nombre": "REST · OpenAPI", "icono": "api" },
+            { "nombre": "GraphQL", "icono": "graphql" },
+            { "nombre": "Prisma", "icono": "prisma" },
+            { "nombre": "PostgreSQL", "icono": "postgres" },
+            { "nombre": "Supabase", "icono": "supabase" },
+            { "nombre": "Stripe", "icono": "card" },
+            { "nombre": "Python", "icono": "python" },
+            { "nombre": "Go", "icono": "go" }
+          ]
+        },
+        {
+          "nombre": "Infra & quality",
+          "items": [
+            { "nombre": "Google Cloud", "icono": "cloud" },
+            { "nombre": "Cloud Run", "icono": "cloudrun" },
+            { "nombre": "Vercel", "icono": "vercel" },
+            { "nombre": "CI/CD", "icono": "ci" },
+            { "nombre": "Git", "icono": "git" },
+            { "nombre": "OAuth", "icono": "oauth" },
+            { "nombre": "Vitest", "icono": "vitest" },
+            { "nombre": "Playwright", "icono": "check" },
+            { "nombre": "pgTAP", "icono": "check" }
+          ]
+        }
+      ]
+    },
+    "proyectos": {
+      "titulo": "Work",
+      "bajada": "My work at Reclee and the products I launched on my own, with real users.",
+      "tipos": { "trabajo": "Work", "propio": "Own product", "cliente": "Client" },
+      "links": { "sitio": "Website", "docs": "Docs", "repo": "Code", "tienda": "Google Play" },
+      "captura": "Screenshot of",
+      "sinLink": "No public page"
+    },
+    "experiencia": {
+      "titulo": "Experience",
+      "hoy": "present",
+      "formacion": { "titulo": "Education", "detalle": "Coderhouse · Full Stack Web Development", "periodo": "2022 — 2023" }
+    },
+    "comoTrabajo": {
+      "titulo": "How I work",
+      "bajada": "I use AI coding agents to ship faster while keeping quality through clear specs, PR review, tests and CI.",
+      "pasos": [
+        { "titulo": "Context before code", "texto": "A product brief, a development guide, a build order and a rules file for the agents (AGENTS.md) with the non-negotiables: feature-based architecture, multi-tenant security, testing." },
+        { "titulo": "Well-scoped tasks", "texto": "Every task ships with scope, acceptance criteria and what not to touch, written clearly enough for the agent to work on its own." },
+        { "titulo": "Several agents at once", "texto": "Each one in its own git worktree and branch, with an independent task. I orchestrate and unblock." },
+        { "titulo": "Verify and review", "texto": "Lint, typecheck, unit and database tests, CI gates. Then I review every PR and fix it before merging." },
+        { "titulo": "Project memory", "texto": "Decisions made along the way are written down, so the next agent doesn't redo them." },
+        { "titulo": "Own tooling", "texto": "Custom MCP servers, Supabase with RLS and migrations, CI, cron jobs and environments set up from scratch." }
+      ]
+    },
+    "idiomas": {
+      "titulo": "Languages",
+      "lista": [
+        { "idioma": "Spanish", "nivel": "Native", "porcentaje": 100 },
+        { "idioma": "English", "nivel": "Professional working", "porcentaje": 66 },
+        { "idioma": "Italian", "nivel": "Elementary", "porcentaje": 30 }
+      ]
+    },
+    "viceAires": {
+      "kicker": "Buenos Aires × Miami",
+      "titulo": "You can also play it",
+      "texto": "A city that doesn't exist, half Buenos Aires and half Miami. Walk around, step into the buildings and each one tells you a part of my work. There are buses, hidden stickers and even a radio.",
+      "captura": "Screenshot of Vice Aires",
+      "entrar": "Enter the city",
+      "nota": "Best experienced on desktop · in Spanish"
+    },
+    "contacto": {
+      "titulo": "Contact",
+      "cv": "Download CV",
+      "abierto": "Open to new opportunities",
+      "pie": "Vice Aires · Buenos Aires, Argentina"
+    }
+  }
+]

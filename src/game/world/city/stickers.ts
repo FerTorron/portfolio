@@ -30,7 +30,7 @@ export const STICKERS: readonly Sticker[] = [
   { id: 'howler', sigla: 'HW', nombre: 'Howler', color: 'orange', ink: 'night', x: 60.5, z: 19.5, pista: 'Cerca de la cabina' },
   { id: 'vitest', sigla: 'VT', nombre: 'Vitest', color: 'amber', ink: 'night', x: 69.5, z: 258.5, pista: 'El bulevar del sur' },
   { id: 'node', sigla: 'NJ', nombre: 'Node.js', color: 'teal', ink: 'night', x: 73.5, z: 228.5, pista: 'El bulevar, a la altura del taller' },
-  { id: 'pnpm', sigla: 'PN', nombre: 'pnpm', color: 'pink', ink: 'cream', x: 46.5, z: 213, pista: 'Frente a la joyería' },
+  { id: 'pnpm', sigla: 'PN', nombre: 'pnpm', color: 'pink', ink: 'cream', x: 46.5, z: 213, pista: 'Frente al Club de Sospechosos' },
   { id: 'git', sigla: 'GIT', nombre: 'Git', color: 'coral', ink: 'cream', x: 73.5, z: 72.5, pista: 'El bulevar, pasando el cruce A' },
   { id: 'vercel', sigla: 'VC', nombre: 'Vercel', color: 'night', ink: 'cream', x: 35.5, z: 12.5, pista: 'La arena, al oeste de la costanera' },
 ];

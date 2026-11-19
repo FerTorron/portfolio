@@ -1,7 +1,7 @@
 ---
 ubicacion: lavadero
 nombre: El Lavadero
-seccion: Mi Lavadero
-bajada: '[PLACEHOLDER] Una línea de presentación del SaaS.'
+seccion: MI Lavadero
+bajada: 'Mi SaaS para lavaderos de autos: más de 60 lavaderos registrados y ya factura.'
 orden: 3
 ---

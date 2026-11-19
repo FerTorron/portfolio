@@ -3,6 +3,6 @@ ubicacion: palteria
 nombre: Pip
 seccion: pip
 accion: Entrar
-bajada: '[PLACEHOLDER] Una línea de presentación de pip, el juego de las paltas.'
+bajada: 'El juego diario de las paltas para grupos de amigos, publicado en Google Play.'
 orden: 4
 ---

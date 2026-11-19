@@ -16,7 +16,7 @@ export interface PixelArt {
   data: string;
 }
 
-/** Colores de marca permitidos fuera de la paleta: Mi Lavadero, TocApp, DistriDonto y los verdes de pip. */
+/** Colores de marca permitidos fuera de la paleta: Mi Lavadero, DistriDonto y los verdes de pip. */
 export const BRAND_COLORS: ReadonlySet<string> = new Set([
   '#2F6BF6',
   '#0D1B3E',

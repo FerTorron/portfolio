@@ -3,8 +3,15 @@ ubicacion: cabina
 nombre: La cabina telefónica
 seccion: Contacto
 accion: Llamar
-bajada: '[PLACEHOLDER] Una invitación a escribirte.'
+bajada: 'Busco trabajo como AI Product Engineer, Product Engineer o Full Stack Engineer, remoto o presencial. Escribime.'
+links:
+  - etiqueta: fertorron21@gmail.com
+    url: mailto:fertorron21@gmail.com
+  - etiqueta: LinkedIn
+    url: https://www.linkedin.com/in/fertorron
+  - etiqueta: GitHub
+    url: https://github.com/FerTorron
 orden: 7
 ---
 
-[PLACEHOLDER] Cómo contactarte. Los links (email, LinkedIn, GitHub) van en el campo `links` del frontmatter.
+Estoy en Buenos Aires (GMT-3), con buena superposición horaria con Estados Unidos. Respondo rápido por mail o por LinkedIn.

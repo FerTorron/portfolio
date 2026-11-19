@@ -1,0 +1,31 @@
+---
+/* Viñetas de la portada: tomas reales de Vice Aires, el juego. */
+import avenida from '@/assets/vice-aires/avenida.webp';
+import colectivo from '@/assets/vice-aires/colectivo.webp';
+import messi from '@/assets/vice-aires/messi.webp';
+import obelisco from '@/assets/vice-aires/obelisco.webp';
+import subte from '@/assets/vice-aires/subte.webp';
+import Captura from './Captura.astro';
+
+interface Props {
+  t: Record<string, string>;
+}
+const { t } = Astro.props;
+
+const vinetas = [
+  { clase: 'l-tile-messi', par: 4, d: 195, imagen: messi, etiqueta: t.mural },
+  { clase: 'l-tile-bus', par: 3, d: 130, imagen: colectivo, etiqueta: t.colectivo },
+  { clase: 'l-tile-flam', par: 1, d: 260, imagen: subte, etiqueta: t.subte, pixel: true },
+  { clase: 'l-tile-obel', par: 2, d: 455, imagen: obelisco, etiqueta: t.obelisco },
+  { clase: 'l-tile-taxi', par: 1, d: 520, imagen: avenida, etiqueta: t.avenida },
+];
+---
+
+{
+  vinetas.map((v) => (
+    <div class={`l-tile l-tile-juego ${v.clase}`} data-vig data-par={v.par} style={`--d:${v.d}ms`}>
+      <Captura imagen={v.imagen} alt={v.etiqueta ?? ''} etiqueta={v.etiqueta ?? ''} sizes="(max-width: 1120px) 25vw, 280px" eager pixel={v.pixel ?? false} />
+      <span class="l-tag l-tag-top">{v.etiqueta}</span>
+    </div>
+  ))
+}

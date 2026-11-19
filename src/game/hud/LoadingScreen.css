@@ -1,0 +1,129 @@
+/*
+ * Animaciones de la pantalla de carga. Todas en pasos (steps), como el pixel art del
+ * juego: nada se desliza suave. Con movimiento reducido queda la escena quieta.
+ */
+
+.carga-sol {
+  animation: carga-sol 3.2s steps(4, end) infinite alternate;
+}
+.carga-nubes {
+  animation: carga-nubes 60s steps(120, end) infinite;
+}
+.carga-ventanas rect {
+  animation: carga-ventana 2.4s steps(1, end) infinite;
+}
+.carga-ventanas rect:nth-child(3n) {
+  animation-delay: -0.8s;
+}
+.carga-ventanas rect:nth-child(4n + 1) {
+  animation-delay: -1.6s;
+  animation-duration: 3.6s;
+}
+.carga-olas {
+  animation: carga-olas 1.6s steps(2, end) infinite;
+}
+.carga-bus {
+  animation: carga-bus 8s steps(80, end) infinite;
+}
+.carga-bus-salto {
+  animation: carga-bus-salto 0.4s steps(1, end) infinite;
+}
+.carga-palmera {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: carga-palmera 2.8s steps(2, end) infinite alternate;
+}
+.carga-bloque {
+  animation: carga-bloque 2s steps(1, end) infinite;
+}
+.carga-titulo {
+  animation: carga-titulo 0.6s steps(3, end) both;
+}
+
+@keyframes carga-sol {
+  to {
+    transform: translateY(2px);
+  }
+}
+@keyframes carga-nubes {
+  from {
+    transform: translateX(0);
+  }
+  to {
+    transform: translateX(-50%);
+  }
+}
+@keyframes carga-ventana {
+  0%,
+  60% {
+    opacity: 1;
+  }
+  61%,
+  100% {
+    opacity: 0.25;
+  }
+}
+@keyframes carga-olas {
+  to {
+    transform: translateX(-4px);
+  }
+}
+/* El colectivo vive dentro del SVG: estos px son unidades del viewBox (320 de ancho). */
+@keyframes carga-bus {
+  from {
+    transform: translateX(-40px);
+  }
+  to {
+    transform: translateX(360px);
+  }
+}
+@keyframes carga-bus-salto {
+  50% {
+    transform: translateY(-1px);
+  }
+}
+@keyframes carga-palmera {
+  to {
+    transform: rotate(2deg);
+  }
+}
+/* Diez bloques que se prenden de a uno: cada bloque usa su --i para el retraso. */
+@keyframes carga-bloque {
+  0% {
+    opacity: 0.15;
+  }
+  10%,
+  80% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0.15;
+  }
+}
+@keyframes carga-titulo {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .carga-sol,
+  .carga-nubes,
+  .carga-ventanas rect,
+  .carga-olas,
+  .carga-bus,
+  .carga-bus-salto,
+  .carga-palmera,
+  .carga-bloque,
+  .carga-titulo {
+    animation: none;
+  }
+  .carga-bus {
+    transform: translateX(60px);
+  }
+}

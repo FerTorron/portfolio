@@ -1,0 +1,54 @@
+---
+import type { ImageMetadata } from 'astro';
+import { Picture } from 'astro:assets';
+
+interface Props {
+  imagen?: ImageMetadata | undefined;
+  alt: string;
+  /** Texto del lugar vacío mientras no haya imagen. */
+  etiqueta: string;
+  /** `sizes` de la imagen responsive. */
+  sizes: string;
+  /** La portada carga sin lazy: está en pantalla al entrar. */
+  eager?: boolean;
+  /** Pixel art del juego: se sirve el webp sin pérdida tal cual, sin recomprimir. */
+  pixel?: boolean;
+  class?: string;
+}
+
+const { imagen, alt, etiqueta, sizes, eager = false, pixel = false, class: clase = '' } = Astro.props;
+const anchos = imagen ? [480, 800, 1200, 1600].filter((w) => w < imagen.width).concat(Math.min(imagen.width, 2000)) : [];
+---
+
+{
+  imagen && pixel ? (
+    <img
+      src={imagen.src}
+      width={imagen.width}
+      height={imagen.height}
+      alt={alt}
+      loading={eager ? 'eager' : 'lazy'}
+      decoding="async"
+      class:list={['l-captura l-captura-pixel', clase]}
+    />
+  ) : imagen ? (
+    // AVIF para los navegadores que lo soportan y WebP de respaldo.
+    <Picture
+      src={imagen}
+      alt={alt}
+      formats={['avif', 'webp']}
+      fallbackFormat="webp"
+      widths={anchos}
+      sizes={sizes}
+      loading={eager ? 'eager' : 'lazy'}
+      decoding="async"
+      pictureAttributes={{ class: 'l-captura-pic' }}
+      class:list={['l-captura', clase]}
+    />
+  ) : (
+    // Lugar reservado hasta que estén las capturas: se ve como un marco con su nombre.
+    <div class:list={['l-captura l-captura-vacia', clase]} role="img" aria-label={alt}>
+      <span>{etiqueta}</span>
+    </div>
+  )
+}

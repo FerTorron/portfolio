@@ -19,7 +19,7 @@ export interface TransitStop {
 }
 
 /** Cada parada lleva el nombre del lugar que tiene cerca, en el orden de BUS_STOPS. */
-const BUS_NAMES = ['Pip', 'Joyería', 'TocApp', 'Taller'] as const;
+const BUS_NAMES = ['Pip', 'Club', 'Odex', 'Taller'] as const;
 
 export interface SubteStation {
   id: string;

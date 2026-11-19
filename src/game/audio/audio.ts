@@ -26,20 +26,35 @@ import {
   waves,
 } from './synth';
 
+/**
+ * Volumen maestro de Howler. Antes iba a 1 y al entrar, con la 9 de Julio llena, el
+ * tránsito saturaba: 0.6 deja los efectos claros sin que el ambiente tape todo.
+ */
+const MASTER_VOLUME = 0.6;
+
+/**
+ * Motores de la calle (autos, colectivos y motos) sonando a la vez. Sobre la avenida
+ * pasa un vehículo cada 0,18 s como mínimo (PASS_GAP en street-sound.ts) y cada pasada
+ * dura ~1,5 s: sin tope se apilaban 6-8 voces y la suma saturaba. Con 3 se sigue oyendo
+ * el tránsito y cada voz extra se atenúa (ver playStreet).
+ */
+const MAX_MOTOR_VOICES = 3;
+const MOTOR_KINDS: ReadonlySet<StreetSoundKind> = new Set(['auto', 'colectivo', 'moto']);
+
 /** Ambiente general (con los pájaros), bajo. */
 const AMBIENCE_VOLUME = 0.12;
 
 /** Volumen máximo de cada capa del ambiente. */
-const LAYER_VOLUME: Record<keyof AmbienceLevels, number> = { trafico: 0.3, olas: 0.35, grillos: 0.07, plaza: 0.2 };
+const LAYER_VOLUME: Record<keyof AmbienceLevels, number> = { trafico: 0.18, olas: 0.35, grillos: 0.07, plaza: 0.2 };
 
 /** Segundos entre ráfagas de grillos: no es el campo, suenan cada tanto. */
 const CRICKETS_EVERY = [14, 34] as const;
 
 /** Volumen de cada sonido de la calle a distancia cero; el evento lo escala. */
 const STREET_VOLUME: Record<StreetSoundKind, number> = {
-  auto: 0.26,
-  colectivo: 0.3,
-  moto: 0.22,
+  auto: 0.16,
+  colectivo: 0.2,
+  moto: 0.14,
   timbreBici: 0.2,
   bocina: 0.24,
   bocinaDoble: 0.22,
@@ -82,6 +97,8 @@ export class GameAudio {
   private readonly street: Record<StreetSoundKind, Howl[]>;
   private step = 0;
   private streetVariant = 0;
+  /** Motores que están sonando, para no pasar de MAX_MOTOR_VOICES. */
+  private motorVoices: { sound: Howl; id: number }[] = [];
   /** Con la radio sonando, el ambiente y la calle bajan. */
   private duck = 1;
   /** Cuándo puede sonar la próxima ráfaga de grillos (segundos de performance.now). */
@@ -128,6 +145,7 @@ export class GameAudio {
       bocinaDoble: [howl(hornDouble(), 1)],
       bocinaColectivo: [howl(busHorn(), 1)],
     };
+    Howler.volume(MASTER_VOLUME);
     Howler.mute(muted);
     this.ambience.play();
     for (const [key, layer] of Object.entries(this.layers)) if (key !== 'grillos') layer.play();
@@ -172,12 +190,21 @@ export class GameAudio {
   /** Un auto que pasa o una bocina, con su volumen y de qué lado suena. */
   playStreet({ kind, volume, pan }: StreetSound) {
     if (volume <= 0.01) return;
+    const motor = MOTOR_KINDS.has(kind);
+    let crowd = 1;
+    if (motor) {
+      this.motorVoices = this.motorVoices.filter((v) => v.sound.playing(v.id));
+      if (this.motorVoices.length >= MAX_MOTOR_VOICES) return;
+      // La segunda y la tercera voz entran más bajas: la suma no crece lineal.
+      crowd = 1 / Math.sqrt(this.motorVoices.length + 1);
+    }
     const variants = this.street[kind];
     const sound = variants[this.streetVariant++ % variants.length];
     if (!sound) return;
     const id = sound.play();
-    sound.volume(STREET_VOLUME[kind] * volume * this.duck, id);
+    sound.volume(STREET_VOLUME[kind] * volume * this.duck * crowd, id);
     sound.stereo(pan, id);
+    if (motor) this.motorVoices.push({ sound, id });
   }
 
   /** Radio sonando: el ambiente y la calle quedan a menos de la mitad para que se la escuche. */

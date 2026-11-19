@@ -8,17 +8,23 @@ interface Props {
   title: string;
   description?: string;
   bodyClass?: string;
+  lang?: 'es' | 'en';
 }
+
+const site = Astro.site ?? new URL('https://fertorron.vercel.app');
+// Imagen para compartir el link (LinkedIn, WhatsApp, X). JPG porque WebP no lo leen todas las redes.
+const ogImage = new URL('/og.jpg', site).href;
 
 const {
   title,
-  description = 'Portfolio de Fernando Torrón, CTO en Reclee y desarrollador fullstack.',
+  description = 'Portfolio de Fernando Torrón, AI Product Engineer con base full stack en TypeScript, React, Next.js y Node.js.',
   bodyClass = '',
+  lang = 'es',
 } = Astro.props;
 ---
 
 <!doctype html>
-<html lang="es">
+<html lang={lang}>
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
@@ -27,8 +33,21 @@ const {
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="icon" type="image/png" sizes="32x32" href="/favicon-32x32.png" />
     <link rel="icon" type="image/png" sizes="16x16" href="/favicon-16x16.png" />
+    <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png" />
+    <meta property="og:site_name" content="Fernando Torrón" />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={ogImage} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Fernando Torrón · AI Product Engineer, con palmeras y el sol de Vice Aires" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:image" content={ogImage} />
+    <meta name="twitter:title" content={title} />
+    <meta name="twitter:description" content={description} />
     <meta name="generator" content={Astro.generator} />
     <title>{title}</title>
+    <slot name="head" />
   </head>
   <body class={bodyClass}>
     <slot />

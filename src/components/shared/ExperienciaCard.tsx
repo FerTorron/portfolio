@@ -16,11 +16,20 @@ export default function ExperienciaCard({ experiencia }: Props) {
   return (
     <article className="flex flex-col gap-3 border border-line bg-panel p-6 text-cream">
       <header>
-        <p className="font-mono text-xs uppercase text-amber">{periodo}</p>
+        <p className="font-mono text-xs uppercase text-amber">
+          {periodo} · {experiencia.lugar}
+        </p>
         <h3 className="font-display text-4xl uppercase">{experiencia.empresa}</h3>
         <p className="text-peach">{experiencia.rol}</p>
       </header>
       <p>{experiencia.resumen}</p>
+      {experiencia.logros.length > 0 && (
+        <ul className="contenido-md">
+          {experiencia.logros.map((logro) => (
+            <li key={logro}>{logro}</li>
+          ))}
+        </ul>
+      )}
       {experiencia.html && (
         // HTML generado en build desde el markdown del repo: contenido propio, no de usuarios.
         <div className="contenido-md" dangerouslySetInnerHTML={{ __html: experiencia.html }} />

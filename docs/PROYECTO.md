@@ -139,9 +139,11 @@ Definen si se ve profesional o amateur.
 | El Lavadero | Mi Lavadero (SaaS propio) |
 | Pip (el local de la palta; Fer no quiere que diga "Paltería") | pip (app en Google Play) |
 | Estudio de fotografía | Blue Hour |
-| Local con marquesina | TocApp |
+| Local con marquesina | Odex Motor (antes TocApp, que ya no va) |
 | La cabina telefónica | Contacto |
 | El taller | Flujo de desarrollo asistido por IA |
+| Club de Sospechosos (ex joyería) | Club de Sospechosos |
+| La Ferretería | Freelance (e-commerce de la distribuidora) |
 
 ### HUD
 
@@ -1034,3 +1036,34 @@ No avanzar a un hito sin cerrar el anterior.
    funciona.
 
 No se pushea nada sin pedido explícito.
+
+## Contenido real y versión lectura (2026-11-18)
+
+- **Textos:** salen del doc "LinkedIn y CV" de Fer. Posicionamiento: AI Product Engineer con
+  base full stack; CTO solo en la experiencia de Reclee, nunca en titulares.
+- **Proyectos:** Reclee, MI Lavadero, Odex Motor (destacados), pip, Blue Hour y Club de
+  Sospechosos. Fuera: TocApp, Melisa Guevara y DistriDonto como proyecto (DistriDonto queda
+  dentro del freelance). En el juego la marquesina pasó a Odex Motor y la joyería al Club
+  de Sospechosos (ubicación `club`), con carteles nuevos dibujados por código.
+- **Experiencia:** un archivo por cargo (`reclee-cto`, `reclee-fullstack`, `reclee-frontend`,
+  `freelance`) con `logros`. La versión lectura los agrupa por empresa.
+- **Bilingüe:** todo el contenido está en español; los campos `en` de proyectos y experiencia
+  y `src/content/sitio.json` (textos de la home por idioma) alimentan `/en/`. El juego es
+  solo en español.
+- **Versión lectura:** `src/components/lectura/` implementa el diseño "Vice Aires Claro"
+  (oscuro por defecto, claro con el botón y guardado en `localStorage`). Estilos en
+  `src/styles/lectura.css` con tokens `--l-*` para no pisar los del juego. Se suma una
+  sección "Cómo trabajo" que el diseño no tenía.
+- **Imágenes:** en webp. Las capturas de proyectos están en `src/content/proyectos/capturas/`
+  (campo `imagen` del frontmatter) y la foto en `src/content/capturas/` (`foto` en
+  `sitio.json`); Astro las sirve en AVIF con respaldo WebP en varios anchos. Las tomas del
+  juego (viñetas de la portada, franjas y la captura de Vice Aires) están en
+  `src/assets/vice-aires/` como webp sin pérdida y se sirven tal cual, sin recomprimir,
+  porque recomprimir el pixel art lo empasta. Se sacaron en hora dorada, sin HUD y con el
+  modo rendimiento apagado, con Edge headless manejado por CDP usando `window.__viceAires`
+  (solo existe en dev o con `?debug`).
+- **Íconos:** logos de Simple Icons (CC0) en Tecnologías y en el álbum de figuritas; los
+  conceptos sin marca (LLMs, tool calling, embeddings, OAuth) usan un ícono de línea propio.
+- **Textos (2026-11-19):** sin "Claude Code" (se dice "agentes de código"), sin "sin dejar de
+  programar" y busca trabajo remoto o presencial. El botón "Jugar el portfolio" va directo
+  al juego.
