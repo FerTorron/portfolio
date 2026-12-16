@@ -5,7 +5,12 @@ const base = { visitadas: 0, lugares: 10, figuritas: 0, totalFiguritas: 12, post
 
 describe('mensajes de Tito', () => {
   it('al llegar hay una bienvenida y las explicaciones', () => {
-    expect(mensajesDeTito(base).map((m) => m.id)).toEqual(['hola', 'lugares', 'viajes', 'figuritas']);
+    expect(mensajesDeTito(base).map((m) => m.id)).toEqual(['hola', 'lugares', 'viajes', 'figuritas', 'pinas']);
+  });
+
+  it('con la primera piña, Tito comenta', () => {
+    expect(mensajesDeTito(base).map((m) => m.id)).not.toContain('primera-pina');
+    expect(mensajesDeTito({ ...base, pinas: 1 }).map((m) => m.id)).toContain('primera-pina');
   });
 
   it('si sacó el DNI, Tito saluda por el nombre', () => {

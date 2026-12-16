@@ -15,6 +15,7 @@ const RUN = ['ShiftLeft', 'ShiftRight'];
 const MOVEMENT = new Set([...UP, ...DOWN, ...LEFT, ...RIGHT, ...RUN]);
 const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 const INTERACT = 'KeyE';
+const PUNCH = 'Space';
 export type Shortcut = 'KeyC' | 'KeyM' | 'KeyR' | 'KeyF' | 'KeyN' | 'KeyT';
 const SHORTCUTS: readonly Shortcut[] = ['KeyC', 'KeyM', 'KeyR', 'KeyF', 'KeyN', 'KeyT'];
 const asShortcut = (code: string) => SHORTCUTS.find((shortcut) => shortcut === code);
@@ -37,6 +38,8 @@ const belongsToFocusedElement = (event: KeyboardEvent) => {
 export class KeyboardInput {
   /** Se llama al apretar E (sin repetición automática). */
   onInteract: (() => void) | null = null;
+  /** Se llama al apretar Espacio: una piña. */
+  onPunch: (() => void) | null = null;
   /** Atajos sin repetición automática: C (personaje), M (mapa), R (girar la cámara) y F (modo foto). */
   onShortcut: ((shortcut: Shortcut) => void) | null = null;
 
@@ -87,6 +90,7 @@ export class KeyboardInput {
     document.removeEventListener('visibilitychange', this.handleVisibility);
     this.pressed.clear();
     this.onInteract = null;
+    this.onPunch = null;
     this.onShortcut = null;
   }
 
@@ -100,6 +104,13 @@ export class KeyboardInput {
     // Escribir en un campo (por ejemplo, el panel de debug) no mueve al personaje.
     if (belongsToFocusedElement(event) || event.ctrlKey || event.altKey) return;
 
+    // Espacio pega solo caminando: con un overlay abierto activa el botón enfocado, como siempre.
+    if (event.code === PUNCH && this.movementEnabled) {
+      // Sin esto la página scrollea o se aprieta el botón del HUD que quedó enfocado.
+      event.preventDefault();
+      if (!event.repeat) this.onPunch?.();
+      return;
+    }
     if (event.code === INTERACT) {
       // Con la tecla mantenida el sistema repite keydown: sin esto abriría y cerraría en loop.
       if (!event.repeat) this.onInteract?.();

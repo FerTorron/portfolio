@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import type { Rect } from '../collision';
 import { AVENUE, PEDESTRIAN_ROUTES } from './layout';
 import { PERSONAL_SPACE, Pedestrians, routeLoop } from './pedestrians';
+import { DOWN_SECONDS } from './punch';
 
 const DT = 1 / 30;
 const overlap = (a: Rect, b: Rect) => a.minX < b.maxX && a.maxX > b.minX && a.minZ < b.maxZ && a.maxZ > b.minZ;
@@ -84,6 +85,31 @@ describe('peatones', () => {
       });
     });
     expect(crossed.size).toBe(crowd.people.filter((p) => PEDESTRIAN_ROUTES[p.route]?.kind === 'crossing').length);
+  });
+
+  it('al que le pegan queda sentado, los de atrás esperan y después sale corriendo', () => {
+    const crowd = new Pedestrians();
+    run(crowd, 5);
+    const route = PEDESTRIAN_ROUTES.findIndex((r) => r.kind === 'rect');
+    const victim = crowd.people.find((p) => p.route === route && p.active);
+    if (!victim) throw new Error('sin peatón');
+    const length = lengths[route] ?? 1;
+    const before = victim.distance;
+    // Le pegan desde atrás: retrocede hacia adelante en su recorrido, sin pisar a nadie.
+    expect(crowd.knock(victim, victim.sample.x - victim.sample.dirX, victim.sample.z - victim.sample.dirZ)).toBe(true);
+    expect(crowd.knock(victim)).toBe(false);
+    const at = victim.distance;
+    expect((((at - before) % length) + length) % length).toBeLessThanOrEqual(0.8 + 1e-6);
+    let minGap = Infinity;
+    run(crowd, DOWN_SECONDS - 0.1, [], () => {
+      const others = crowd.people.filter((p) => p.route === route && p !== victim && p.active);
+      for (const other of others) minGap = Math.min(minGap, (((at - other.distance) % length) + length) % length);
+    });
+    expect(victim.distance).toBe(at);
+    expect(minGap).toBeGreaterThanOrEqual(PERSONAL_SPACE - 1e-6);
+    run(crowd, 2);
+    expect(victim.down).toBe(0);
+    expect(victim.speed).toBeGreaterThan(victim.maxSpeed);
   });
 
   it('sin obstáculos todos caminan', () => {

@@ -5,6 +5,7 @@ import {
   FACINGS,
   FRAME_HEIGHT,
   FRAME_WIDTH,
+  HURT_COLUMN,
   SHEET_COLUMNS,
   WALK_FRAMES,
   cachedCharacterSheet,
@@ -134,7 +135,8 @@ export class PedestriansView {
       // Quien no está en la calle a esta hora no se ve, con su tabla y su paraguas.
       sprite.object.visible = person.active;
       if (board) board.object.visible = person.active;
-      if (shade) shade.object.visible = person.active && this.raining;
+      // Sentado en el piso después de una piña, el paraguas se le cae.
+      if (shade) shade.object.visible = person.active && this.raining && person.down === 0;
       if (!person.active) return;
       if (board) {
         // En tabla: parado arriba, sin pasos.
@@ -146,10 +148,11 @@ export class PedestriansView {
         this.position.set(person.sample.x, 0, person.sample.z);
       }
       iso.snapToPixelGrid(this.position, sprite.object.position);
-      const frame = person.moving && !board ? 1 + (Math.floor(person.walked / STRIDE) % WALK_FRAMES) : 0;
+      const walking = person.moving && !board ? 1 + (Math.floor(person.walked / STRIDE) % WALK_FRAMES) : 0;
+      const frame = person.down > 0 ? HURT_COLUMN : walking;
       sprite.setFrame(frame, FACINGS.indexOf(this.facingFor(person.sample.dirX, person.sample.dirZ)));
       sprite.setCameraYaw(iso.yawDeg);
-      if (shade && this.raining) {
+      if (shade && this.raining && person.down === 0) {
         this.position.set(person.sample.x, 3.1, person.sample.z);
         iso.snapToPixelGrid(this.position, shade.object.position);
         shade.setCameraYaw(iso.yawDeg);

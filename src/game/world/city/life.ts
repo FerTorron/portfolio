@@ -6,6 +6,7 @@ import {
   FACINGS,
   FRAME_HEIGHT,
   FRAME_WIDTH,
+  HURT_COLUMN,
   SHEET_COLUMNS,
   WALK_FRAMES,
   cachedCharacterSheet,
@@ -20,6 +21,7 @@ import * as art from './art';
 import { BEACH, CHORI_CART, CITY_LIFE, GUIDE_PAGES, type CityProps } from './layout';
 import { npcLook } from './npc-looks';
 import { Pigeons, isFlying, isVisible } from './pigeons';
+import { DOWN_SECONDS, TITO_PAGE } from './punch';
 import { FlamingoFlight, catFrame, tangoTime } from './secrets';
 
 /*
@@ -61,7 +63,8 @@ export class CityLife {
   private readonly flight: FlamingoFlight | null = null;
   private readonly tango: [CharacterSprite, CharacterSprite];
   private readonly boards: Billboard[] = [];
-  private readonly statics: { sprite: CharacterSprite; base: THREE.Vector3; facing: Facing }[] = [];
+  private readonly statics: { sprite: CharacterSprite; base: THREE.Vector3; facing: Facing; down: number }[] = [];
+  private guideDown = 0;
   private readonly rod: Billboard;
   private readonly sprites: CharacterSprite[] = [];
   private readonly right = new THREE.Vector3();
@@ -159,18 +162,20 @@ export class CityLife {
     BEACH.people.forEach((person, i) => {
       const { style, swap } = npcLook(p, 700 + i);
       const sprite = character(p, { ...style, bottom: 'short', hat: i % 2 === 0 ? 'sombrero' : 'ninguno' }, swap, 'banista');
-      this.statics.push({ sprite, base: new THREE.Vector3(person.x, 0, person.z), facing: person.facing });
+      this.statics.push({ sprite, base: new THREE.Vector3(person.x, 0, person.z), facing: person.facing, down: 0 });
     });
     this.statics.push({
       sprite: character(p, { hair: 'corto', hat: 'gorra', build: 'robusto', bottom: 'pantalon' }, { skin: p.sand, shirt: p.sky, hair: p.line, pants: p.panel }, 'pescador'),
       base: new THREE.Vector3(BEACH.fisherman.x, 0, BEACH.fisherman.z),
       facing: 'left',
+      down: 0,
     });
     this.rod = this.board({ canvas: art.fishingRod(p), frames: 2, iso, x: BEACH.fisherman.x, y: 0.6, z: BEACH.fisherman.z, lit: true, castShadow: false, name: 'cana', offsetRight: -1.3 });
     this.statics.push({
       sprite: character(p, { hair: 'rulos', hat: 'ninguno', build: 'robusto', bottom: 'pantalon' }, { skin: p.orange, shirt: p.cream, hair: p.night, pants: p.line }, 'parrillero'),
       base: new THREE.Vector3(CHORI_CART.x + 0.3, 0, CHORI_CART.z - 1),
       facing: 'down',
+      down: 0,
     });
     for (const { sprite } of this.statics) this.sprites.push(sprite);
 
@@ -213,11 +218,19 @@ export class CityLife {
     const near = Math.hypot(toGuideX, toGuideZ) < GUIDE_RANGE;
     if (near && this.guideNearSince < 0) this.guideNearSince = timeSeconds;
     if (!near) this.guideNearSince = -1;
-    this.bubble.mesh.visible = near;
+    // Con una piña encima, Tito se sienta y deja de explicar (su queja sale en otro globo).
+    this.guideDown = Math.max(0, this.guideDown - deltaSeconds);
+    this.bubble.mesh.visible = near && this.guideDown === 0;
     if (near) this.bubble.setFrame(Math.floor((timeSeconds - this.guideNearSince) / GUIDE_PAGE_SECONDS));
     const across = toGuideX * this.right.x + toGuideZ * this.right.z;
     const facing: Facing = !near || Math.abs(across) < 1 ? 'down' : across > 0 ? 'right' : 'left';
-    this.guide.setFrame(0, FACINGS.indexOf(facing));
+    this.guide.setFrame(this.guideDown > 0 ? HURT_COLUMN : 0, FACINGS.indexOf(facing));
+
+    for (const person of this.statics) {
+      if (person.down === 0) continue;
+      person.down = Math.max(0, person.down - deltaSeconds);
+      person.sprite.setFrame(person.down > 0 ? HURT_COLUMN : 0, FACINGS.indexOf(person.facing));
+    }
 
     this.rod.setFrame(Math.floor(timeSeconds * 1.2));
 
@@ -251,13 +264,44 @@ export class CityLife {
     });
   }
 
+  /**
+   * A quién se le puede pegar acá: Tito y la gente quieta que se ve. `hit` lo sienta en el
+   * piso y devuelve la página del globo con su queja (-1: usar la que toque).
+   */
+  punchTargets() {
+    const targets: { x: number; z: number; hit: () => number }[] = [];
+    if (this.guideDown === 0) {
+      targets.push({
+        x: CITY_LIFE.guide.x,
+        z: CITY_LIFE.guide.z,
+        hit: () => {
+          this.guideDown = DOWN_SECONDS;
+          return TITO_PAGE;
+        },
+      });
+    }
+    for (const person of this.statics) {
+      if (person.down > 0 || !person.sprite.object.visible) continue;
+      targets.push({
+        x: person.base.x,
+        z: person.base.z,
+        hit: () => {
+          person.down = DOWN_SECONDS;
+          person.sprite.setFrame(HURT_COLUMN, FACINGS.indexOf(person.facing));
+          return -1;
+        },
+      });
+    }
+    return targets;
+  }
+
   setView(iso: IsoCamera) {
     for (const board of this.boards) board.setView(iso);
     iso.snapToPixelGrid(this.guideBase, this.guide.object.position);
     this.guide.setCameraYaw(iso.yawDeg);
-    for (const { sprite, base, facing } of this.statics) {
+    for (const { sprite, base, facing, down } of this.statics) {
       iso.snapToPixelGrid(base, sprite.object.position);
-      sprite.setFrame(0, FACINGS.indexOf(facing));
+      sprite.setFrame(down > 0 ? HURT_COLUMN : 0, FACINGS.indexOf(facing));
       sprite.setCameraYaw(iso.yawDeg);
     }
   }

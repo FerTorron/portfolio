@@ -17,6 +17,7 @@ const TECLAS: readonly { tecla: string; accion: string; soloConMapa?: boolean }[
   { tecla: 'WASD o flechas', accion: 'Caminar' },
   { tecla: 'Shift', accion: 'Correr' },
   { tecla: 'E', accion: 'Entrar a un lugar o tomar el colectivo' },
+  { tecla: 'Espacio', accion: 'Pegar una piña' },
   { tecla: 'R', accion: 'Girar la cámara' },
   { tecla: 'T', accion: 'Teléfono' },
   { tecla: 'M', accion: 'Mapa', soloConMapa: true },
@@ -61,7 +62,7 @@ export default function Controls({ store, hasMap }: Props) {
       {!tactil && (
         <details className="group border-2 border-night bg-night/85 font-mono text-xs text-cream">
           <summary className="flex cursor-pointer list-none items-center gap-2 px-2 py-1 [&::-webkit-details-marker]:hidden">
-            <span>WASD o flechas caminar · Shift correr · E entrar</span>
+            <span>WASD o flechas caminar · Shift correr · E entrar · Espacio pegar</span>
             <span className="border border-cream/60 px-1 group-open:bg-cream group-open:text-night">
               Teclas <span aria-hidden="true">▾</span>
             </span>

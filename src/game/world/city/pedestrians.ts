@@ -2,6 +2,7 @@ import type { Rect } from '../collision';
 import { AVENUE, PEDESTRIAN_ROUTES, TRAFFIC, avenueToWorldX, seeded, type PedestrianRoute } from './layout';
 import { ellipseLoop, emptySample, rectLoop, type LoopPath, type PathSample } from './paths';
 import { pedestriansMayCross, secondsToAvenueGreen } from './signals';
+import { DOWN_SECONDS, SCARED_SECONDS, SCARED_SPEED } from './punch';
 import { distanceCrossing } from './traffic';
 
 /*
@@ -21,6 +22,8 @@ const PROBE_STEP = 0.25;
 const COURTESY = 0.25;
 /** A cuánto del cordón queda el frente de quien espera. */
 const GATE_MARGIN = 0.4;
+/** Cuánto lo hace retroceder la piña. */
+const KNOCKBACK = 0.8;
 
 /** Si se puede bajar a la calzada, sabiendo cuántos segundos hacen falta para cruzarla. */
 export type WalkFn = (timeSeconds: number, intersection: number, needSeconds: number) => boolean;
@@ -55,6 +58,10 @@ export interface Pedestrian {
   active: boolean;
   /** Camina mientras `rank < density`: con menos gente, los de rank alto se van primero. */
   readonly rank: number;
+  /** Segundos que le quedan sentado en el piso después de una piña. */
+  down: number;
+  /** Segundos que le quedan corriendo asustado, ya levantado. */
+  scared: number;
   readonly sample: PathSample;
   readonly rect: MutableRect;
 }
@@ -140,6 +147,8 @@ export class Pedestrians {
           moving: false,
           active: true,
           rank: (i * GOLDEN) % 1,
+          down: 0,
+          scared: 0,
           sample: emptySample(),
           rect: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 },
         };
@@ -160,6 +169,15 @@ export class Pedestrians {
       for (let i = 0; i < people.length; i++) {
         const person = people[i];
         if (!person?.active) continue;
+        // Después de una piña: queda sentado (y ocupa su lugar, así los de atrás esperan).
+        if (person.down > 0) {
+          person.down = Math.max(0, person.down - dt);
+          person.speed = 0;
+          person.moving = false;
+          person.walked = 0;
+          continue;
+        }
+        if (person.scared > 0) person.scared = Math.max(0, person.scared - dt);
         // El de adelante se busca por distancia: con gente que aparece y se va, el orden del arreglo no alcanza.
         const leader = this.leaderOf(person, people, loop.length);
 
@@ -177,7 +195,7 @@ export class Pedestrians {
           room = Math.min(room, toGate - GATE_MARGIN);
         }
 
-        const target = room > 0.3 ? person.maxSpeed : 0;
+        const target = room > 0.3 ? person.maxSpeed * (person.scared > 0 ? SCARED_SPEED : 1) : 0;
         person.speed = target < person.speed ? target : Math.min(target, person.speed + ACCEL * dt);
         const advance = Math.min(person.speed * dt, Math.max(0, room));
         person.moving = advance > 1e-4;
@@ -186,6 +204,35 @@ export class Pedestrians {
         place(person, loop);
       }
     }
+  }
+
+  /**
+   * Le pegaron desde (fromX, fromZ): retrocede un poco sobre su recorrido, lejos de quien le
+   * pegó y sin meterse en el lugar de otro, se sienta en el piso un rato y después sale corriendo.
+   */
+  knock(person: Pedestrian, fromX = person.sample.x, fromZ = person.sample.z) {
+    if (!person.active || person.down > 0) return false;
+    const route = this.routes[person.route];
+    if (route) {
+      const { loop, people } = route;
+      const away = (person.sample.x - fromX) * person.sample.dirX + (person.sample.z - fromZ) * person.sample.dirZ >= 0 ? 1 : -1;
+      let room = KNOCKBACK;
+      for (const other of people) {
+        if (other === person || !other.active) continue;
+        const gap = away > 0 ? mod(other.distance - person.distance, loop.length) : mod(person.distance - other.distance, loop.length);
+        room = Math.min(room, gap - PERSONAL_SPACE);
+      }
+      if (room > 0) {
+        person.distance = mod(person.distance + away * room, loop.length);
+        place(person, loop);
+      }
+    }
+    person.down = DOWN_SECONDS;
+    person.scared = SCARED_SECONDS;
+    person.speed = 0;
+    person.moving = false;
+    person.walked = 0;
+    return true;
   }
 
   /**

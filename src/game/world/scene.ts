@@ -145,6 +145,8 @@ export interface GameScene {
   setCollectedStickers?(ids: readonly string[]): void;
   /** Figuritas que el jugador pisó desde la última consulta. */
   consumeStickers?(): readonly string[];
+  /** Una piña hacia donde mira el jugador: 'golpe' si le pegó a alguien, 'aire' si no, null si no se pudo. */
+  punch?(): 'golpe' | 'aire' | null;
   /** Modo liviano: sin sombras, con menos gente, autos y lluvia. Solo escenas que lo necesitan. */
   setLiviano?(on: boolean): void;
   /** Lo que Engine.dispose no encuentra solo (texturas guardadas en uniforms). */

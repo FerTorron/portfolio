@@ -283,6 +283,37 @@ export function busRide() {
   return normalize(out, 0.55);
 }
 
+/** Piña que pega: un "pum" grave que cae de tono con un chasquido corto encima, de dibujito. */
+export function punchHit() {
+  const out = new Float32Array(samplesFor(0.22));
+  const random = noise(977);
+  let low = 0;
+  let phase = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SAMPLE_RATE;
+    low += 0.35 * (random() - low);
+    phase += (55 + 140 * Math.exp(-t / 0.04)) / SAMPLE_RATE;
+    const thump = Math.sin(phase * Math.PI * 2) * envelope(t, 0.004, 0.06);
+    out[i] = thump + low * 1.4 * envelope(t, 0.001, 0.012);
+  }
+  return normalize(out, 0.8);
+}
+
+/** Piña al aire: un soplido corto de ruido que sube y baja. */
+export function punchWhoosh() {
+  const out = new Float32Array(samplesFor(0.2));
+  const random = noise(4241);
+  let low = 0;
+  let band = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SAMPLE_RATE;
+    low += 0.08 * (random() - low);
+    band += 0.5 * (low - band);
+    out[i] = (low - band) * Math.sin(Math.PI * Math.min(1, t / 0.2));
+  }
+  return normalize(out, 0.5);
+}
+
 /** Subte: el "ding-dong" de las puertas y el traqueteo grave del tren que sale. */
 export function subteRide() {
   const seconds = 1.8;

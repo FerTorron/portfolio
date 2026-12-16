@@ -995,6 +995,29 @@ paraba encima.
   `vice-aires` pasó a `main` por avance rápido y se subió; Vercel lo publica. Radios y
   textos del perfil siguen como están (placeholders) hasta que Fer los defina.
 
+### Piñas a la gente (2026-12-16)
+
+Pedido de Fer: alguien de una empresa que probó Vice Aires preguntó si se le podía pegar
+a los NPC. Ahora sí.
+
+- **Cómo:** Espacio en la compu (solo caminando: con un overlay abierto Espacio sigue
+  apretando el botón enfocado) o el botón "Piña" en el celular, entre el joystick y la E.
+  El jugador queda 0,3 s con el brazo estirado y no camina.
+- **A quién** (`city/punch.ts`, puro con tests): al más cercano hasta 1,7 u, adelante dentro
+  de un cono de unos 65° o pegado al jugador (0,75 u). Peatones, Tito y la gente quieta
+  (bañistas, pescador, parrillero). Perros y palomas no.
+- **Qué pasa:** retrocede hasta 0,8 u sobre su recorrido lejos de quien le pegó (sin pisar
+  a nadie), queda 2,4 s sentado mareado con estrellitas (ocupa su lugar: los de atrás
+  esperan) y después corre 4 s a más del doble de velocidad. Un globo con su queja (rotan
+  seis frases; Tito tiene la suya) y una estrella de impacto. Suena un "pum" de dibujito o
+  un soplido si fue al aire.
+- **Hoja de personajes:** dos columnas nuevas, `PUNCH_COLUMN` (brazo estirado de costado,
+  puño hacia la cámara de frente, codo afuera de espaldas) y `HURT_COLUMN` (la mitad de
+  arriba del cuadro quieto bajada 9 px, piernas estiradas y estrellitas), para todos los
+  estilos.
+- **Tito avisa:** un mensaje de bienvenida más ("ahora se le puede pegar a la gente") y otro
+  después de la primera piña. También hay un consejo en la pantalla de carga.
+
 ### Verificación
 
 - Panel de debug: siempre en dev, en producción con `?debug`. "Verificar píxeles"

@@ -67,6 +67,7 @@ export default function Game({ data }: Props) {
   const [listo, setListo] = useState(false);
   const [failed, setFailed] = useState(false);
   const interactRef = useRef<() => void>(() => {});
+  const punchRef = useRef<() => void>(() => {});
   const rotateRef = useRef<(direction: 1 | -1) => void>(() => {});
   const captureRef = useRef<() => Postal | null>(() => null);
 
@@ -201,6 +202,7 @@ export default function Game({ data }: Props) {
           figuritas: s.figuritas.length,
           totalFiguritas: STICKERS.length,
           postales: s.postales.length,
+          pinas: s.pinas,
         }).find((m) => !s.mensajes.some((d) => d.id === m.id));
         if (!pendiente || messageClock - lastMessageAt < (INTRO_IDS.has(pendiente.id) ? INTRO_EVERY : PROGRESS_GAP)) return;
         s.recibirMensaje(pendiente);
@@ -264,6 +266,17 @@ export default function Game({ data }: Props) {
       };
       input.onInteract = interact;
       interactRef.current = interact;
+      // Espacio (o el botón Piña) pega hacia donde mira; con un overlay abierto no.
+      const punch = () => {
+        const state = store.getState();
+        if (state.zonaAbierta || state.selectorAbierto || state.mapaAbierto || state.telefonoAbierto || state.viajeAbierto || state.viaje || state.dniAbierto || state.recorrido !== null) return;
+        const result = scene.punch?.();
+        if (!result) return;
+        audio?.play(result === 'golpe' ? 'pina' : 'aire');
+        if (result === 'golpe') state.contarPina();
+      };
+      input.onPunch = punch;
+      punchRef.current = punch;
       // R (o el botón Girar) gira la vista 90°, siempre hacia el mismo lado; con un overlay abierto no.
       const rotate = (direction: 1 | -1) => {
         const state = store.getState();
@@ -410,6 +423,7 @@ export default function Game({ data }: Props) {
         input.dispose();
         host.removeEventListener('wheel', onWheel);
         interactRef.current = () => {};
+        punchRef.current = () => {};
         rotateRef.current = () => {};
         captureRef.current = () => null;
         radio.dispose();
@@ -492,6 +506,7 @@ export default function Game({ data }: Props) {
         clock={hasDaylight ? clock : null}
         weather={weather}
         onInteract={() => interactRef.current()}
+        onPunch={() => punchRef.current()}
         onRotate={(direction) => rotateRef.current(direction)}
         onCapture={() => captureRef.current()}
       />

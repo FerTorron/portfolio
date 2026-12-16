@@ -20,6 +20,8 @@ import {
   rain,
   ringtone,
   shutter,
+  punchHit,
+  punchWhoosh,
   subteRide,
   trafficRumble,
   wavDataUri,
@@ -84,7 +86,9 @@ export type Efecto =
   | 'llamada'
   | 'figurita'
   | 'colectivo'
-  | 'subte';
+  | 'subte'
+  | 'pina'
+  | 'aire';
 
 const C5 = 523.25;
 const D5 = 587.33;
@@ -132,6 +136,8 @@ export class GameAudio {
       figurita: [howl(arpeggio(C5, [0, 4, 7, 12, 16], 0.07), 0.32)],
       colectivo: [howl(busRide(), 0.35)],
       subte: [howl(subteRide(), 0.35)],
+      pina: [howl(punchHit(), 0.45)],
+      aire: [howl(punchWhoosh(), 0.2)],
     };
     this.street = {
       auto: [0, 1, 2].map((variant) => howl(carPass(variant), 1)),

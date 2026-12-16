@@ -608,6 +608,34 @@ export function speechBubble(p: Palette, pages: readonly (readonly string[])[]) 
   return canvas;
 }
 
+/** El ¡PUM! de una piña: una estrella de impacto, dos frames (se abre y se apaga). */
+export function punchSpark(p: Palette) {
+  const S = 18;
+  const canvas = paintCanvas(S * 2, S, (painter) => {
+    for (const frame of [0, 1]) {
+      const ox = frame * S;
+      const c = S / 2;
+      const reach = frame === 0 ? 8 : 6;
+      // Rayos en cruz y en diagonal; el centro claro.
+      painter.rect(ox + c - 1, c - reach, 2, reach * 2, p.amber);
+      painter.rect(ox + c - reach, c - 1, reach * 2, 2, p.amber);
+      for (let i = 2; i < reach - 1; i++) {
+        for (const [dx, dy] of [
+          [1, 1],
+          [1, -1],
+          [-1, 1],
+          [-1, -1],
+        ] as const) {
+          painter.px(ox + c + dx * i - (dx < 0 ? 1 : 0), c + dy * i - (dy < 0 ? 1 : 0), frame === 0 ? p.orange : p.amber);
+        }
+      }
+      painter.rect(ox + c - 2, c - 2, 4, 4, p.cream);
+    }
+  });
+  outlineCanvas(canvas, p.line);
+  return canvas;
+}
+
 /** Flamenco parado en un semáforo: dos frames (apoya una pata o las dos). */
 export function flamingo(p: Palette) {
   const W = 22;

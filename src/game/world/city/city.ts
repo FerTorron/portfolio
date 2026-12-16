@@ -13,6 +13,8 @@ import { StickersView } from './stickers-view';
 import { StreetLights } from './street-lights';
 import { transitAt as transitStopAt } from './transit';
 import { PlanesView } from './planes-view';
+import { pickTarget, reactionFor } from './punch';
+import { PunchView } from './punch-view';
 
 /** Segundos entre ladridos de los perros que andan cerca. */
 const BARK_EVERY = [14, 34] as const;
@@ -111,6 +113,10 @@ export class City extends BaseScene<CityWorld> {
   private collectedStickers = new Set<string>();
   private pendingStickers: string[] = [];
   private readonly planes: PlanesView;
+  private readonly punchView: PunchView;
+  private readonly punchDir = new THREE.Vector3();
+  /** Piñas que dio: la frase del que la recibe va rotando. */
+  private punches = 0;
   private barkIn: number = BARK_EVERY[0];
   private readonly wasBoarding: boolean[] = [];
   private readonly trafficView: TrafficView;
@@ -159,6 +165,9 @@ export class City extends BaseScene<CityWorld> {
     this.crowd = new Pedestrians();
     this.crowdView = new PedestriansView(this.palette, this.crowd);
     for (const object of this.crowdView.objects) scene.add(object);
+
+    this.punchView = new PunchView(this.palette, engine.iso);
+    for (const object of this.punchView.objects) scene.add(object);
 
     this.busStops = new BusStopQueues(props.busStops.length);
     this.busStopsView = new BusStopsView(this.palette, props.busStops, this.busStops, engine.iso);
@@ -256,6 +265,7 @@ export class City extends BaseScene<CityWorld> {
     this.trafficView.update(iso);
     this.streetLights.update(iso.focus.x, iso.focus.z, this.traffic.vehicles);
     this.crowdView.update(iso);
+    this.punchView.update(deltaSeconds, iso);
     this.busStopsView.update();
     this.streetSounds.update(deltaSeconds, this.traffic.vehicles, this.traffic.honkers, this.traffic.density, x, z, this.screenRight);
     this.traffic.honkers.length = 0;
@@ -284,6 +294,35 @@ export class City extends BaseScene<CityWorld> {
       if (boarding && !this.wasBoarding[i]) this.streetSounds.emitNear('puertaColectivo', stop.x, stop.z, x, z, this.screenRight, 26);
       this.wasBoarding[i] = boarding;
     });
+  }
+
+  /**
+   * Una piña hacia donde mira el jugador: al peatón, a Tito o a quien esté quieto adelante.
+   * 'golpe' si le pegó a alguien, 'aire' si no, null si ya había una en curso.
+   */
+  punch(): 'golpe' | 'aire' | null {
+    const iso = this.engine.iso;
+    if (!this.player.punch(iso)) return null;
+    const dir = this.player.facingDirection(iso, this.punchDir);
+    const { x, z } = this.player.position;
+    const targets: { x: number; z: number; hit: () => number }[] = [];
+    for (const person of this.crowd.people) {
+      if (!person.active || person.down > 0) continue;
+      targets.push({
+        x: person.sample.x,
+        z: person.sample.z,
+        hit: () => {
+          this.crowd.knock(person, x, z);
+          return -1;
+        },
+      });
+    }
+    targets.push(...this.life.punchTargets());
+    const target = targets[pickTarget(x, z, dir.x, dir.z, targets)];
+    if (!target) return 'aire';
+    const page = target.hit();
+    this.punchView.show(target.x, target.z, page >= 0 ? page : reactionFor(this.punches++), x, z, iso);
+    return 'golpe';
   }
 
   transitAt(x: number, z: number) {

@@ -122,6 +122,8 @@ export interface GameState {
   viaje: { desde: string; hasta: string } | null;
   /** Paso del recorrido rápido por los lugares, o null. */
   recorrido: number | null;
+  /** Piñas que pegaron en esta visita: con la primera, Tito comenta. */
+  pinas: number;
   /** Quien sacó el DNI de Vice Aires: su nombre y su sexo arman el avatar. Se guarda. */
   vecino: Vecino | null;
   /** Entró sin DNI: la bienvenida no se vuelve a abrir sola. Se guarda. */
@@ -171,6 +173,7 @@ export interface GameState {
   /** Pasa al lugar siguiente; después del último termina. */
   avanzarRecorrido: (total: number) => void;
   salirRecorrido: () => void;
+  contarPina: () => void;
   /** Abre la bienvenida del DNI; si estaban abiertos el teléfono o el selector, los cierra. */
   abrirDni: () => void;
   cerrarDni: () => void;
@@ -293,6 +296,7 @@ export function createGameStore(storage: KeyValueStorage | null = browserStorage
     viajeAbierto: false,
     viaje: null,
     recorrido: null,
+    pinas: 0,
     vecino: parseVecino(read(storage, VECINO_KEY)),
     sinDni: read(storage, SIN_DNI_KEY) === true,
     dniAbierto: false,
@@ -385,6 +389,7 @@ export function createGameStore(storage: KeyValueStorage | null = browserStorage
     avanzarRecorrido: (total) =>
       set((state) => (state.recorrido === null ? state : { recorrido: state.recorrido + 1 < total ? state.recorrido + 1 : null })),
     salirRecorrido: () => set((state) => (state.recorrido === null ? state : { recorrido: null })),
+    contarPina: () => set((state) => ({ pinas: state.pinas + 1 })),
     abrirDni: () =>
       set((state) => {
         // El teléfono y el selector tienen botones para sacar el DNI: esos se cierran solos.

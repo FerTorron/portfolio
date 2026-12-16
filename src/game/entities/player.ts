@@ -2,13 +2,15 @@ import * as THREE from 'three';
 import type { IsoCamera } from '@/game/core/camera';
 import type { Axis } from '@/game/core/input';
 import { moveAndSlide, type CollisionGrid, type Footprint, type Rect } from '@/game/world/collision';
-import { FACINGS, WALK_FRAMES, type Facing } from './art/player-sheet';
+import { FACINGS, PUNCH_COLUMN, WALK_FRAMES, type Facing } from './art/player-sheet';
 import type { CharacterSprite } from './sprite';
 
 /** Caja de los pies. Cuadrada porque con la cámara a 45° se camina en diagonal respecto de la grilla. */
 export const PLAYER_FOOTPRINT: Footprint = { halfX: 0.4, halfZ: 0.4 };
 /** Corriendo (Shift o el joystick hasta el borde) va casi al doble. */
 export const RUN_MULTIPLIER = 1.8;
+/** Lo que dura la piña: mientras tanto el jugador no camina. */
+export const PUNCH_SECONDS = 0.3;
 
 export class Player {
   /** Posición lógica continua sobre el piso. El sprite se dibuja redondeado. */
@@ -18,8 +20,10 @@ export class Player {
   speed = 5;
   /** Distancia recorrida por cada frame de la caminata. */
   stride = 0.45;
-  /** 0 = quieto; 1..WALK_FRAMES = caminata. */
+  /** 0 = quieto; 1..WALK_FRAMES = caminata; PUNCH_COLUMN = piña. */
   frame = 0;
+  /** Segundos que le quedan a la piña en curso. */
+  private punching = 0;
 
   private walkDistance = 0;
   private readonly screenRight = new THREE.Vector3();
@@ -29,6 +33,13 @@ export class Player {
 
   /** `axis` está en coordenadas de pantalla: arriba en el teclado es arriba en la pantalla. */
   update(deltaSeconds: number, axis: Axis, iso: IsoCamera, grid: CollisionGrid, obstacles: readonly Rect[] = []) {
+    if (this.punching > 0) {
+      this.punching = Math.max(0, this.punching - deltaSeconds);
+      this.walkDistance = 0;
+      this.frame = this.punching > 0 ? PUNCH_COLUMN : 0;
+      this.syncSprite(iso);
+      return;
+    }
     let moved = 0;
     if (axis.x !== 0 || axis.y !== 0) {
       // En diagonal manda la vista lateral.
@@ -56,10 +67,28 @@ export class Player {
     this.syncSprite(iso);
   }
 
+  /** Tira una piña hacia donde mira. false si ya hay una en curso. */
+  punch(iso: IsoCamera) {
+    if (this.punching > 0) return false;
+    this.punching = PUNCH_SECONDS;
+    this.frame = PUNCH_COLUMN;
+    this.syncSprite(iso);
+    return true;
+  }
+
+  /** Hacia dónde mira, en el piso del mundo (unitario). */
+  facingDirection(iso: IsoCamera, out: THREE.Vector3) {
+    iso.groundAxes(this.screenRight, this.screenUp);
+    const axis = this.facing === 'right' || this.facing === 'left' ? this.screenRight : this.screenUp;
+    const sign = this.facing === 'left' || this.facing === 'down' ? -1 : 1;
+    return out.set(axis.x * sign, 0, axis.z * sign).normalize();
+  }
+
   teleport(x: number, z: number, iso: IsoCamera) {
     this.position.set(x, 0, z);
     this.walkDistance = 0;
     this.frame = 0;
+    this.punching = 0;
     this.syncSprite(iso);
   }
 

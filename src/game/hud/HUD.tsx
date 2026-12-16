@@ -32,12 +32,13 @@ interface Props {
   clock: DayClock | null;
   weather: Weather;
   onInteract: () => void;
+  onPunch: () => void;
   onRotate: (direction: 1 | -1) => void;
   onCapture: () => Postal | null;
 }
 
 /** Capa HTML sobre el canvas. No intercepta el mouse salvo en sus controles. */
-export default function HUD({ store, contenido, minimap, tracker, touchAxis, clock, weather, onInteract, onRotate, onCapture }: Props) {
+export default function HUD({ store, contenido, minimap, tracker, touchAxis, clock, weather, onInteract, onPunch, onRotate, onCapture }: Props) {
   const modoFoto = useStore(store, (s) => s.modoFoto);
   const telefono = useStore(store, (s) => s.telefonoAbierto);
   const estuvoEnFoto = useRef(false);
@@ -68,7 +69,7 @@ export default function HUD({ store, contenido, minimap, tracker, touchAxis, clo
           {clock && <Clock clock={clock} weather={weather} />}
         </div>
         {minimap && <Minimap data={minimap} tracker={tracker} store={store} />}
-        <TouchControls axis={touchAxis} onInteract={onInteract} onRotate={() => onRotate(1)} />
+        <TouchControls axis={touchAxis} onInteract={onInteract} onPunch={onPunch} onRotate={() => onRotate(1)} />
         <Prompt store={store} contenido={contenido} />
         <TourCard store={store} contenido={contenido} />
       </div>

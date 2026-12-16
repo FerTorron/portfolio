@@ -6,6 +6,7 @@ interface Props {
   /** Dirección que lee el motor cada frame; se escribe sin pasar por React. */
   axis: Axis;
   onInteract: () => void;
+  onPunch: () => void;
   onRotate: () => void;
 }
 
@@ -33,7 +34,7 @@ export function useCoarsePointer() {
 }
 
 /** Joystick abajo a la izquierda y botón E abajo a la derecha, solo con pantalla táctil. */
-export default function TouchControls({ axis, onInteract, onRotate }: Props) {
+export default function TouchControls({ axis, onInteract, onPunch, onRotate }: Props) {
   const coarse = useCoarsePointer();
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const pointer = useRef<number | null>(null);
@@ -96,6 +97,14 @@ export default function TouchControls({ axis, onInteract, onRotate }: Props) {
         className="pointer-events-auto absolute bottom-32 right-8 grid size-14 touch-none select-none place-items-center rounded-full border-4 border-night bg-cream font-mono text-xs font-bold text-night shadow-[3px_3px_0_var(--night)]"
       >
         Girar
+      </button>
+      <button
+        type="button"
+        onClick={onPunch}
+        aria-label="Pegar una piña"
+        className="pointer-events-auto absolute bottom-10 right-30 grid size-16 touch-none select-none place-items-center rounded-full border-4 border-night bg-amber font-mono text-xs font-bold text-night shadow-[3px_3px_0_var(--night)]"
+      >
+        Piña
       </button>
       <button
         type="button"

@@ -4,7 +4,8 @@ import { SWAP_INDEX } from '../palette-swap';
 
 /*
  * Spritesheet de personajes, generado por código. Filas: abajo, izquierda, derecha,
- * arriba. Columnas: quieto y 4 frames de caminata. Piel, remera, pelo y pantalón
+ * arriba. Columnas: quieto, 4 frames de caminata, la piña y sentado en el piso mareado
+ * (al que le pegaron). Piel, remera, pelo y pantalón
  * usan colores índice (ver palette-swap.ts). El estilo (peinado, gorro, contextura y
  * lo que lleva abajo) cambia el dibujo: cada combinación es una hoja distinta.
  */
@@ -14,7 +15,13 @@ export const FRAME_HEIGHT = 48;
 export const FACINGS = ['down', 'left', 'right', 'up'] as const;
 export type Facing = (typeof FACINGS)[number];
 export const WALK_FRAMES = 4;
-export const SHEET_COLUMNS = 1 + WALK_FRAMES;
+/** Tirando una piña: el brazo estirado hacia donde mira. */
+export const PUNCH_COLUMN = 1 + WALK_FRAMES;
+/** Al que le pegaron: sentado en el piso, con estrellitas. */
+export const HURT_COLUMN = PUNCH_COLUMN + 1;
+export const SHEET_COLUMNS = HURT_COLUMN + 1;
+/** Cuánto baja la mitad de arriba del cuerpo al quedar sentado. */
+const HURT_DROP = 9;
 
 export type View = 'front' | 'back' | 'side';
 
@@ -271,9 +278,12 @@ function paintHat({ rect, px }: Painter, hat: CharacterStyle['hat'], view: View,
  * Fase de la caminata: -1 quieto; 0 pie cercano adelante; 1 pies juntos;
  * 2 pie cercano atrás; 3 pies juntos. En los pasos con pies juntos el cuerpo sube 1 px.
  */
-export function paintCharacterFrame(p: Palette, view: View, column: number, style: CharacterStyle = DEFAULT_STYLE) {
+export function paintCharacterFrame(p: Palette, view: View, column: number, style: CharacterStyle = DEFAULT_STYLE): HTMLCanvasElement {
+  if (column === HURT_COLUMN) return paintHurtFrame(p, view, style);
   const c = colorsFor(p);
-  const phase = column === 0 ? -1 : (column - 1) % WALK_FRAMES;
+  // La piña se tira con las piernas abiertas, como en el primer paso.
+  const punch = column === PUNCH_COLUMN;
+  const phase = column === 0 ? -1 : punch ? 0 : (column - 1) % WALK_FRAMES;
   const bob = phase === 1 || phase === 3 ? -1 : 0;
   const wide = style.build === 'robusto' ? 1 : 0;
   // Muslo y pantorrilla: con short o pollera se ven las piernas.
@@ -311,12 +321,22 @@ export function paintCharacterFrame(p: Palette, view: View, column: number, styl
         rect(12 - wide, 33 + bob, 8 + wide * 2, 1, c.pantsShade); // cintura
       }
 
-      // Brazo cercano: se balancea al revés que la pierna cercana.
-      const swing = phase === 0 ? 2 : phase === 2 ? -2 : 0;
-      rect(14, 21 + bob, 4, 4, c.shirtShade);
-      rect(14 + swing, 25 + bob, 4, 6, c.skin);
-      rect(17 + swing, 25 + bob, 1, 6, c.skinShade);
-      rect(14 + swing, 31 + bob, 4, 2, c.skinShade);
+      if (punch) {
+        // Piña: el brazo cercano estirado hacia adelante (la vista lateral mira a la izquierda).
+        rect(13, 21 + bob, 4, 4, c.shirtShade);
+        rect(6, 22 + bob, 8, 3, c.skin);
+        rect(6, 24 + bob, 8, 1, c.skinShade);
+        rect(1, 21 + bob, 5, 5, c.skin);
+        rect(1, 25 + bob, 5, 1, c.skinShade);
+        rect(1, 21 + bob, 1, 4, c.skinShade);
+      } else {
+        // Brazo cercano: se balancea al revés que la pierna cercana.
+        const swing = phase === 0 ? 2 : phase === 2 ? -2 : 0;
+        rect(14, 21 + bob, 4, 4, c.shirtShade);
+        rect(14 + swing, 25 + bob, 4, 6, c.skin);
+        rect(17 + swing, 25 + bob, 1, 6, c.skinShade);
+        rect(14 + swing, 31 + bob, 4, 2, c.skinShade);
+      }
 
       paintGrid(painter, headGrid('side', style.hair, style.beard), headX, headY, c);
       if (style.hair === 'rulos') paintCurls(painter, view, headX, headY, c);
@@ -361,6 +381,20 @@ export function paintCharacterFrame(p: Palette, view: View, column: number, styl
       [22 + wide, armRightUp, 24 + wide],
     ] as const) {
       const top = 21 + bob - up;
+      if (punch && x > 16) {
+        if (view === 'front') {
+          // De frente la piña viene hacia la cámara: el puño grande delante del pecho.
+          rect(18 + wide, top, 4, 3, c.shirt);
+          rect(14, top + 1, 8, 8, c.skinShade);
+          rect(15, top + 2, 6, 5, c.skin);
+          for (const kx of [16, 18, 20]) px(kx, top + 4, c.skinShade);
+        } else {
+          // De espaldas el brazo va hacia adelante: solo se ve el codo afuera.
+          rect(x, top, 4, 3, c.shirt);
+          rect(x + 3, top, 1, 3, c.shirtShade);
+        }
+        continue;
+      }
       rect(x + (x < 16 ? 1 : 0), top, 2, 1, c.shirt);
       rect(x, top + 1, 3, 3, c.shirt);
       rect(shadeX, top + 1, 1, 3, c.shirtShade);
@@ -375,6 +409,54 @@ export function paintCharacterFrame(p: Palette, view: View, column: number, styl
     paintHat(painter, style.hat, view, headX, headY, p);
   });
 
+  outlineCanvas(canvas, p.line);
+  return canvas;
+}
+
+/**
+ * Sentado en el piso después de una piña: la mitad de arriba del cuadro quieto baja
+ * HURT_DROP píxeles, las piernas quedan estiradas y arriba de la cabeza giran estrellitas.
+ */
+function paintHurtFrame(p: Palette, view: View, style: CharacterStyle) {
+  const idle = paintCharacterFrame(p, view, 0, style);
+  const c = colorsFor(p);
+  const upperBase = style.bottom === 'pollera' ? c.skin : c.pants;
+  const lowerBase = style.bottom === 'pantalon' ? c.pants : c.skin;
+  const lowerShade = style.bottom === 'pantalon' ? c.pantsShade : c.skinShade;
+  const canvas = paintCanvas(FRAME_WIDTH, FRAME_HEIGHT, (painter) => {
+    const { rect, px, ctx } = painter;
+    // Torso, cabeza y brazos (hasta la cintura), más abajo.
+    const cut = 37;
+    ctx.drawImage(idle, 0, 0, FRAME_WIDTH, cut, 0, HURT_DROP, FRAME_WIDTH, cut);
+    if (view === 'side') {
+      // Piernas estiradas hacia adelante (a la izquierda) y la punta del pie hacia arriba.
+      rect(4, 42, 12, 3, lowerBase);
+      rect(4, 44, 12, 1, lowerShade);
+      rect(12, 41, 5, 4, upperBase);
+      rect(1, 39, 4, 6, c.shoe);
+      rect(1, 44, 4, 1, c.shoeShade);
+    } else {
+      // De frente las piernas vienen hacia la cámara; de espaldas apenas asoman los pies.
+      if (view === 'front') {
+        rect(10, 42, 5, 2, upperBase);
+        rect(17, 42, 5, 2, upperBase);
+      }
+      rect(8, 44, 6, 2, c.shoe);
+      rect(18, 44, 6, 2, c.shoe);
+      rect(8, 46, 6, 1, c.shoeShade);
+      rect(18, 46, 6, 1, c.shoeShade);
+    }
+    // Estrellitas del mareo.
+    for (const [x, y] of [
+      [6, 5],
+      [16, 2],
+      [26, 6],
+    ] as const) {
+      rect(x - 1, y, 3, 1, p.amber);
+      rect(x, y - 1, 1, 3, p.amber);
+      px(x, y, p.cream);
+    }
+  });
   outlineCanvas(canvas, p.line);
   return canvas;
 }
