@@ -19,6 +19,7 @@ import { CharacterSprite } from '@/game/entities/sprite';
 import type { CollisionGrid, Rect } from './collision';
 import { Lighting } from './lighting';
 import { ZoneMarkers } from './markers';
+import type { Arma } from './city/weapons';
 import type { Daylight } from './daylight';
 import type { MinimapData } from './minimap';
 import { ZoneTracker, type Zone } from './zones';
@@ -145,8 +146,12 @@ export interface GameScene {
   setCollectedStickers?(ids: readonly string[]): void;
   /** Figuritas que el jugador pisó desde la última consulta. */
   consumeStickers?(): readonly string[];
-  /** Una piña hacia donde mira el jugador: 'golpe' si le pegó a alguien, 'aire' si no, null si no se pudo. */
-  punch?(): 'golpe' | 'aire' | null;
+  /** Modo Martín: el arma en uso (null con el modo apagado). */
+  setArma?(arma: Arma | null): void;
+  /** Modo Martín: pega o tira con el arma; qué tiene que sonar, o null si todavía no estaba lista. */
+  attack?(arma: Arma): 'pina' | 'aire' | 'disparo' | 'rafaga' | 'bazuca' | null;
+  /** Modo Martín: bajas y explosiones desde la última consulta. */
+  consumeCombat?(): { bajas: number; explosiones: number };
   /** Modo liviano: sin sombras, con menos gente, autos y lluvia. Solo escenas que lo necesitan. */
   setLiviano?(on: boolean): void;
   /** Lo que Engine.dispose no encuentra solo (texturas guardadas en uniforms). */

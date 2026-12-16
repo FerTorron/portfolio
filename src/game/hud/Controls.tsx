@@ -17,7 +17,6 @@ const TECLAS: readonly { tecla: string; accion: string; soloConMapa?: boolean }[
   { tecla: 'WASD o flechas', accion: 'Caminar' },
   { tecla: 'Shift', accion: 'Correr' },
   { tecla: 'E', accion: 'Entrar a un lugar o tomar el colectivo' },
-  { tecla: 'Espacio', accion: 'Pegar una piña' },
   { tecla: 'R', accion: 'Girar la cámara' },
   { tecla: 'T', accion: 'Teléfono' },
   { tecla: 'M', accion: 'Mapa', soloConMapa: true },
@@ -62,7 +61,7 @@ export default function Controls({ store, hasMap }: Props) {
       {!tactil && (
         <details className="group border-2 border-night bg-night/85 font-mono text-xs text-cream">
           <summary className="flex cursor-pointer list-none items-center gap-2 px-2 py-1 [&::-webkit-details-marker]:hidden">
-            <span>WASD o flechas caminar · Shift correr · E entrar · Espacio pegar</span>
+            <span>WASD o flechas caminar · Shift correr · E entrar</span>
             <span className="border border-cream/60 px-1 group-open:bg-cream group-open:text-night">
               Teclas <span aria-hidden="true">▾</span>
             </span>
@@ -84,22 +83,30 @@ export default function Controls({ store, hasMap }: Props) {
         <span aria-hidden="true">←</span>Versión lectura
       </a>
       {tactil && (
-        <div className="flex flex-col items-start gap-2">
-          {hasMap && (
-            <button type="button" onClick={() => store.getState().abrirMapa()} className={boton}>
-              Mapa
-            </button>
-          )}
-          <button type="button" onClick={() => store.getState().abrirSelector()} className={boton}>
-            Personaje
-          </button>
-          <button type="button" data-foco="foto" onClick={() => store.getState().abrirFoto()} className={boton}>
-            Foto
-          </button>
+        // En el celular casi todo va en un menú: la columna de botones tapaba el joystick con el celular acostado.
+        <div className="flex items-start gap-2">
+          <details className="group">
+            <summary className={`${boton} cursor-pointer list-none [&::-webkit-details-marker]:hidden`}>
+              Menú <span aria-hidden="true">▾</span>
+            </summary>
+            <div className="mt-2 flex flex-col items-start gap-2">
+              {hasMap && (
+                <button type="button" onClick={() => store.getState().abrirMapa()} className={boton}>
+                  Mapa
+                </button>
+              )}
+              <button type="button" onClick={() => store.getState().abrirSelector()} className={boton}>
+                Personaje
+              </button>
+              <button type="button" data-foco="foto" onClick={() => store.getState().abrirFoto()} className={boton}>
+                Foto
+              </button>
+              {ajustes}
+            </div>
+          </details>
           <button type="button" data-foco="telefono" onClick={() => store.getState().abrirTelefono()} className={boton}>
             Teléfono
           </button>
-          {ajustes}
         </div>
       )}
       {/* La radio se maneja desde el teléfono (o con N): acá solo se ve qué suena. */}

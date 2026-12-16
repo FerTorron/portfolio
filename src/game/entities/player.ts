@@ -9,8 +9,6 @@ import type { CharacterSprite } from './sprite';
 export const PLAYER_FOOTPRINT: Footprint = { halfX: 0.4, halfZ: 0.4 };
 /** Corriendo (Shift o el joystick hasta el borde) va casi al doble. */
 export const RUN_MULTIPLIER = 1.8;
-/** Lo que dura la piña: mientras tanto el jugador no camina. */
-export const PUNCH_SECONDS = 0.3;
 
 export class Player {
   /** Posición lógica continua sobre el piso. El sprite se dibuja redondeado. */
@@ -67,13 +65,16 @@ export class Player {
     this.syncSprite(iso);
   }
 
-  /** Tira una piña hacia donde mira. false si ya hay una en curso. */
-  punch(iso: IsoCamera) {
-    if (this.punching > 0) return false;
-    this.punching = PUNCH_SECONDS;
+  /** Pose de pegar o tirar (brazo estirado) durante `seconds`: mientras tanto no camina. */
+  strike(iso: IsoCamera, seconds: number) {
+    this.punching = seconds;
     this.frame = PUNCH_COLUMN;
     this.syncSprite(iso);
-    return true;
+  }
+
+  /** Tiene el brazo estirado (pegando o tirando). */
+  get striking() {
+    return this.punching > 0;
   }
 
   /** Hacia dónde mira, en el piso del mundo (unitario). */

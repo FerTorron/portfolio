@@ -20,8 +20,12 @@ import {
   rain,
   ringtone,
   shutter,
+  explosionBoom,
+  gunshot,
+  ominous,
   punchHit,
   punchWhoosh,
+  rocketLaunch,
   subteRide,
   trafficRumble,
   wavDataUri,
@@ -88,7 +92,12 @@ export type Efecto =
   | 'colectivo'
   | 'subte'
   | 'pina'
-  | 'aire';
+  | 'aire'
+  | 'disparo'
+  | 'rafaga'
+  | 'bazuca'
+  | 'explosion'
+  | 'modoMartin';
 
 const C5 = 523.25;
 const D5 = 587.33;
@@ -138,6 +147,11 @@ export class GameAudio {
       subte: [howl(subteRide(), 0.35)],
       pina: [howl(punchHit(), 0.45)],
       aire: [howl(punchWhoosh(), 0.2)],
+      disparo: [howl(gunshot(), 0.32)],
+      rafaga: [howl(gunshot(true), 0.26)],
+      bazuca: [howl(rocketLaunch(), 0.32)],
+      explosion: [howl(explosionBoom(), 0.45)],
+      modoMartin: [howl(ominous(), 0.35)],
     };
     this.street = {
       auto: [0, 1, 2].map((variant) => howl(carPass(variant), 1)),

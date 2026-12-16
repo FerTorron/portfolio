@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import type { IsoCamera } from '@/game/core/camera';
 import type { Engine } from '@/game/core/engine';
 import { PLAYER_FOOTPRINT } from '@/game/entities/player';
 import type { Rect } from '../collision';
@@ -15,6 +16,31 @@ import { transitAt as transitStopAt } from './transit';
 import { PlanesView } from './planes-view';
 import { pickTarget, reactionFor } from './punch';
 import { PunchView } from './punch-view';
+import { WeaponView } from './weapon-view';
+import { BLAST_RADIUS, PANIC_RADIUS, ROCKET_SPEED, WEAPONS, blastTargets, rayTarget, rotate, type Arma } from './weapons';
+
+/** Qué tiene que sonar después de un ataque. */
+export type AttackSound = 'pina' | 'aire' | 'disparo' | 'rafaga' | 'bazuca';
+/** A cuánto del jugador queda la boca del arma (pasando la mano): de ahí sale el fogonazo. */
+const MUZZLE = 1.75;
+/** Cohete: pasos de chequeo y a cuánto de alguien explota. */
+const ROCKET_STEP = 0.4;
+const ROCKET_HIT = 0.75;
+
+interface Rocket {
+  x: number;
+  z: number;
+  dirX: number;
+  dirZ: number;
+  traveled: number;
+}
+
+interface Target {
+  x: number;
+  z: number;
+  /** Le pega: devuelve la página del globo de queja, -1 si toca la que rota o null si no se queja (lo bajaron). */
+  hit: () => number | null;
+}
 
 /** Segundos entre ladridos de los perros que andan cerca. */
 const BARK_EVERY = [14, 34] as const;
@@ -117,6 +143,15 @@ export class City extends BaseScene<CityWorld> {
   private readonly punchDir = new THREE.Vector3();
   /** Piñas que dio: la frase del que la recibe va rotando. */
   private punches = 0;
+  private readonly weaponView: WeaponView;
+  /** Arma del modo Martín (null: modo apagado, se ve sin arma). */
+  private arma: Arma | null = null;
+  /** Hasta cuándo (segundos de reloj real) no se puede volver a tirar. */
+  private readyAt = 0;
+  private readonly rockets: Rocket[] = [];
+  private readonly rayOut = { along: 0 };
+  private bajasPendientes = 0;
+  private explosionesPendientes = 0;
   private barkIn: number = BARK_EVERY[0];
   private readonly wasBoarding: boolean[] = [];
   private readonly trafficView: TrafficView;
@@ -168,6 +203,8 @@ export class City extends BaseScene<CityWorld> {
 
     this.punchView = new PunchView(this.palette, engine.iso);
     for (const object of this.punchView.objects) scene.add(object);
+    this.weaponView = new WeaponView(this.palette, engine.iso);
+    for (const object of this.weaponView.objects) scene.add(object);
 
     this.busStops = new BusStopQueues(props.busStops.length);
     this.busStopsView = new BusStopsView(this.palette, props.busStops, this.busStops, engine.iso);
@@ -266,6 +303,7 @@ export class City extends BaseScene<CityWorld> {
     this.streetLights.update(iso.focus.x, iso.focus.z, this.traffic.vehicles);
     this.crowdView.update(iso);
     this.punchView.update(deltaSeconds, iso);
+    this.updateCombat(deltaSeconds, iso);
     this.busStopsView.update();
     this.streetSounds.update(deltaSeconds, this.traffic.vehicles, this.traffic.honkers, this.traffic.density, x, z, this.screenRight);
     this.traffic.honkers.length = 0;
@@ -296,33 +334,147 @@ export class City extends BaseScene<CityWorld> {
     });
   }
 
+  /** El arma del modo Martín, o null con el modo apagado. */
+  setArma(arma: Arma | null) {
+    this.arma = arma;
+    if (!arma) this.rockets.length = 0;
+  }
+
   /**
-   * Una piña hacia donde mira el jugador: al peatón, a Tito o a quien esté quieto adelante.
-   * 'golpe' si le pegó a alguien, 'aire' si no, null si ya había una en curso.
+   * Modo Martín: pega o tira con el arma hacia donde mira el jugador. El puño sienta a la
+   * gente (se levanta y corre); las balas y la bazuca la bajan. null si el arma todavía no
+   * está lista.
    */
-  punch(): 'golpe' | 'aire' | null {
+  attack(arma: Arma): AttackSound | null {
+    const now = performance.now() / 1000;
+    const weapon = WEAPONS[arma];
+    if (now < this.readyAt) return null;
+    this.readyAt = now + weapon.cooldown;
     const iso = this.engine.iso;
-    if (!this.player.punch(iso)) return null;
+    this.player.strike(iso, weapon.pose);
     const dir = this.player.facingDirection(iso, this.punchDir);
     const { x, z } = this.player.position;
-    const targets: { x: number; z: number; hit: () => number }[] = [];
+
+    if (weapon.kind === 'cuerpo') {
+      const targets = this.targets(x, z, false);
+      const target = targets[pickTarget(x, z, dir.x, dir.z, targets)];
+      if (!target) return 'aire';
+      this.complain(target, x, z);
+      return 'pina';
+    }
+
+    // Con un tiro cerca, la gente sale corriendo.
+    this.crowd.scare(x, z, PANIC_RADIUS);
+    const muzzleX = x + dir.x * MUZZLE;
+    const muzzleZ = z + dir.z * MUZZLE;
+    if (weapon.kind === 'cohete') {
+      this.rockets.push({ x: muzzleX, z: muzzleZ, dirX: dir.x, dirZ: dir.z, traveled: 0 });
+      this.weaponView.muzzle(muzzleX, muzzleZ, iso);
+      return 'bazuca';
+    }
+    // La bala sale del jugador (así le pega también al que está pegado) y se dibuja desde la boca.
+    const aim = rotate(dir.x, dir.z, (Math.random() - 0.5) * weapon.spread);
+    const targets = this.targets(x, z, true);
+    const target = targets[rayTarget(x, z, aim.x, aim.z, weapon.range, targets, this.rayOut)];
+    const from = Math.min(MUZZLE, this.rayOut.along * 0.5);
+    this.weaponView.shot(x + aim.x * from, z + aim.z * from, x + aim.x * this.rayOut.along, z + aim.z * this.rayOut.along, iso);
+    if (target) this.complain(target, x, z);
+    return arma === 'ak' ? 'rafaga' : 'disparo';
+  }
+
+  /** Bajas y explosiones desde la última consulta (para la cuenta del HUD y el sonido). */
+  consumeCombat() {
+    const result = { bajas: this.bajasPendientes, explosiones: this.explosionesPendientes };
+    this.bajasPendientes = 0;
+    this.explosionesPendientes = 0;
+    return result;
+  }
+
+  /**
+   * A quién se le puede pegar o tirar desde (x, z). Con `lethal` los peatones caen y
+   * desaparecen en humo; si no, quedan sentados. Tito y la gente quieta solo se sientan.
+   */
+  private targets(fromX: number, fromZ: number, lethal: boolean): Target[] {
+    const targets: Target[] = [];
     for (const person of this.crowd.people) {
       if (!person.active || person.down > 0) continue;
       targets.push({
         x: person.sample.x,
         z: person.sample.z,
         hit: () => {
-          this.crowd.knock(person, x, z);
-          return -1;
+          if (!lethal) {
+            this.crowd.knock(person, fromX, fromZ);
+            return -1;
+          }
+          if (this.crowd.kill(person, fromX, fromZ)) this.bajasPendientes++;
+          return null;
         },
       });
     }
     targets.push(...this.life.punchTargets());
-    const target = targets[pickTarget(x, z, dir.x, dir.z, targets)];
-    if (!target) return 'aire';
+    return targets;
+  }
+
+  /** Le pega al blanco y, si se queja, muestra su globo. */
+  private complain(target: Target, fromX: number, fromZ: number) {
     const page = target.hit();
-    this.punchView.show(target.x, target.z, page >= 0 ? page : reactionFor(this.punches++), x, z, iso);
-    return 'golpe';
+    if (page === null) return;
+    this.punchView.show(target.x, target.z, page >= 0 ? page : reactionFor(this.punches++), fromX, fromZ, this.engine.iso);
+  }
+
+  /** Cohetes en vuelo, el arma en la mano y las nubes de humo de los que se fueron. */
+  private updateCombat(deltaSeconds: number, iso: IsoCamera) {
+    for (let i = this.rockets.length - 1; i >= 0; i--) {
+      const rocket = this.rockets[i];
+      if (!rocket) continue;
+      let left = ROCKET_SPEED * deltaSeconds;
+      let boom = false;
+      while (left > 0 && !boom) {
+        const step = Math.min(ROCKET_STEP, left);
+        left -= step;
+        rocket.x += rocket.dirX * step;
+        rocket.z += rocket.dirZ * step;
+        rocket.traveled += step;
+        boom = rocket.traveled >= WEAPONS.bazuca.range || this.rocketHits(rocket.x, rocket.z);
+      }
+      if (!boom) continue;
+      this.rockets.splice(i, 1);
+      this.explode(rocket.x, rocket.z, iso);
+    }
+    this.weaponView.setRockets(this.rockets, iso);
+    const { x, z } = this.player.position;
+    this.weaponView.setHand(this.arma && this.player.striking ? this.arma : null, this.player.facing, x, z, iso);
+    for (const poof of this.crowd.consumePoofs()) this.weaponView.poof(poof.x, poof.z, iso);
+    this.weaponView.update(deltaSeconds, iso);
+  }
+
+  /** El cohete choca con una pared, un auto o alguien. */
+  private rocketHits(x: number, z: number) {
+    const probe = { minX: x - 0.2, maxX: x + 0.2, minZ: z - 0.2, maxZ: z + 0.2 };
+    if (this.collision.overlaps(probe)) return true;
+    for (const vehicle of this.traffic.vehicles) {
+      const r = vehicle.rect;
+      if (vehicle.active && x > r.minX && x < r.maxX && z > r.minZ && z < r.maxZ) return true;
+    }
+    return this.crowd.people.some((p) => p.active && p.down === 0 && Math.hypot(p.sample.x - x, p.sample.z - z) < ROCKET_HIT);
+  }
+
+  /** La bazuca: baja a la gente del radio, vuela los autos y sienta a Tito y a los quietos. */
+  private explode(x: number, z: number, iso: IsoCamera) {
+    this.weaponView.explode(x, z, iso);
+    this.explosionesPendientes++;
+    const targets = this.targets(x, z, true);
+    for (const i of blastTargets(x, z, BLAST_RADIUS, targets)) {
+      const target = targets[i];
+      if (target) this.complain(target, x, z);
+    }
+    for (const vehicle of this.traffic.vehicles) {
+      if (!vehicle.active) continue;
+      const reach = BLAST_RADIUS + vehicle.length / 2;
+      if (Math.hypot(vehicle.sample.x - x, vehicle.sample.z - z) > reach) continue;
+      if (this.traffic.destroy(vehicle)) this.weaponView.explode(vehicle.sample.x, vehicle.sample.z, iso);
+    }
+    this.crowd.scare(x, z, PANIC_RADIUS);
   }
 
   transitAt(x: number, z: number) {

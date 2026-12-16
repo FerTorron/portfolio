@@ -10,6 +10,7 @@ import CharacterSelector from './CharacterSelector';
 import Clock from './Clock';
 import Controls from './Controls';
 import DniDialog from './DniDialog';
+import { MartinBadge, MartinTint } from './MartinMode';
 import Minimap, { type PlayerTracker } from './Minimap';
 import Phone from './Phone';
 import PhotoMode, { type Postal } from './PhotoMode';
@@ -32,13 +33,13 @@ interface Props {
   clock: DayClock | null;
   weather: Weather;
   onInteract: () => void;
-  onPunch: () => void;
+  onAttack: () => void;
   onRotate: (direction: 1 | -1) => void;
   onCapture: () => Postal | null;
 }
 
 /** Capa HTML sobre el canvas. No intercepta el mouse salvo en sus controles. */
-export default function HUD({ store, contenido, minimap, tracker, touchAxis, clock, weather, onInteract, onPunch, onRotate, onCapture }: Props) {
+export default function HUD({ store, contenido, minimap, tracker, touchAxis, clock, weather, onInteract, onAttack, onRotate, onCapture }: Props) {
   const modoFoto = useStore(store, (s) => s.modoFoto);
   const telefono = useStore(store, (s) => s.telefonoAbierto);
   const estuvoEnFoto = useRef(false);
@@ -55,12 +56,14 @@ export default function HUD({ store, contenido, minimap, tracker, touchAxis, clo
     // En modo foto no queda nada encima de la imagen salvo la barra.
     return (
       <div className="pointer-events-none absolute inset-0">
+        <MartinTint store={store} />
         <PhotoMode store={store} clock={clock} weather={clock ? weather : null} onRotate={onRotate} onCapture={onCapture} />
       </div>
     );
   }
   return (
     <div className="pointer-events-none absolute inset-0">
+      <MartinTint store={store} />
       {/* Con el teléfono abierto el resto del HUD queda inerte: el foco no se escapa del teléfono. */}
       <div inert={telefono} className="contents">
         <Controls store={store} hasMap={minimap !== null} />
@@ -69,7 +72,8 @@ export default function HUD({ store, contenido, minimap, tracker, touchAxis, clo
           {clock && <Clock clock={clock} weather={weather} />}
         </div>
         {minimap && <Minimap data={minimap} tracker={tracker} store={store} />}
-        <TouchControls axis={touchAxis} onInteract={onInteract} onPunch={onPunch} onRotate={() => onRotate(1)} />
+        <TouchControls store={store} axis={touchAxis} onInteract={onInteract} onAttack={onAttack} onRotate={() => onRotate(1)} />
+        <MartinBadge store={store} />
         <Prompt store={store} contenido={contenido} />
         <TourCard store={store} contenido={contenido} />
       </div>

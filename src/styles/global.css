@@ -27,6 +27,9 @@
   color-scheme: light;
 }
 
+/* Pantalla baja: un celular acostado. El HUD se achica para dejar ver la ciudad. */
+@custom-variant bajo (@media (max-height: 500px));
+
 @theme inline {
   --color-*: initial;
 
@@ -209,5 +212,17 @@
   }
   .loading-bar {
     width: 100%;
+  }
+}
+
+/* Aviso de girar el teléfono: el celular se acuesta y se vuelve a parar, a saltos. */
+@keyframes girar-celu {
+  0%,
+  40% {
+    transform: rotate(0deg);
+  }
+  60%,
+  100% {
+    transform: rotate(-90deg);
   }
 }

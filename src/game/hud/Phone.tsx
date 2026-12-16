@@ -11,6 +11,7 @@ import type { Weather } from '@/game/world/weather';
 import type { ContenidoData } from '@/lib/contenido';
 import { CV_URL } from '@/lib/perfil';
 import { DniAcciones, DniCard } from './DniCard';
+import CodigosApp from './phone/CodigosApp';
 import { useCoarsePointer } from './TouchControls';
 
 interface Props {
@@ -37,6 +38,7 @@ const ICONOS: Record<AppTelefono | 'mapa' | 'camara', Icono> = {
   figuritas: ['...#....', '...#....', '#######.', '.#####..', '..###...', '.##.##..', '#.....#.', '........'],
   viajes: ['########', '#..#..##', '#..#..##', '########', '########', '.##..##.', '........', '........'],
   dni: ['........', '########', '#.##...#', '#.##.#.#', '#......#', '#.##.#.#', '########', '........'],
+  codigos: ['.###....', '#...#...', '#...#...', '.###....', '..#.....', '..###...', '..#.....', '..##....'],
   llamada: ['.##.....', '###.....', '###.....', '.##.....', '..##....', '...####.', '....###.', '........'],
 };
 
@@ -52,6 +54,7 @@ const APPS: readonly { id: AppTelefono | 'mapa' | 'camara'; nombre: string; fond
   { id: 'figuritas', nombre: 'Figuritas', fondo: 'var(--amber)' },
   { id: 'viajes', nombre: 'Viajes', fondo: 'var(--teal)' },
   { id: 'dni', nombre: 'DNI', fondo: 'var(--peach)' },
+  { id: 'codigos', nombre: 'Códigos', fondo: 'var(--night)' },
 ];
 
 const TITULOS: Record<AppTelefono, string> = {
@@ -64,6 +67,7 @@ const TITULOS: Record<AppTelefono, string> = {
   figuritas: 'Álbum de figuritas',
   viajes: 'Viajes',
   dni: 'Tu DNI',
+  codigos: 'Códigos',
   llamada: 'Llamada de Tito',
 };
 
@@ -428,6 +432,8 @@ export default function Phone({ store, contenido, clock, weather, hasMap }: Prop
         </button>
       </div>
     );
+  } else if (app === 'codigos') {
+    contenidoApp = <CodigosApp store={store} />;
   } else if (app === 'llamada') {
     contenidoApp = (
       <div className="grid gap-3">

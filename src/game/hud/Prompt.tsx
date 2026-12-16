@@ -26,7 +26,7 @@ export default function Prompt({ store, contenido }: Props) {
 
   return (
     // Con controles táctiles sube: abajo quedan el joystick y los botones Girar y E.
-    <div aria-live="polite" className="absolute inset-x-0 bottom-8 flex justify-center px-4 pointer-coarse:bottom-52">
+    <div aria-live="polite" className="absolute inset-x-0 bottom-8 flex justify-center px-4 pointer-coarse:bottom-52 bajo:bottom-4! bajo:px-44!">
       {lugar && (
         <button
           type="button"

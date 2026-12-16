@@ -13,7 +13,6 @@ const CONSEJOS = [
   'N cambia la radio: suenan emisoras de verdad.',
   'Shift para correr, R para girar la cámara.',
   'El subte del Obelisco te deja en la costanera.',
-  'Espacio para pegarle a la gente. Se levantan solos.',
 ] as const;
 
 /** Los mismos consejos sin teclas, para el celular. */
@@ -24,7 +23,6 @@ const CONSEJOS_TACTIL = [
   'En el teléfono hay radio con emisoras de verdad.',
   'Llevá el joystick hasta el borde para correr.',
   'El subte del Obelisco te deja en la costanera.',
-  'El botón Piña le pega a la gente. Se levantan solos.',
 ] as const;
 
 /** Lo que "se está haciendo" mientras baja el juego. No es un porcentaje: no lo hay. */

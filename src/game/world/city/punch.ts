@@ -13,6 +13,8 @@ const CONE = 0.42;
 /** Segundos sentado en el piso y después corriendo asustado. */
 export const DOWN_SECONDS = 2.4;
 export const SCARED_SECONDS = 4;
+/** En el modo Martín: lo que queda en el piso antes de irse en una nube de humo. */
+export const DEAD_SECONDS = 1.1;
 /** Corriendo asustado va bastante más rápido. */
 export const SCARED_SPEED = 2.3;
 

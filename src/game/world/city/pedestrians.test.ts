@@ -112,6 +112,28 @@ describe('peatones', () => {
     expect(victim.speed).toBeGreaterThan(victim.maxSpeed);
   });
 
+  it('en el modo Martín el que cae desaparece en humo y vuelve gente lejos; los de cerca corren', () => {
+    const crowd = new Pedestrians();
+    run(crowd, 3);
+    const [victim, ...rest] = crowd.people.filter((p) => p.active);
+    if (!victim) throw new Error('sin peatón');
+    crowd.focusX = victim.sample.x;
+    crowd.focusZ = victim.sample.z;
+    const near = rest.filter((p) => Math.hypot(p.sample.x - victim.sample.x, p.sample.z - victim.sample.z) < 10);
+    expect(crowd.kill(victim)).toBe(true);
+    crowd.scare(victim.sample.x, victim.sample.z, 10);
+    for (const p of near) expect(p.scared).toBeGreaterThan(0);
+    run(crowd, 1.5);
+    expect(victim.active).toBe(false);
+    expect(crowd.consumePoofs()).toHaveLength(1);
+    expect(crowd.consumePoofs()).toHaveLength(0);
+    // Lejos del jugador vuelve a la calle.
+    crowd.focusX = 1e5;
+    crowd.focusZ = 1e5;
+    run(crowd, 1);
+    expect(victim.active).toBe(true);
+  });
+
   it('sin obstáculos todos caminan', () => {
     const crowd = new Pedestrians();
     const walked = crowd.people.map(() => 0);

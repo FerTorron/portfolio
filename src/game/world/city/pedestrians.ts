@@ -2,7 +2,7 @@ import type { Rect } from '../collision';
 import { AVENUE, PEDESTRIAN_ROUTES, TRAFFIC, avenueToWorldX, seeded, type PedestrianRoute } from './layout';
 import { ellipseLoop, emptySample, rectLoop, type LoopPath, type PathSample } from './paths';
 import { pedestriansMayCross, secondsToAvenueGreen } from './signals';
-import { DOWN_SECONDS, SCARED_SECONDS, SCARED_SPEED } from './punch';
+import { DEAD_SECONDS, DOWN_SECONDS, SCARED_SECONDS, SCARED_SPEED } from './punch';
 import { distanceCrossing } from './traffic';
 
 /*
@@ -62,6 +62,8 @@ export interface Pedestrian {
   down: number;
   /** Segundos que le quedan corriendo asustado, ya levantado. */
   scared: number;
+  /** Lo bajaron en el modo Martín: cuando termina `down` desaparece en una nube de humo. */
+  dying: boolean;
   readonly sample: PathSample;
   readonly rect: MutableRect;
 }
@@ -122,6 +124,7 @@ export class Pedestrians {
   focusZ = Infinity;
   private readonly routes: { loop: LoopPath; people: Pedestrian[]; gates: CrossingGate[] }[];
   private readonly probe = emptySample();
+  private poofs: { x: number; z: number }[] = [];
 
   constructor(
     routes: readonly PedestrianRoute[] = PEDESTRIAN_ROUTES,
@@ -149,6 +152,7 @@ export class Pedestrians {
           rank: (i * GOLDEN) % 1,
           down: 0,
           scared: 0,
+          dying: false,
           sample: emptySample(),
           rect: { minX: 0, maxX: 0, minZ: 0, maxZ: 0 },
         };
@@ -175,6 +179,13 @@ export class Pedestrians {
           person.speed = 0;
           person.moving = false;
           person.walked = 0;
+          // Del modo Martín: se va en una nube de humo y vuelve gente nueva lejos del jugador.
+          if (person.down === 0 && person.dying) {
+            this.poofs.push({ x: person.sample.x, z: person.sample.z });
+            person.dying = false;
+            person.scared = 0;
+            this.retire(person);
+          }
           continue;
         }
         if (person.scared > 0) person.scared = Math.max(0, person.scared - dt);
@@ -206,11 +217,47 @@ export class Pedestrians {
     }
   }
 
+  /** Fuera de la calle: ni se ve ni ocupa lugar. */
+  private retire(person: Pedestrian) {
+    person.active = false;
+    person.speed = 0;
+    person.moving = false;
+    person.walked = 0;
+    person.rect.minX = HIDDEN;
+    person.rect.maxX = HIDDEN;
+    person.rect.minZ = HIDDEN;
+    person.rect.maxZ = HIDDEN;
+  }
+
   /**
    * Le pegaron desde (fromX, fromZ): retrocede un poco sobre su recorrido, lejos de quien le
    * pegó y sin meterse en el lugar de otro, se sienta en el piso un rato y después sale corriendo.
    */
   knock(person: Pedestrian, fromX = person.sample.x, fromZ = person.sample.z) {
+    return this.hit(person, fromX, fromZ, DOWN_SECONDS, false);
+  }
+
+  /** Modo Martín: cae, queda un momento en el piso y desaparece en una nube de humo. */
+  kill(person: Pedestrian, fromX = person.sample.x, fromZ = person.sample.z) {
+    return this.hit(person, fromX, fromZ, DEAD_SECONDS, true);
+  }
+
+  /** Los que están cerca de un tiro salen corriendo. */
+  scare(x: number, z: number, radius: number) {
+    for (const person of this.people) {
+      if (!person.active || person.down > 0) continue;
+      if (Math.hypot(person.sample.x - x, person.sample.z - z) <= radius) person.scared = SCARED_SECONDS;
+    }
+  }
+
+  /** Nubes de humo de los que desaparecieron desde la última consulta. */
+  consumePoofs() {
+    const poofs = this.poofs;
+    this.poofs = [];
+    return poofs;
+  }
+
+  private hit(person: Pedestrian, fromX: number, fromZ: number, seconds: number, dying: boolean) {
     if (!person.active || person.down > 0) return false;
     const route = this.routes[person.route];
     if (route) {
@@ -227,8 +274,9 @@ export class Pedestrians {
         place(person, loop);
       }
     }
-    person.down = DOWN_SECONDS;
-    person.scared = SCARED_SECONDS;
+    person.down = seconds;
+    person.dying = dying;
+    person.scared = dying ? 0 : SCARED_SECONDS;
     person.speed = 0;
     person.moving = false;
     person.walked = 0;
@@ -258,14 +306,7 @@ export class Pedestrians {
       if (wanted === person.active || inRoad(person.sample.x)) continue;
       if (Math.hypot(person.sample.x - this.focusX, person.sample.z - this.focusZ) < TOGGLE_DISTANCE) continue;
       if (!wanted) {
-        person.active = false;
-        person.speed = 0;
-        person.moving = false;
-        person.walked = 0;
-        person.rect.minX = HIDDEN;
-        person.rect.maxX = HIDDEN;
-        person.rect.minZ = HIDDEN;
-        person.rect.maxZ = HIDDEN;
+        this.retire(person);
         continue;
       }
       const roomy = people.every(

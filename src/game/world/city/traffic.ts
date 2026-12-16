@@ -335,6 +335,20 @@ export class Traffic {
     this.loopLengths.push(loop.length);
   }
 
+  /**
+   * Modo Martín: la bazuca lo hizo volar. Sale de circulación y, como sigue haciendo falta
+   * según la hora, en la próxima vuelta entra uno igual lejos del jugador.
+   */
+  destroy(vehicle: Vehicle) {
+    if (!vehicle.active) return false;
+    vehicle.active = false;
+    vehicle.speed = 0;
+    vehicle.blockedFor = 0;
+    vehicle.dwell = 0;
+    hide(vehicle.rect);
+    return true;
+  }
+
   /** `blockers`: el jugador y los peatones. Entre avenida y transversal se esperan solos. */
   update(deltaSeconds: number, timeSeconds: number, blockers: readonly Rect[] = []) {
     const dt = Math.min(Math.max(deltaSeconds, 0), 0.1);

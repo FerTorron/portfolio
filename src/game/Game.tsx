@@ -12,7 +12,8 @@ import { readPalette } from './core/palette';
 import HUD from './hud/HUD';
 import LoadingScreen from './hud/LoadingScreen';
 import type { PlayerTracker } from './hud/Minimap';
-import MobileGate, { prefiereLectura } from './hud/MobileGate';
+import MobileGate, { pedirHorizontal, prefiereLectura } from './hud/MobileGate';
+import RotatePrompt from './hud/RotatePrompt';
 import { createGameStore, estiloDe, type Personaje } from './state/store';
 import { City } from './world/city/city';
 import { DayClock } from './world/day-clock';
@@ -25,6 +26,7 @@ import { VIAJE_CAMBIO_MS, VIAJE_MS, ordenRecorrido } from './hud/tour';
 import { INTRO_IDS, mensajesDeTito } from './hud/phone/mensajes';
 import { STICKERS } from './world/city/stickers';
 import { transitById } from './world/city/transit';
+import { ARMAS, WEAPONS, type Arma } from './world/city/weapons';
 
 /** El primer mensaje de Tito llega a los segundos de empezar; los de bienvenida, espaciados. */
 const FIRST_MESSAGE_SECONDS = 10;
@@ -67,7 +69,7 @@ export default function Game({ data }: Props) {
   const [listo, setListo] = useState(false);
   const [failed, setFailed] = useState(false);
   const interactRef = useRef<() => void>(() => {});
-  const punchRef = useRef<() => void>(() => {});
+  const attackRef = useRef<() => void>(() => {});
   const rotateRef = useRef<(direction: 1 | -1) => void>(() => {});
   const captureRef = useRef<() => Postal | null>(() => null);
 
@@ -202,7 +204,8 @@ export default function Game({ data }: Props) {
           figuritas: s.figuritas.length,
           totalFiguritas: STICKERS.length,
           postales: s.postales.length,
-          pinas: s.pinas,
+          modoMartin: s.codigos.includes('martin'),
+          bajas: s.bajas,
         }).find((m) => !s.mensajes.some((d) => d.id === m.id));
         if (!pendiente || messageClock - lastMessageAt < (INTRO_IDS.has(pendiente.id) ? INTRO_EVERY : PROGRESS_GAP)) return;
         s.recibirMensaje(pendiente);
@@ -252,6 +255,13 @@ export default function Game({ data }: Props) {
         }
         // Autos que pasan cerca y bocinas, con volumen por distancia y de qué lado suenan.
         for (const sound of scene.consumeStreetSounds?.() ?? []) audio?.playStreet(sound);
+        // Modo Martín: la AK tira mientras se mantiene Espacio o el botón; y lo que pasó en la calle.
+        if ((input.attacking || touchAxis.fire) && WEAPONS[store.getState().arma].auto) attack();
+        const combat = scene.consumeCombat?.();
+        if (combat) {
+          if (combat.explosiones > 0) audio?.play('explosion');
+          store.getState().sumarBajas(combat.bajas);
+        }
         watchSlowness();
       };
 
@@ -266,17 +276,21 @@ export default function Game({ data }: Props) {
       };
       input.onInteract = interact;
       interactRef.current = interact;
-      // Espacio (o el botón Piña) pega hacia donde mira; con un overlay abierto no.
-      const punch = () => {
+      // Modo Martín: Espacio (o el botón Tirar) pega o tira con el arma; con un overlay abierto no.
+      const attack = () => {
         const state = store.getState();
+        if (!state.modoMartin) return;
         if (state.zonaAbierta || state.selectorAbierto || state.mapaAbierto || state.telefonoAbierto || state.viajeAbierto || state.viaje || state.dniAbierto || state.recorrido !== null) return;
-        const result = scene.punch?.();
-        if (!result) return;
-        audio?.play(result === 'golpe' ? 'pina' : 'aire');
-        if (result === 'golpe') state.contarPina();
+        const sound = scene.attack?.(state.arma);
+        if (sound) audio?.play(sound);
       };
-      input.onPunch = punch;
-      punchRef.current = punch;
+      input.onAttack = attack;
+      attackRef.current = attack;
+      const applyModoMartin = (on: boolean, arma: Arma) => {
+        input.attackEnabled = on;
+        scene.setArma?.(on ? arma : null);
+      };
+      applyModoMartin(store.getState().modoMartin, store.getState().arma);
       // R (o el botón Girar) gira la vista 90°, siempre hacia el mismo lado; con un overlay abierto no.
       const rotate = (direction: 1 | -1) => {
         const state = store.getState();
@@ -309,6 +323,12 @@ export default function Game({ data }: Props) {
           if (state.llamada) state.atenderLlamada();
           else if (state.telefonoAbierto) state.cerrarTelefono();
           else state.abrirTelefono();
+        } else if (shortcut === 'KeyQ' || shortcut.startsWith('Digit')) {
+          // Modo Martín: Q pasa a la siguiente arma y 1 a 4 eligen una.
+          if (!state.modoMartin) return;
+          const arma = shortcut === 'KeyQ' ? null : ARMAS[Number(shortcut.slice(5)) - 1];
+          if (arma) state.elegirArma(arma);
+          else state.cambiarArma();
         } else if (shortcut === 'KeyM') {
           if (state.mapaAbierto) state.cerrarMapa();
           else if (scene.minimap) state.abrirMapa();
@@ -348,6 +368,11 @@ export default function Game({ data }: Props) {
           state.recorrido === null &&
           !state.dniAbierto;
         if (state.liviano !== previous.liviano) applyLiviano(state.liviano);
+        if (state.modoMartin !== previous.modoMartin || state.arma !== previous.arma) {
+          applyModoMartin(state.modoMartin, state.arma);
+          if (state.modoMartin && state.arma !== previous.arma) audio?.play('girar');
+        }
+        if (state.modoMartin && !previous.modoMartin) audio?.play('modoMartin');
         // Sacar el DNI suena como la foto del carnet.
         if (state.vecino && state.vecino !== previous.vecino) audio?.play('foto');
         if (state.figuritas !== previous.figuritas) {
@@ -423,7 +448,7 @@ export default function Game({ data }: Props) {
         input.dispose();
         host.removeEventListener('wheel', onWheel);
         interactRef.current = () => {};
-        punchRef.current = () => {};
+        attackRef.current = () => {};
         rotateRef.current = () => {};
         captureRef.current = () => null;
         radio.dispose();
@@ -489,7 +514,15 @@ export default function Game({ data }: Props) {
     );
   }
 
-  if (modo === 'eligiendo') return <MobileGate onJugar={() => setModo('jugando')} />;
+  if (modo === 'eligiendo')
+    return (
+      <MobileGate
+        onJugar={() => {
+          void pedirHorizontal();
+          setModo('jugando');
+        }}
+      />
+    );
 
   return (
     <div className="fixed inset-0 overflow-hidden">
@@ -506,10 +539,11 @@ export default function Game({ data }: Props) {
         clock={hasDaylight ? clock : null}
         weather={weather}
         onInteract={() => interactRef.current()}
-        onPunch={() => punchRef.current()}
+        onAttack={() => attackRef.current()}
         onRotate={(direction) => rotateRef.current(direction)}
         onCapture={() => captureRef.current()}
       />
+      <RotatePrompt />
       <LoadingScreen visible={!listo} />
     </div>
   );

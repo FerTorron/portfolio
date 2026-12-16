@@ -1,12 +1,17 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { useStore } from 'zustand';
 import type { Axis } from '@/game/core/input';
 import { joystickAxis, knobOffset } from '@/game/core/joystick';
+import type { GameStore } from '@/game/state/store';
+import { WEAPONS } from '@/game/world/city/weapons';
 
 interface Props {
+  store: GameStore;
   /** Dirección que lee el motor cada frame; se escribe sin pasar por React. */
   axis: Axis;
   onInteract: () => void;
-  onPunch: () => void;
+  /** Modo Martín: pega o tira con el arma. */
+  onAttack: () => void;
   onRotate: () => void;
 }
 
@@ -34,8 +39,10 @@ export function useCoarsePointer() {
 }
 
 /** Joystick abajo a la izquierda y botón E abajo a la derecha, solo con pantalla táctil. */
-export default function TouchControls({ axis, onInteract, onPunch, onRotate }: Props) {
+export default function TouchControls({ store, axis, onInteract, onAttack, onRotate }: Props) {
   const coarse = useCoarsePointer();
+  const modo = useStore(store, (s) => s.modoMartin);
+  const arma = useStore(store, (s) => s.arma);
   const [knob, setKnob] = useState({ x: 0, y: 0 });
   const pointer = useRef<number | null>(null);
 
@@ -98,14 +105,27 @@ export default function TouchControls({ axis, onInteract, onPunch, onRotate }: P
       >
         Girar
       </button>
-      <button
-        type="button"
-        onClick={onPunch}
-        aria-label="Pegar una piña"
-        className="pointer-events-auto absolute bottom-10 right-30 grid size-16 touch-none select-none place-items-center rounded-full border-4 border-night bg-amber font-mono text-xs font-bold text-night shadow-[3px_3px_0_var(--night)]"
-      >
-        Piña
-      </button>
+      {modo && (
+        <button
+          type="button"
+          // Se aprieta al tocar (no al soltar) y, con la AK, sigue tirando mientras el dedo está apoyado.
+          onPointerDown={(event) => {
+            event.currentTarget.setPointerCapture(event.pointerId);
+            axis.fire = true;
+            onAttack();
+          }}
+          onPointerUp={() => {
+            axis.fire = false;
+          }}
+          onPointerCancel={() => {
+            axis.fire = false;
+          }}
+          aria-label={`Tirar con ${WEAPONS[arma].nombre}`}
+          className="pointer-events-auto absolute bottom-10 right-30 grid size-16 touch-none select-none place-items-center rounded-full border-4 border-night bg-coral font-mono text-xs font-bold text-night shadow-[3px_3px_0_var(--night)]"
+        >
+          {arma === 'puno' ? 'Piña' : 'Tirar'}
+        </button>
+      )}
       <button
         type="button"
         onClick={onInteract}

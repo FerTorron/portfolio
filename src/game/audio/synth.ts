@@ -314,6 +314,71 @@ export function punchWhoosh() {
   return normalize(out, 0.5);
 }
 
+/** Tiro: un estallido de ruido seco con un golpe grave abajo. `short` es el de la AK, más corto. */
+export function gunshot(short = false) {
+  const seconds = short ? 0.12 : 0.22;
+  const out = new Float32Array(samplesFor(seconds));
+  const random = noise(short ? 631 : 557);
+  let low = 0;
+  let phase = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SAMPLE_RATE;
+    low += 0.4 * (random() - low);
+    phase += (70 + 90 * Math.exp(-t / 0.02)) / SAMPLE_RATE;
+    const crack = random() * envelope(t, 0.001, short ? 0.012 : 0.02);
+    const body = low * envelope(t, 0.002, short ? 0.03 : 0.06);
+    out[i] = crack * 0.9 + body * 0.8 + Math.sin(phase * Math.PI * 2) * envelope(t, 0.003, 0.05) * 0.6;
+  }
+  return normalize(out, short ? 0.65 : 0.8);
+}
+
+/** Explosión: un estruendo grave de ruido filtrado que tarda en apagarse. */
+export function explosionBoom() {
+  const out = new Float32Array(samplesFor(1.2));
+  const random = noise(881);
+  let low = 0;
+  let lower = 0;
+  let phase = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SAMPLE_RATE;
+    low += 0.12 * (random() - low);
+    lower += 0.05 * (low - lower);
+    phase += (40 + 60 * Math.exp(-t / 0.08)) / SAMPLE_RATE;
+    out[i] = lower * 5 * envelope(t, 0.005, 0.35) + low * envelope(t, 0.002, 0.08) + Math.sin(phase * Math.PI * 2) * envelope(t, 0.005, 0.25) * 0.8;
+  }
+  return normalize(out, 0.9);
+}
+
+/** Bazuca: el cohete que sale, un soplido que se aleja. */
+export function rocketLaunch() {
+  const out = new Float32Array(samplesFor(0.5));
+  const random = noise(1373);
+  let low = 0;
+  for (let i = 0; i < out.length; i++) {
+    const t = i / SAMPLE_RATE;
+    low += (0.25 - t * 0.35) * (random() - low);
+    out[i] = low * envelope(t, 0.01, 0.2) + random() * envelope(t, 0.001, 0.01) * 0.5;
+  }
+  return normalize(out, 0.6);
+}
+
+/** Modo Martín: tres notas graves que bajan, como cuando algo sale mal en una película. */
+export function ominous() {
+  const notes = [110, 103.83, 98];
+  const step = 0.28;
+  const out = new Float32Array(samplesFor(step * notes.length + 0.6));
+  notes.forEach((frequency, n) => {
+    const start = Math.round(n * step * SAMPLE_RATE);
+    let phase = 0;
+    for (let i = start; i < out.length; i++) {
+      const t = (i - start) / SAMPLE_RATE;
+      phase += frequency / SAMPLE_RATE;
+      out[i] = (out[i] ?? 0) + (square(phase) * 0.4 + Math.sin(phase * Math.PI * 4) * 0.6) * envelope(t, 0.01, 0.22);
+    }
+  });
+  return normalize(out, 0.55);
+}
+
 /** Subte: el "ding-dong" de las puertas y el traqueteo grave del tren que sale. */
 export function subteRide() {
   const seconds = 1.8;

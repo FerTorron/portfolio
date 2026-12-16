@@ -669,3 +669,149 @@ export function flamingo(p: Palette) {
   outlineCanvas(canvas, p.line);
   return canvas;
 }
+
+// ── Modo Martín ──────────────────────────────────────────────────────────────
+
+/** Medidas de cada frame de las armas en la mano. */
+export const WEAPON_FRAME = { width: 24, height: 12 } as const;
+
+/**
+ * Armas en la mano, vistas de costado: pistola, AK y bazuca, cada una apuntando a la
+ * izquierda y a la derecha (seis frames en ese orden).
+ */
+export function weaponSheet(p: Palette) {
+  const { width: W, height: H } = WEAPON_FRAME;
+  const left: ((painter: Painter, ox: number) => void)[] = [
+    // Pistola: corredera, cañón y culata.
+    ({ rect }, ox) => {
+      rect(ox + 8, 4, 9, 3, p.night);
+      rect(ox + 8, 4, 9, 1, p.line);
+      rect(ox + 14, 7, 3, 4, p.night);
+      rect(ox + 13, 7, 1, 2, p.line);
+    },
+    // AK: cañón largo, cuerpo, cargador curvo y culata de madera.
+    ({ rect, px }, ox) => {
+      rect(ox + 1, 4, 6, 1, p.night);
+      rect(ox + 7, 3, 9, 3, p.night);
+      rect(ox + 5, 3, 3, 2, p.orange);
+      rect(ox + 16, 4, 6, 3, p.orange);
+      rect(ox + 16, 4, 6, 1, p.amber);
+      rect(ox + 10, 6, 2, 2, p.night);
+      rect(ox + 9, 8, 2, 2, p.night);
+      px(ox + 8, 10, p.night);
+      rect(ox + 14, 6, 2, 3, p.night);
+    },
+    // Bazuca: tubo grueso con la boca abierta y la mira.
+    ({ rect }, ox) => {
+      rect(ox + 1, 3, 22, 5, p.teal);
+      rect(ox + 1, 3, 22, 1, p.sky);
+      rect(ox + 1, 7, 22, 1, p.line);
+      rect(ox + 0, 2, 2, 7, p.night);
+      rect(ox + 21, 2, 2, 7, p.night);
+      rect(ox + 9, 1, 3, 2, p.night);
+      rect(ox + 12, 8, 2, 3, p.night);
+    },
+  ];
+  const canvas = paintCanvas(W * left.length * 2, H, (painter) => {
+    left.forEach((draw, i) => draw(painter, i * 2 * W));
+  });
+  // El frame que apunta a la derecha es el espejo del que apunta a la izquierda.
+  const ctx = canvas.getContext('2d');
+  if (ctx) {
+    left.forEach((_, i) => {
+      ctx.save();
+      ctx.translate((i * 2 + 2) * W, 0);
+      ctx.scale(-1, 1);
+      ctx.drawImage(canvas, i * 2 * W, 0, W, H, 0, 0, W, H);
+      ctx.restore();
+    });
+  }
+  outlineCanvas(canvas, p.line);
+  return canvas;
+}
+
+/** Cohete de la bazuca: dos frames, volando a la izquierda y a la derecha. */
+export function rocket(p: Palette) {
+  const W = 14;
+  const H = 7;
+  const canvas = paintCanvas(W * 2, H, ({ rect, px }) => {
+    for (const [ox, dir] of [
+      [0, -1],
+      [W, 1],
+    ] as const) {
+      const nose = dir < 0 ? ox + 1 : ox + W - 4;
+      const tail = dir < 0 ? ox + W - 4 : ox + 1;
+      rect(ox + 3, 2, W - 6, 3, p.cream);
+      rect(nose, 2, 3, 3, p.pink);
+      rect(tail, 1, 3, 5, p.orange);
+      px(dir < 0 ? ox + W - 1 : ox, 3, p.amber);
+    }
+  });
+  outlineCanvas(canvas, p.line);
+  return canvas;
+}
+
+/** Medidas de cada frame de la explosión. */
+export const EXPLOSION_FRAME = { width: 44, height: 44 } as const;
+
+/** Explosión de dibujito en cuatro frames: el destello, la bola de fuego, fuego con humo y el humo. */
+export function explosion(p: Palette) {
+  const { width: W, height: H } = EXPLOSION_FRAME;
+  const canvas = paintCanvas(W * 4, H, ({ px }) => {
+    const blobs = [
+      [0, 0, 1],
+      [-6, 4, 0.7],
+      [7, 3, 0.75],
+      [-3, -7, 0.65],
+      [6, -6, 0.6],
+    ] as const;
+    for (let frame = 0; frame < 4; frame++) {
+      const ox = frame * W;
+      const grow = [0.55, 0.85, 1, 1.05][frame] ?? 1;
+      for (let y = 0; y < H; y++) {
+        for (let x = 0; x < W; x++) {
+          let best = 0;
+          for (const [bx, by, r] of blobs) {
+            const d = Math.hypot(x + 0.5 - W / 2 - bx * grow, y + 0.5 - H / 2 - by * grow) / (r * 18 * grow);
+            best = Math.max(best, 1 - d);
+          }
+          if (best <= 0) continue;
+          // Del borde al centro: humo, naranja, ámbar y crema; con el tiempo gana el humo.
+          // Las dos primeras son puro fuego; después el borde se vuelve humo y al final todo.
+          const fire = best - frame * 0.18;
+          const smoke = frame === 3 || (frame === 2 && fire < 0.12);
+          const color = smoke ? ((x + y) % 2 === 0 ? p.line : p.panel) : fire < 0.25 ? p.orange : fire < 0.5 ? p.amber : p.cream;
+          if (frame === 3 && best < 0.25 && (x + y) % 2 === 0) continue;
+          px(ox + x, y, color);
+        }
+      }
+    }
+  });
+  outlineCanvas(canvas, p.line);
+  return canvas;
+}
+
+/** Nube de humo del que desaparece: tres frames que se abren y se deshacen. */
+export function poof(p: Palette) {
+  const S = 26;
+  const canvas = paintCanvas(S * 3, S, ({ px }) => {
+    for (let frame = 0; frame < 3; frame++) {
+      const ox = frame * S;
+      const r = 6 + frame * 3;
+      for (let y = 0; y < S; y++) {
+        for (let x = 0; x < S; x++) {
+          const d = Math.min(
+            Math.hypot(x + 0.5 - S / 2, y + 0.5 - S / 2 - 2),
+            Math.hypot(x + 0.5 - S / 2 - r * 0.55, y + 0.5 - S / 2 + 2),
+            Math.hypot(x + 0.5 - S / 2 + r * 0.55, y + 0.5 - S / 2 + 1),
+          );
+          if (d > r * 0.7) continue;
+          if (frame === 2 && (x * 3 + y) % 3 === 0) continue;
+          px(ox + x, y, d < r * 0.35 ? p.cream : p.sand);
+        }
+      }
+    }
+  });
+  outlineCanvas(canvas, p.line);
+  return canvas;
+}

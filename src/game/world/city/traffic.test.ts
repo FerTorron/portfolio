@@ -166,3 +166,21 @@ describe('tránsito', () => {
     }
   });
 });
+
+describe('modo Martín', () => {
+  it('un auto que vuela con la bazuca vuelve a entrar lejos del jugador', () => {
+    const traffic = new Traffic();
+    run(traffic, 2);
+    const car = traffic.vehicles.find((v) => v.active && v.kind === 'auto');
+    if (!car) throw new Error('sin auto');
+    const { x, z } = car.sample;
+    traffic.focusX = x;
+    traffic.focusZ = z;
+    expect(traffic.destroy(car)).toBe(true);
+    expect(traffic.destroy(car)).toBe(false);
+    expect(car.rect.minX).toBeLessThan(-1e5);
+    run(traffic, 1);
+    expect(car.active).toBe(true);
+    expect(Math.hypot(car.sample.x - x, car.sample.z - z)).toBeGreaterThan(40);
+  });
+});

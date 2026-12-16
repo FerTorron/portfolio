@@ -4,6 +4,7 @@ import { BEARDS, BOTTOMS, BUILDS, FACES, GLASSES, HAIR_STYLES, HATS, type Charac
 import { nextStation } from '@/game/audio/radio-stations';
 import type { Mensaje } from '@/game/hud/phone/mensajes';
 import { STICKERS } from '@/game/world/city/stickers';
+import { canjeable, normalizarCodigo, siguienteArma, type Arma } from '@/game/world/city/weapons';
 import { UBICACIONES, type Ubicacion } from '@/lib/ubicaciones';
 import { avatarDe, claveNombre, limpiarNombre, nombreValido, parseVecino, type Sexo, type Vecino } from './vecino';
 
@@ -61,6 +62,7 @@ const VISITADAS_KEY = 'vice-aires:visitadas';
 const PERSONAJE_KEY = 'vice-aires:personaje';
 const SONIDO_KEY = 'vice-aires:sonido';
 const FIGURITAS_KEY = 'vice-aires:figuritas';
+const CODIGOS_KEY = 'vice-aires:codigos';
 const LEIDOS_KEY = 'vice-aires:mensajes-leidos';
 const LLAMADA_KEY = 'vice-aires:llamada-hecha';
 const MENSAJES_KEY = 'vice-aires:mensajes';
@@ -70,7 +72,10 @@ const LIVIANO_KEY = 'vice-aires:liviano';
 
 export type RadioEstado = 'apagada' | 'sintonizando' | 'sonando' | 'sin-senal';
 
-export type AppTelefono = 'proyectos' | 'mensajes' | 'contactos' | 'galeria' | 'clima' | 'radio' | 'figuritas' | 'viajes' | 'dni' | 'llamada';
+export type AppTelefono = 'proyectos' | 'mensajes' | 'contactos' | 'galeria' | 'clima' | 'radio' | 'figuritas' | 'viajes' | 'dni' | 'codigos' | 'llamada';
+
+/** Lo que pasa al canjear un código en el teléfono. */
+export type Canje = 'ok' | 'repetido' | 'invalido';
 
 export interface PostalGuardada {
   url: string;
@@ -122,8 +127,13 @@ export interface GameState {
   viaje: { desde: string; hasta: string } | null;
   /** Paso del recorrido rápido por los lugares, o null. */
   recorrido: number | null;
-  /** Piñas que pegaron en esta visita: con la primera, Tito comenta. */
-  pinas: number;
+  /** Códigos canjeados (normalizados). Se guardan. */
+  codigos: readonly string[];
+  /** Modo Martín prendido: ciudad en rojo y armas. Arranca apagado en cada visita. */
+  modoMartin: boolean;
+  arma: Arma;
+  /** Gente que bajó en esta visita con el modo Martín. */
+  bajas: number;
   /** Quien sacó el DNI de Vice Aires: su nombre y su sexo arman el avatar. Se guarda. */
   vecino: Vecino | null;
   /** Entró sin DNI: la bienvenida no se vuelve a abrir sola. Se guarda. */
@@ -173,7 +183,13 @@ export interface GameState {
   /** Pasa al lugar siguiente; después del último termina. */
   avanzarRecorrido: (total: number) => void;
   salirRecorrido: () => void;
-  contarPina: () => void;
+  /** Canjea un código del teléfono; si es el de Martín, además prende el modo. */
+  canjearCodigo: (texto: string) => Canje;
+  alternarModoMartin: () => void;
+  elegirArma: (arma: Arma) => void;
+  /** La siguiente arma (tecla Q o el botón del celular). */
+  cambiarArma: () => void;
+  sumarBajas: (cantidad: number) => void;
   /** Abre la bienvenida del DNI; si estaban abiertos el teléfono o el selector, los cierra. */
   abrirDni: () => void;
   cerrarDni: () => void;
@@ -195,6 +211,13 @@ export function parseMensajes(value: unknown): Mensaje[] {
     const { id, texto } = m as Record<string, unknown>;
     return typeof id === 'string' && typeof texto === 'string' ? [{ id, texto }] : [];
   });
+}
+
+/** Solo los códigos que existen: lo guardado a mano no desbloquea nada. */
+export function parseCodigos(value: unknown): string[] {
+  if (!Array.isArray(value)) return [];
+  const codigos = value.filter((codigo): codigo is string => typeof codigo === 'string' && canjeable(codigo) !== null).map(normalizarCodigo);
+  return [...new Set(codigos)];
 }
 
 export function parseFiguritas(value: unknown): string[] {
@@ -268,7 +291,7 @@ const samePersonaje = (a: Personaje, b: Personaje) =>
 export function createGameStore(storage: KeyValueStorage | null = browserStorage()) {
   const livianoGuardado = read(storage, LIVIANO_KEY);
   const livianoElegido = typeof livianoGuardado === 'boolean' ? livianoGuardado : null;
-  const store = createStore<GameState>()((set) => ({
+  const store = createStore<GameState>()((set, get) => ({
     zonaCercana: null,
     zonaAbierta: null,
     visitadas: parseVisitadas(read(storage, VISITADAS_KEY)),
@@ -296,7 +319,10 @@ export function createGameStore(storage: KeyValueStorage | null = browserStorage
     viajeAbierto: false,
     viaje: null,
     recorrido: null,
-    pinas: 0,
+    codigos: parseCodigos(read(storage, CODIGOS_KEY)),
+    modoMartin: false,
+    arma: 'pistola',
+    bajas: 0,
     vecino: parseVecino(read(storage, VECINO_KEY)),
     sinDni: read(storage, SIN_DNI_KEY) === true,
     dniAbierto: false,
@@ -389,7 +415,18 @@ export function createGameStore(storage: KeyValueStorage | null = browserStorage
     avanzarRecorrido: (total) =>
       set((state) => (state.recorrido === null ? state : { recorrido: state.recorrido + 1 < total ? state.recorrido + 1 : null })),
     salirRecorrido: () => set((state) => (state.recorrido === null ? state : { recorrido: null })),
-    contarPina: () => set((state) => ({ pinas: state.pinas + 1 })),
+    canjearCodigo: (texto) => {
+      const premio = canjeable(texto);
+      if (!premio) return 'invalido';
+      const codigo = normalizarCodigo(texto);
+      const repetido = get().codigos.includes(codigo);
+      set((state) => ({ codigos: repetido ? state.codigos : [...state.codigos, codigo], modoMartin: true }));
+      return repetido ? 'repetido' : 'ok';
+    },
+    alternarModoMartin: () => set((state) => (state.codigos.includes('martin') ? { modoMartin: !state.modoMartin } : state)),
+    elegirArma: (arma) => set((state) => (state.arma === arma ? state : { arma })),
+    cambiarArma: () => set((state) => ({ arma: siguienteArma(state.arma) })),
+    sumarBajas: (cantidad) => set((state) => (cantidad > 0 ? { bajas: state.bajas + cantidad } : state)),
     abrirDni: () =>
       set((state) => {
         // El teléfono y el selector tienen botones para sacar el DNI: esos se cierran solos.
@@ -420,6 +457,7 @@ export function createGameStore(storage: KeyValueStorage | null = browserStorage
     if (state.personaje !== previous.personaje) write(storage, PERSONAJE_KEY, state.personaje);
     if (state.sonido !== previous.sonido) write(storage, SONIDO_KEY, state.sonido);
     if (state.figuritas !== previous.figuritas) write(storage, FIGURITAS_KEY, state.figuritas);
+    if (state.codigos !== previous.codigos) write(storage, CODIGOS_KEY, state.codigos);
     if (state.mensajes !== previous.mensajes) write(storage, MENSAJES_KEY, state.mensajes);
     if (state.mensajesLeidos !== previous.mensajesLeidos) write(storage, LEIDOS_KEY, state.mensajesLeidos);
     if (state.llamadaHecha !== previous.llamadaHecha) write(storage, LLAMADA_KEY, state.llamadaHecha);

@@ -4,6 +4,8 @@ export interface Axis {
   y: number;
   /** Shift apretado o el joystick llevado hasta el borde: corre. */
   run?: boolean;
+  /** Modo Martín en el celular: el botón Tirar está apretado (la AK tira mientras tanto). */
+  fire?: boolean;
 }
 
 // `event.code` es la tecla física: WASD funciona igual con teclados AZERTY o Dvorak.
@@ -15,9 +17,9 @@ const RUN = ['ShiftLeft', 'ShiftRight'];
 const MOVEMENT = new Set([...UP, ...DOWN, ...LEFT, ...RIGHT, ...RUN]);
 const ARROWS = new Set(['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight']);
 const INTERACT = 'KeyE';
-const PUNCH = 'Space';
-export type Shortcut = 'KeyC' | 'KeyM' | 'KeyR' | 'KeyF' | 'KeyN' | 'KeyT';
-const SHORTCUTS: readonly Shortcut[] = ['KeyC', 'KeyM', 'KeyR', 'KeyF', 'KeyN', 'KeyT'];
+const ATTACK = 'Space';
+export type Shortcut = 'KeyC' | 'KeyM' | 'KeyR' | 'KeyF' | 'KeyN' | 'KeyT' | 'KeyQ' | 'Digit1' | 'Digit2' | 'Digit3' | 'Digit4';
+const SHORTCUTS: readonly Shortcut[] = ['KeyC', 'KeyM', 'KeyR', 'KeyF', 'KeyN', 'KeyT', 'KeyQ', 'Digit1', 'Digit2', 'Digit3', 'Digit4'];
 const asShortcut = (code: string) => SHORTCUTS.find((shortcut) => shortcut === code);
 // El slider del reloj también: con él enfocado, las flechas lo mueven a él y no al personaje.
 const TEXT_INPUT_TYPES = new Set(['text', 'number', 'search', 'email', 'password', 'url', 'tel', 'range']);
@@ -38,8 +40,11 @@ const belongsToFocusedElement = (event: KeyboardEvent) => {
 export class KeyboardInput {
   /** Se llama al apretar E (sin repetición automática). */
   onInteract: (() => void) | null = null;
-  /** Se llama al apretar Espacio: una piña. */
-  onPunch: (() => void) | null = null;
+  /** Modo Martín: Espacio pega o tira. Apagado, Espacio hace lo de siempre. */
+  attackEnabled = false;
+  /** Se llama al apretar Espacio con el modo Martín prendido. */
+  onAttack: (() => void) | null = null;
+  private attackHeld = false;
   /** Atajos sin repetición automática: C (personaje), M (mapa), R (girar la cámara) y F (modo foto). */
   onShortcut: ((shortcut: Shortcut) => void) | null = null;
 
@@ -81,7 +86,13 @@ export class KeyboardInput {
 
   readonly releaseAll = () => {
     this.pressed.clear();
+    this.attackHeld = false;
   };
+
+  /** Espacio sigue apretado (la AK tira mientras tanto). */
+  get attacking() {
+    return this.attackHeld && this.attackEnabled && this.movementEnabled;
+  }
 
   dispose() {
     window.removeEventListener('keydown', this.handleKeyDown, { capture: true });
@@ -90,7 +101,7 @@ export class KeyboardInput {
     document.removeEventListener('visibilitychange', this.handleVisibility);
     this.pressed.clear();
     this.onInteract = null;
-    this.onPunch = null;
+    this.onAttack = null;
     this.onShortcut = null;
   }
 
@@ -104,11 +115,12 @@ export class KeyboardInput {
     // Escribir en un campo (por ejemplo, el panel de debug) no mueve al personaje.
     if (belongsToFocusedElement(event) || event.ctrlKey || event.altKey) return;
 
-    // Espacio pega solo caminando: con un overlay abierto activa el botón enfocado, como siempre.
-    if (event.code === PUNCH && this.movementEnabled) {
+    // Espacio tira solo con el modo Martín y caminando: con un overlay abierto activa el botón enfocado.
+    if (event.code === ATTACK && this.attackEnabled && this.movementEnabled) {
       // Sin esto la página scrollea o se aprieta el botón del HUD que quedó enfocado.
       event.preventDefault();
-      if (!event.repeat) this.onPunch?.();
+      this.attackHeld = true;
+      if (!event.repeat) this.onAttack?.();
       return;
     }
     if (event.code === INTERACT) {
@@ -129,6 +141,7 @@ export class KeyboardInput {
 
   private readonly handleKeyUp = (event: KeyboardEvent) => {
     if (event.key === 'Meta') this.releaseAll();
+    if (event.code === ATTACK) this.attackHeld = false;
     this.pressed.delete(event.code);
   };
 

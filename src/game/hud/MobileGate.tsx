@@ -2,6 +2,20 @@ interface Props {
   onJugar: () => void;
 }
 
+/**
+ * Con el celular: pantalla completa y acostado. En Android lo traba apaisado; en iPhone no
+ * se puede (Safari no deja) y queda el aviso de girar el teléfono.
+ */
+export async function pedirHorizontal() {
+  try {
+    if (!document.fullscreenElement && document.documentElement.requestFullscreen) await document.documentElement.requestFullscreen({ navigationUI: 'hide' });
+    const orientation = screen.orientation as ScreenOrientation & { lock?: (o: 'landscape') => Promise<void> };
+    await orientation.lock?.('landscape');
+  } catch {
+    // Sin permiso o sin soporte: se juega igual, con el aviso de girar.
+  }
+}
+
 /** En un celular la experiencia por defecto es la versión lectura; `?jugar` la saltea. */
 export function prefiereLectura() {
   if (typeof window === 'undefined') return false;

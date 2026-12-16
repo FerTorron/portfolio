@@ -79,7 +79,7 @@ export default function Clock({ clock, weather }: Props) {
   };
 
   return (
-    <div className="pointer-events-auto w-40 border-2 border-night bg-cream p-2 text-night shadow-[4px_4px_0_var(--night)] sm:w-64 sm:p-3">
+    <div className="pointer-events-auto w-40 border-2 border-night bg-cream p-2 text-night shadow-[4px_4px_0_var(--night)] sm:w-64 sm:p-3 bajo:w-40! bajo:p-1.5!">
       <button
         type="button"
         aria-expanded={abierto}

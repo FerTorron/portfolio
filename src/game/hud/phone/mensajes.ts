@@ -10,8 +10,10 @@ export interface EstadoMensajes {
   figuritas: number;
   totalFiguritas: number;
   postales: number;
-  /** Piñas que pegó: con la primera, Tito comenta. */
-  pinas?: number;
+  /** Canjeó el código de Martín. */
+  modoMartin?: boolean;
+  /** Gente que bajó con el modo Martín. */
+  bajas?: number;
   /** El nombre del DNI, si lo sacó: Tito saluda con él. */
   nombre?: string | null;
 }
@@ -22,7 +24,7 @@ export interface Mensaje {
 }
 
 /** Los de bienvenida llegan de a uno, espaciados; los que desbloquea el progreso, enseguida. */
-export const INTRO_IDS: ReadonlySet<string> = new Set(['hola', 'lugares', 'viajes', 'figuritas', 'pinas']);
+export const INTRO_IDS: ReadonlySet<string> = new Set(['hola', 'lugares', 'viajes', 'figuritas']);
 
 export function mensajesDeTito(e: EstadoMensajes): Mensaje[] {
   const mensajes: Mensaje[] = [
@@ -30,10 +32,12 @@ export function mensajesDeTito(e: EstadoMensajes): Mensaje[] {
     { id: 'lugares', texto: 'Cada círculo con flecha es una parte del portfolio de Fer. Parate encima y tocá E.' },
     { id: 'viajes', texto: '¿Apurado? En las paradas del colectivo está el Recorrido rápido: te paseo por todos los lugares.' },
     { id: 'figuritas', texto: 'Escondí figuritas por la ciudad. Pasá por encima y se pegan solas en el álbum.' },
-    { id: 'pinas', texto: 'Dato: ahora se le puede pegar a la gente. Espacio en la compu o el botón Piña en el celu. A mí no, eh.' },
   ];
-  if ((e.pinas ?? 0) >= 1) {
-    mensajes.push({ id: 'primera-pina', texto: '¡Vi eso! Tranqui, se levantan solos... y salen corriendo.' });
+  if (e.modoMartin) {
+    mensajes.push({ id: 'modo-martin', texto: '¿Modo Martín? ¿Quién te pasó el código? Bueno... a mí no me tires, que soy el guía.' });
+  }
+  if ((e.bajas ?? 0) >= 1) {
+    mensajes.push({ id: 'primera-baja', texto: 'Tranqui: en Vice Aires la gente vuelve a aparecer. Pero cuando termines, apagá el modo, ¿sí?' });
   }
   if (e.visitadas >= 1 && e.visitadas < e.lugares) {
     mensajes.push({ id: 'primer-lugar', texto: `¡Bien ahí! Ya conociste tu primer lugar. Te quedan ${e.lugares - e.visitadas}.` });

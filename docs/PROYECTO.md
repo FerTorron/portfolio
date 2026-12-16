@@ -995,28 +995,43 @@ paraba encima.
   `vice-aires` pasó a `main` por avance rápido y se subió; Vercel lo publica. Radios y
   textos del perfil siguen como están (placeholders) hasta que Fer los defina.
 
-### Piñas a la gente (2026-12-16)
+### Modo Martín: código secreto y armas (2026-12-16)
 
-Pedido de Fer: alguien de una empresa que probó Vice Aires preguntó si se le podía pegar
-a los NPC. Ahora sí.
+Martín, un entrevistador que probó Vice Aires, preguntó si se le podía pegar a los NPC.
+Fer quiso que no se pueda de entrada: hay que canjear un código.
 
-- **Cómo:** Espacio en la compu (solo caminando: con un overlay abierto Espacio sigue
-  apretando el botón enfocado) o el botón "Piña" en el celular, entre el joystick y la E.
-  El jugador queda 0,3 s con el brazo estirado y no camina.
-- **A quién** (`city/punch.ts`, puro con tests): al más cercano hasta 1,7 u, adelante dentro
-  de un cono de unos 65° o pegado al jugador (0,75 u). Peatones, Tito y la gente quieta
-  (bañistas, pescador, parrillero). Perros y palomas no.
-- **Qué pasa:** retrocede hasta 0,8 u sobre su recorrido lejos de quien le pegó (sin pisar
-  a nadie), queda 2,4 s sentado mareado con estrellitas (ocupa su lugar: los de atrás
-  esperan) y después corre 4 s a más del doble de velocidad. Un globo con su queja (rotan
-  seis frases; Tito tiene la suya) y una estrella de impacto. Suena un "pum" de dibujito o
-  un soplido si fue al aire.
-- **Hoja de personajes:** dos columnas nuevas, `PUNCH_COLUMN` (brazo estirado de costado,
-  puño hacia la cámara de frente, codo afuera de espaldas) y `HURT_COLUMN` (la mitad de
-  arriba del cuadro quieto bajada 9 px, piernas estiradas y estrellitas), para todos los
-  estilos.
-- **Tito avisa:** un mensaje de bienvenida más ("ahora se le puede pegar a la gente") y otro
-  después de la primera piña. También hay un consejo en la pantalla de carga.
+- **App Códigos del teléfono** (`hud/phone/CodigosApp.tsx`): con `Martín` (sin importar
+  tildes, mayúsculas ni espacios; `city/weapons.ts`) se desbloquea y prende el Modo Martín.
+  El código queda guardado (`vice-aires:codigos`, validado al leer); el modo arranca apagado
+  en cada visita y se prende o apaga desde la app. Sin el modo, Espacio no hace nada.
+- **Con el modo:** la ciudad teñida de rojo (un velo `mix-blend-multiply` entre el canvas y el
+  HUD con la mezcla de rosa y naranja, más una viñeta; no toca los píxeles del juego), un cartel
+  arriba con el arma y las bajas, y un sonido grave al prenderlo. Tito manda un mensaje al
+  canjear y otro con la primera baja.
+- **Armas** (`WEAPONS`): puño (sienta a la gente, que se levanta y corre), pistola, AK (tira
+  mientras se mantiene Espacio o el botón) y bazuca (un cohete que explota contra paredes,
+  autos o gente, radio 3,2 u). Espacio tira; 1 a 4 o Q cambian el arma. En el celular, el botón
+  Tirar (solo con el modo) y el cartel de arriba cambia de arma.
+- **Estilo dibujito, sin sangre:** el que recibe un tiro cae sentado mareado 1,1 s y se va en una
+  nube de humo (`Pedestrians.kill`); vuelve gente nueva cuando el jugador se aleja. Los de
+  alrededor de cada tiro salen corriendo. Los autos que vuela la bazuca (`Traffic.destroy`)
+  vuelven a entrar lejos del jugador. Tito y la gente quieta solo se sientan y se quejan.
+- **Efectos** (`city/weapon-view.ts`): el arma en la mano mientras tira (de costado), la bala
+  como una línea de un píxel, fogonazo, cohete, explosión de cuatro cuadros y humo.
+- **Hoja de personajes:** dos columnas nuevas para todos los estilos, `PUNCH_COLUMN` (brazo
+  estirado) y `HURT_COLUMN` (sentado en el piso con estrellitas).
+
+### Celular acostado (2026-12-16)
+
+Fer pidió que en el teléfono ande bien y se juegue en horizontal.
+
+- **Aviso de girar** (`hud/RotatePrompt.tsx`): sin teclado y con el celular parado, tapa el
+  juego con "Girá el teléfono". Al tocar "Jugar igual" o "Pantalla completa" se pide pantalla
+  completa y se traba apaisado (`pedirHorizontal`): anda en Android; en iPhone Safari no deja
+  y queda el aviso.
+- **HUD apaisado:** variante `bajo` (alto de pantalla hasta 500 px, en `global.css`): Respeto y
+  reloj chicos, sin la frase de Respeto, y el cartel de "E" abajo entre el joystick y los
+  botones. En el celular los botones van en un Menú y Teléfono queda a mano al lado.
 
 ### Verificación
 
