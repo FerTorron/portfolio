@@ -2,11 +2,11 @@ import { useStore } from 'zustand';
 import type { GameStore } from '@/game/state/store';
 import { ARMAS, WEAPONS } from '@/game/world/city/weapons';
 import { useCoarsePointer } from './TouchControls';
+import { WeaponIcon } from './WeaponIcon';
 
 /**
  * Modo Martín: la ciudad teñida de rojo (un velo que multiplica, debajo del HUD; los píxeles
- * siguen siendo parejos) y el cartel de arriba con el arma y las bajas. En el celular el
- * cartel es un botón que pasa a la siguiente arma.
+ * siguen siendo parejos).
  */
 export function MartinTint({ store }: { store: GameStore }) {
   const modo = useStore(store, (s) => s.modoMartin);
@@ -27,34 +27,58 @@ export function MartinTint({ store }: { store: GameStore }) {
   );
 }
 
+/**
+ * El cartel del modo, arriba al centro: el arma en uso grande (salta al cambiar), las cuatro
+ * siluetas con su tecla y el contador de bajas, que salta con cada una. En el celular las
+ * siluetas son botones.
+ */
 export function MartinBadge({ store }: { store: GameStore }) {
   const modo = useStore(store, (s) => s.modoMartin);
   const arma = useStore(store, (s) => s.arma);
   const bajas = useStore(store, (s) => s.bajas);
   const tactil = useCoarsePointer();
   if (!modo) return null;
-  const contenido = (
-    <>
-      <span className="font-display text-lg uppercase leading-none text-coral">Modo Martín</span>
-      <span className="flex gap-1 font-mono text-[11px]">
-        {ARMAS.map((a, i) => (
-          <span key={a} className={a === arma ? 'bg-coral px-1 text-night' : 'px-1 opacity-60'}>
-            {tactil ? '' : `${i + 1} `}
-            {WEAPONS[a].nombre}
-          </span>
-        ))}
-      </span>
-      <span className="font-mono text-[11px]">Bajas: {bajas}</span>
-    </>
-  );
-  const caja = 'pointer-events-auto absolute left-1/2 top-12 grid -translate-x-1/2 justify-items-center gap-1 border-2 border-night bg-night/90 px-3 py-1 text-cream shadow-[3px_3px_0_var(--night)]';
-  return tactil ? (
-    <button type="button" onClick={() => store.getState().cambiarArma()} aria-label={`Modo Martín: ${WEAPONS[arma].nombre}. Tocá para cambiar de arma`} className={caja}>
-      {contenido}
-    </button>
-  ) : (
-    <div role="status" className={caja}>
-      {contenido}
+  return (
+    <div className="pointer-events-auto absolute left-1/2 top-12 flex -translate-x-1/2 items-stretch border-2 border-night bg-night/90 text-cream shadow-[3px_3px_0_var(--night)] bajo:top-2">
+      <div className="grid content-center justify-items-center gap-1 px-3 py-1.5">
+        <span className="font-mono text-[10px] uppercase tracking-widest text-coral">Modo Martín</span>
+        <span key={arma} className="hud-pop-in grid h-8 place-content-center text-amber">
+          <WeaponIcon arma={arma} scale={arma === 'puno' ? 3 : 2} />
+        </span>
+        <span className="font-display text-sm uppercase leading-none">{WEAPONS[arma].nombre}</span>
+      </div>
+      <ul className="grid grid-cols-2 gap-1 border-x-2 border-panel p-1.5" aria-label="Armas">
+        {ARMAS.map((a, i) => {
+          const elegida = a === arma;
+          const contenido = (
+            <>
+              {!tactil && <span className="font-mono text-[10px] leading-none">{i + 1}</span>}
+              <WeaponIcon arma={a} scale={2} />
+            </>
+          );
+          const clase = `flex h-8 min-w-16 items-center justify-center gap-1.5 border-2 px-1 ${elegida ? 'border-coral bg-coral text-night' : 'border-panel text-cream/70'}`;
+          return (
+            <li key={a}>
+              {tactil ? (
+                <button type="button" aria-pressed={elegida} aria-label={WEAPONS[a].nombre} onClick={() => store.getState().elegirArma(a)} className={`${clase} w-full`}>
+                  {contenido}
+                </button>
+              ) : (
+                <span className={clase} title={WEAPONS[a].nombre}>
+                  {contenido}
+                  <span className="sr-only">{WEAPONS[a].nombre}</span>
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ul>
+      <div className="grid content-center justify-items-center px-3 py-1.5" role="status" aria-label={`Bajas: ${bajas}`}>
+        <span key={bajas} className={`font-display text-3xl leading-none ${bajas > 0 ? 'bajas-pop text-coral' : 'text-cream/60'}`}>
+          {String(bajas).padStart(2, '0')}
+        </span>
+        <span className="font-mono text-[10px] uppercase tracking-widest">Bajas</span>
+      </div>
     </div>
   );
 }

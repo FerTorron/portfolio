@@ -38,11 +38,11 @@ const ICONOS: Record<AppTelefono | 'mapa' | 'camara', Icono> = {
   figuritas: ['...#....', '...#....', '#######.', '.#####..', '..###...', '.##.##..', '#.....#.', '........'],
   viajes: ['########', '#..#..##', '#..#..##', '########', '########', '.##..##.', '........', '........'],
   dni: ['........', '########', '#.##...#', '#.##.#.#', '#......#', '#.##.#.#', '########', '........'],
-  codigos: ['.###....', '#...#...', '#...#...', '.###....', '..#.....', '..###...', '..#.....', '..##....'],
+  codigos: ['........', '.###....', '#...#...', '#...####', '#...#.#.', '.###..#.', '........', '........'],
   llamada: ['.##.....', '###.....', '###.....', '.##.....', '..##....', '...####.', '....###.', '........'],
 };
 
-const APPS: readonly { id: AppTelefono | 'mapa' | 'camara'; nombre: string; fondo: string }[] = [
+const APPS: readonly { id: AppTelefono | 'mapa' | 'camara'; nombre: string; fondo: string; tinta?: string }[] = [
   { id: 'proyectos', nombre: 'Proyectos', fondo: 'var(--pink)' },
   { id: 'mensajes', nombre: 'Mensajes', fondo: 'var(--teal)' },
   { id: 'contactos', nombre: 'Contactos', fondo: 'var(--violet)' },
@@ -54,7 +54,7 @@ const APPS: readonly { id: AppTelefono | 'mapa' | 'camara'; nombre: string; fond
   { id: 'figuritas', nombre: 'Figuritas', fondo: 'var(--amber)' },
   { id: 'viajes', nombre: 'Viajes', fondo: 'var(--teal)' },
   { id: 'dni', nombre: 'DNI', fondo: 'var(--peach)' },
-  { id: 'codigos', nombre: 'Códigos', fondo: 'var(--night)' },
+  { id: 'codigos', nombre: 'Códigos', fondo: 'var(--night)', tinta: 'var(--amber)' },
 ];
 
 const TITULOS: Record<AppTelefono, string> = {
@@ -82,7 +82,7 @@ const ASOMA_NOTIFICACION = '8rem';
 const ASOMA_LLAMADA = '9.5rem';
 const NOTIFICACION_MS = 5000;
 
-function PixelIcon({ icono, color = 'var(--night)' }: { icono: Icono; color?: string }) {
+function PixelIcon({ icono, color = 'var(--night)' }: { icono: Icono; color?: string | undefined }) {
   return (
     <svg viewBox="0 0 8 8" className="size-7" shapeRendering="crispEdges" aria-hidden="true">
       {icono.flatMap((fila, y) => [...fila].map((c, x) => (c === '#' ? <rect key={`${x}-${y}`} x={x} y={y} width={1} height={1} fill={color} /> : null)))}
@@ -544,7 +544,7 @@ export default function Phone({ store, contenido, clock, weather, hasMap }: Prop
                       <li key={a.id}>
                         <button type="button" onClick={() => abrirApp(a.id)} className="relative grid w-full justify-items-center gap-1">
                           <span className="grid size-14 place-content-center border-2 border-night shadow-[2px_2px_0_var(--night)]" style={{ background: a.fondo }}>
-                            <PixelIcon icono={ICONOS[a.id]} />
+                            <PixelIcon icono={ICONOS[a.id]} color={a.tinta} />
                           </span>
                           <span className="font-mono text-[11px]">{a.nombre}</span>
                           {badge && (

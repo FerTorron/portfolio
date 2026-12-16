@@ -19,6 +19,8 @@ export class IsoCamera {
    */
   readonly depthRange = 160;
   readonly camera = new THREE.OrthographicCamera(-1, 1, 1, -1, this.distance - this.depthRange, this.distance + this.depthRange);
+  private readonly rayNear = new THREE.Vector3();
+  private readonly rayFar = new THREE.Vector3();
   /** Punto del mundo que la cámara quiere centrar. */
   readonly focus = new THREE.Vector3();
   snap = true;
@@ -86,6 +88,17 @@ export class IsoCamera {
     const u = Math.round(point.dot(this.up) * PPU) / PPU;
     const d = point.dot(this.forward);
     return out.copy(this.right).multiplyScalar(r).addScaledVector(this.up, u).addScaledVector(this.forward, d);
+  }
+
+  /**
+   * El punto a altura `y` del mundo que se ve en (ndcX, ndcY) de la pantalla (-1 a 1): dónde
+   * apunta el mouse. Usa la cámara tal como se dibujó el último cuadro.
+   */
+  pointAt(ndcX: number, ndcY: number, y: number, out: THREE.Vector3) {
+    this.rayNear.set(ndcX, ndcY, -1).unproject(this.camera);
+    this.rayFar.set(ndcX, ndcY, 1).unproject(this.camera).sub(this.rayNear);
+    if (Math.abs(this.rayFar.y) < 1e-9) return null;
+    return out.copy(this.rayNear).addScaledVector(this.rayFar, (y - this.rayNear.y) / this.rayFar.y);
   }
 
   /** Regla 2 (sin temblequeo): la cámara se posiciona con el foco redondeado a la grilla. */

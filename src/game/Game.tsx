@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
 import type { ContenidoData } from '@/lib/contenido';
 import { CV_URL } from '@/lib/perfil';
 import { UBICACIONES } from '@/lib/ubicaciones';
@@ -53,6 +54,18 @@ const createScene = (engine: Engine): GameScene =>
   new URLSearchParams(window.location.search).get('escena') === 'prueba' ? new StyleTest(engine) : new City(engine);
 
 const STILL: Axis = { x: 0, y: 0 };
+
+/** Altura a la que apunta el mouse: el pecho de la gente. */
+const AIM_HEIGHT = 1.2;
+
+/** Mira del modo Martín: una cruz de píxeles con el centro libre (punto caliente en el medio). */
+const MIRA = (() => {
+  const px = (x: number, y: number, w: number, h: number, c: string) => `<rect x='${x}' y='${y}' width='${w}' height='${h}' fill='${c}'/>`;
+  const cruz = (c: string, o: number) =>
+    px(10 - o, 2 - o, 4 + o * 2, 7 + o * 2, c) + px(10 - o, 15 - o, 4 + o * 2, 7 + o * 2, c) + px(2 - o, 10 - o, 7 + o * 2, 4 + o * 2, c) + px(15 - o, 10 - o, 7 + o * 2, 4 + o * 2, c);
+  const svg = `<svg xmlns='http://www.w3.org/2000/svg' width='24' height='24' shape-rendering='crispEdges'>${cruz('%231a0f2e', 1)}${cruz('%23ff6b8a', 0)}${px(11, 11, 2, 2, '%23ff6b8a')}</svg>`;
+  return `url("data:image/svg+xml;utf8,${svg}") 12 12, crosshair`;
+})();
 
 export default function Game({ data }: Props) {
   const hostRef = useRef<HTMLDivElement>(null);
@@ -161,6 +174,42 @@ export default function Game({ data }: Props) {
         wheel = 0;
       };
       host.addEventListener('wheel', onWheel, { passive: false });
+      // Modo Martín: el mouse apunta y el clic tira (mantenido, con la AK).
+      const mouse = { x: 0, y: 0, inside: false, held: false };
+      const aimWorld = new THREE.Vector3();
+      const aimPoint = () => {
+        if (!mouse.inside) return null;
+        const rect = running.renderer.domElement.getBoundingClientRect();
+        const ndcX = ((mouse.x - rect.left) / rect.width) * 2 - 1;
+        const ndcY = -(((mouse.y - rect.top) / rect.height) * 2 - 1);
+        // A media altura del cuerpo: apuntarle a alguien es poner la mira sobre él.
+        const point = running.iso.pointAt(ndcX, ndcY, AIM_HEIGHT, aimWorld);
+        return point ? { x: point.x, z: point.z } : null;
+      };
+      const onPointerMove = (event: PointerEvent) => {
+        if (event.pointerType !== 'mouse' && event.pointerType !== 'pen') return;
+        mouse.x = event.clientX;
+        mouse.y = event.clientY;
+        mouse.inside = true;
+      };
+      const onPointerLeave = () => {
+        mouse.inside = false;
+        mouse.held = false;
+      };
+      const onPointerDown = (event: PointerEvent) => {
+        if (event.button !== 0 || (event.pointerType !== 'mouse' && event.pointerType !== 'pen')) return;
+        if (!store.getState().modoMartin) return;
+        onPointerMove(event);
+        mouse.held = true;
+        attackRef.current();
+      };
+      const onPointerUp = () => {
+        mouse.held = false;
+      };
+      host.addEventListener('pointermove', onPointerMove);
+      host.addEventListener('pointerleave', onPointerLeave);
+      host.addEventListener('pointerdown', onPointerDown);
+      window.addEventListener('pointerup', onPointerUp);
       let lastFrame = 0;
       let lastClockMinutes = clock.minutes();
       let fastForward = 0;
@@ -256,7 +305,7 @@ export default function Game({ data }: Props) {
         // Autos que pasan cerca y bocinas, con volumen por distancia y de qué lado suenan.
         for (const sound of scene.consumeStreetSounds?.() ?? []) audio?.playStreet(sound);
         // Modo Martín: la AK tira mientras se mantiene Espacio o el botón; y lo que pasó en la calle.
-        if ((input.attacking || touchAxis.fire) && WEAPONS[store.getState().arma].auto) attack();
+        if ((input.attacking || touchAxis.fire || mouse.held) && WEAPONS[store.getState().arma].auto) attack();
         const combat = scene.consumeCombat?.();
         if (combat) {
           if (combat.explosiones > 0) audio?.play('explosion');
@@ -281,7 +330,7 @@ export default function Game({ data }: Props) {
         const state = store.getState();
         if (!state.modoMartin) return;
         if (state.zonaAbierta || state.selectorAbierto || state.mapaAbierto || state.telefonoAbierto || state.viajeAbierto || state.viaje || state.dniAbierto || state.recorrido !== null) return;
-        const sound = scene.attack?.(state.arma);
+        const sound = scene.attack?.(state.arma, aimPoint());
         if (sound) audio?.play(sound);
       };
       input.onAttack = attack;
@@ -289,6 +338,9 @@ export default function Game({ data }: Props) {
       const applyModoMartin = (on: boolean, arma: Arma) => {
         input.attackEnabled = on;
         scene.setArma?.(on ? arma : null);
+        // Con el modo, el mouse es una mira.
+        host.style.cursor = on ? MIRA : '';
+        if (!on) mouse.held = false;
       };
       applyModoMartin(store.getState().modoMartin, store.getState().arma);
       // R (o el botón Girar) gira la vista 90°, siempre hacia el mismo lado; con un overlay abierto no.
@@ -447,6 +499,11 @@ export default function Game({ data }: Props) {
         panel?.destroy();
         input.dispose();
         host.removeEventListener('wheel', onWheel);
+        host.removeEventListener('pointermove', onPointerMove);
+        host.removeEventListener('pointerleave', onPointerLeave);
+        host.removeEventListener('pointerdown', onPointerDown);
+        window.removeEventListener('pointerup', onPointerUp);
+        host.style.cursor = '';
         interactRef.current = () => {};
         attackRef.current = () => {};
         rotateRef.current = () => {};

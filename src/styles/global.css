@@ -226,3 +226,23 @@
     transform: rotate(-90deg);
   }
 }
+
+/* Contador de bajas del modo Martín: cada baja el número salta y vuelve, a saltos. */
+.bajas-pop {
+  animation: bajas-pop 300ms steps(3, end) both;
+}
+
+@keyframes bajas-pop {
+  from {
+    transform: scale(1.8) rotate(-8deg);
+  }
+  to {
+    transform: none;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bajas-pop {
+    animation: none;
+  }
+}

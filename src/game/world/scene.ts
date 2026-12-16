@@ -149,7 +149,7 @@ export interface GameScene {
   /** Modo Martín: el arma en uso (null con el modo apagado). */
   setArma?(arma: Arma | null): void;
   /** Modo Martín: pega o tira con el arma; qué tiene que sonar, o null si todavía no estaba lista. */
-  attack?(arma: Arma): 'pina' | 'aire' | 'disparo' | 'rafaga' | 'bazuca' | null;
+  attack?(arma: Arma, aim?: { x: number; z: number } | null): 'pina' | 'aire' | 'disparo' | 'rafaga' | 'bazuca' | null;
   /** Modo Martín: bajas y explosiones desde la última consulta. */
   consumeCombat?(): { bajas: number; explosiones: number };
   /** Modo liviano: sin sombras, con menos gente, autos y lluvia. Solo escenas que lo necesitan. */

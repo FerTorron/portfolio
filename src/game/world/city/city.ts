@@ -23,6 +23,8 @@ import { BLAST_RADIUS, PANIC_RADIUS, ROCKET_SPEED, WEAPONS, blastTargets, rayTar
 export type AttackSound = 'pina' | 'aire' | 'disparo' | 'rafaga' | 'bazuca';
 /** A cuánto del jugador queda la boca del arma (pasando la mano): de ahí sale el fogonazo. */
 const MUZZLE = 1.75;
+/** Sin mouse: coseno del cono en el que el tiro busca solo al más cercano (unos 25°). */
+const AIM_ASSIST = 0.9;
 /** Cohete: pasos de chequeo y a cuánto de alguien explota. */
 const ROCKET_STEP = 0.4;
 const ROCKET_HIT = 0.75;
@@ -345,15 +347,15 @@ export class City extends BaseScene<CityWorld> {
    * gente (se levanta y corre); las balas y la bazuca la bajan. null si el arma todavía no
    * está lista.
    */
-  attack(arma: Arma): AttackSound | null {
+  attack(arma: Arma, aim: { x: number; z: number } | null = null): AttackSound | null {
     const now = performance.now() / 1000;
     const weapon = WEAPONS[arma];
     if (now < this.readyAt) return null;
     this.readyAt = now + weapon.cooldown;
     const iso = this.engine.iso;
-    this.player.strike(iso, weapon.pose);
-    const dir = this.player.facingDirection(iso, this.punchDir);
     const { x, z } = this.player.position;
+    const dir = this.aimDirection(arma, aim, x, z);
+    this.player.strike(iso, weapon.pose);
 
     if (weapon.kind === 'cuerpo') {
       const targets = this.targets(x, z, false);
@@ -373,13 +375,48 @@ export class City extends BaseScene<CityWorld> {
       return 'bazuca';
     }
     // La bala sale del jugador (así le pega también al que está pegado) y se dibuja desde la boca.
-    const aim = rotate(dir.x, dir.z, (Math.random() - 0.5) * weapon.spread);
+    const shot = rotate(dir.x, dir.z, (Math.random() - 0.5) * weapon.spread);
     const targets = this.targets(x, z, true);
-    const target = targets[rayTarget(x, z, aim.x, aim.z, weapon.range, targets, this.rayOut)];
+    const target = targets[rayTarget(x, z, shot.x, shot.z, weapon.range, targets, this.rayOut)];
     const from = Math.min(MUZZLE, this.rayOut.along * 0.5);
-    this.weaponView.shot(x + aim.x * from, z + aim.z * from, x + aim.x * this.rayOut.along, z + aim.z * this.rayOut.along, iso);
+    this.weaponView.shot(x + shot.x * from, z + shot.z * from, x + shot.x * this.rayOut.along, z + shot.z * this.rayOut.along, iso);
     if (target) this.complain(target, x, z);
     return arma === 'ak' ? 'rafaga' : 'disparo';
+  }
+
+  /**
+   * Hacia dónde va el golpe o el tiro: al punto del mouse si hay uno (y el jugador se da
+   * vuelta para ese lado); sin mouse, hacia donde mira, con una ayuda para las armas en el
+   * celular: busca al más cercano dentro de un cono angosto.
+   */
+  private aimDirection(arma: Arma, aim: { x: number; z: number } | null, x: number, z: number) {
+    const iso = this.engine.iso;
+    const dir = this.punchDir;
+    if (aim && Math.hypot(aim.x - x, aim.z - z) > 0.3) {
+      dir.set(aim.x - x, 0, aim.z - z).normalize();
+      iso.groundAxes(this.screenRight, this.screenUp);
+      const across = dir.x * this.screenRight.x + dir.z * this.screenRight.z;
+      const along = dir.x * this.screenUp.x + dir.z * this.screenUp.z;
+      this.player.facing = Math.abs(across) >= Math.abs(along) ? (across > 0 ? 'right' : 'left') : along > 0 ? 'up' : 'down';
+      return dir;
+    }
+    this.player.facingDirection(iso, dir);
+    if (WEAPONS[arma].kind === 'cuerpo') return dir;
+    let best = Infinity;
+    let bestX = dir.x;
+    let bestZ = dir.z;
+    for (const person of this.crowd.people) {
+      if (!person.active || person.down > 0) continue;
+      const dx = person.sample.x - x;
+      const dz = person.sample.z - z;
+      const distance = Math.hypot(dx, dz);
+      if (distance < 0.3 || distance > WEAPONS[arma].range || distance >= best) continue;
+      if ((dx * dir.x + dz * dir.z) / distance < AIM_ASSIST) continue;
+      best = distance;
+      bestX = dx / distance;
+      bestZ = dz / distance;
+    }
+    return dir.set(bestX, 0, bestZ);
   }
 
   /** Bajas y explosiones desde la última consulta (para la cuenta del HUD y el sonido). */

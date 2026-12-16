@@ -1021,6 +1021,16 @@ Fer quiso que no se pueda de entrada: hay que canjear un código.
 - **Hoja de personajes:** dos columnas nuevas para todos los estilos, `PUNCH_COLUMN` (brazo
   estirado) y `HURT_COLUMN` (sentado en el piso con estrellitas).
 
+- **Apuntar con el mouse** (pedido de Fer: tirar recto era tosco): el clic tira o pega hacia
+  la mira (mantenido, con la AK) y Espacio también apunta al mouse si está sobre el juego.
+  `IsoCamera.pointAt` lleva el mouse al plano a 1,2 u de alto (el pecho de la gente), así
+  hacer clic sobre alguien es apuntarle. El jugador se da vuelta hacia la mira. El cursor es una
+  mira de píxeles. Sin mouse (celular), el tiro busca solo al más cercano dentro de unos 25°
+  hacia donde mira.
+- **Cartel del modo:** el arma en uso grande (salta al cambiar), las cuatro siluetas en píxeles
+  con su tecla (en el celular son botones) y un contador de bajas grande que salta con cada una.
+  La app Códigos tiene su llave en ámbar (antes el ícono se perdía sobre el fondo oscuro).
+
 ### Celular acostado (2026-12-16)
 
 Fer pidió que en el teléfono ande bien y se juegue en horizontal.

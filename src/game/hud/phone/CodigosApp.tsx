@@ -3,6 +3,7 @@ import { useStore } from 'zustand';
 import type { Canje, GameStore } from '@/game/state/store';
 import { ARMAS, WEAPONS } from '@/game/world/city/weapons';
 import { useCoarsePointer } from '../TouchControls';
+import { WeaponIcon } from '../WeaponIcon';
 
 const boton = 'border-2 border-night bg-cream px-2 py-0.5 font-mono text-xs text-night aria-pressed:bg-pink aria-pressed:text-cream';
 const principal = 'border-2 border-night px-3 py-1 font-display text-sm uppercase shadow-[3px_3px_0_var(--night)]';
@@ -69,7 +70,8 @@ export default function CodigosApp({ store }: { store: GameStore }) {
           </div>
           <div className="flex flex-wrap gap-1" role="group" aria-label="Arma">
             {ARMAS.map((a, i) => (
-              <button key={a} type="button" aria-pressed={arma === a} onClick={() => store.getState().elegirArma(a)} className={boton}>
+              <button key={a} type="button" aria-pressed={arma === a} onClick={() => store.getState().elegirArma(a)} className={`${boton} flex items-center gap-1.5`}>
+                <WeaponIcon arma={a} scale={1} />
                 {tactil ? '' : `${i + 1} `}
                 {WEAPONS[a].nombre}
               </button>
@@ -77,8 +79,8 @@ export default function CodigosApp({ store }: { store: GameStore }) {
           </div>
           <p className="font-mono text-[11px]">
             {tactil
-              ? 'El botón Tirar dispara (mantenelo con la AK). Tocá el cartel de arriba para cambiar de arma.'
-              : 'Espacio tira (mantenelo con la AK). 1 a 4 o Q cambian el arma.'}
+              ? 'El botón Tirar dispara hacia donde mirás (mantenelo con la AK). Las armas se cambian en el cartel de arriba.'
+              : 'Clic o Espacio tiran hacia la mira (mantenelo con la AK). 1 a 4 o Q cambian el arma.'}
           </p>
           <p className="font-mono text-[11px]">Bajas en esta visita: {bajas}</p>
         </section>
